@@ -155,8 +155,18 @@ namespace MuseumClient.ViewModels
                             StatusMessage = "";
                             break;
 
+                        case AuthResult.InvalidRequest:
+                            ErrorMessage = "Сервер отклонил некорректный запрос.";
+                            StatusMessage = "";
+                            break;
+
                         case AuthResult.ServerUnavailable:
-                            ErrorMessage = "Нет доступа к серверу.";
+                            ErrorMessage = "Сервер временно недоступен. Проверьте подключение.";
+                            StatusMessage = "";
+                            break;
+
+                        case AuthResult.ServerError:
+                            ErrorMessage = "Внутренняя ошибка сервера. Попробуйте позже.";
                             StatusMessage = "";
                             break;
                     }
