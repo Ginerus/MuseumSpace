@@ -1,5 +1,6 @@
 ﻿using MuseumClient.Models;
 using System;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading;
@@ -112,7 +113,18 @@ namespace MuseumClient.Services
                 System.Diagnostics.Debug.WriteLine("RESPONSE: " + body);
 
                 if (!response.IsSuccessStatusCode)
-                    return AuthResult.InvalidCredentials;
+                {
+                    if (response.StatusCode == HttpStatusCode.Unauthorized)
+                        return AuthResult.InvalidCredentials;
+
+                    if (response.StatusCode == HttpStatusCode.BadRequest)
+                        return AuthResult.InvalidRequest;
+
+                    if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
+                        return AuthResult.ServerUnavailable;
+
+                    return AuthResult.ServerError;
+                }
 
                 // ИЗМЕНЕНО: парсим из уже прочитанной строки, а не из потока повторно
                 var json = System.Text.Json.JsonSerializer.Deserialize<UserSession>(body);
