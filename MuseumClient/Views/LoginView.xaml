@@ -141,6 +141,8 @@
                                Foreground="#E74C3C"
                                Margin="0,15,0,0"
                                TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               MaxWidth="320"
                                FontSize="16"/>
 
                 </StackPanel>
