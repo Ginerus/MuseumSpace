@@ -137,7 +137,12 @@ namespace MuseumClient.Services
                     return AuthResult.Success;
                 }
 
-                return AuthResult.InvalidCredentials;
+                return AuthResult.ServerError;
+            }
+            catch (System.Text.Json.JsonException ex)
+            {
+                System.Diagnostics.Debug.WriteLine("INVALID SERVER RESPONSE: " + ex);
+                return AuthResult.ServerError;
             }
             catch (HttpRequestException ex)
             {
