@@ -79,10 +79,6 @@ namespace MuseumServer.Services
                 .FirstOrDefaultAsync();
         }
 
-        // Получить количество документов
-        public async Task<int> GetDocumentCountAsync() =>
-            await _context.Documents.CountAsync();
-
         // Загрузить документ
         public async Task<DocumentFullResponse> CreateDocumentAsync(CreateDocumentRequest request)
         {
