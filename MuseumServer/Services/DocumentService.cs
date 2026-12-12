@@ -17,16 +17,25 @@ namespace MuseumServer.Services
             _fileService = fileService;
         }
 
-        // Получить все документы
-        public async Task<List<DocumentWithDepartmentResponse>> GetAllDocumentsAsync()
+        // Получить страницу документов
+        public async Task<List<DocumentWithDepartmentResponse>> GetDocumentsPageAsync(
+            int page, int pageSize, int? departmentId = null)
         {
-            return await _context.Documents
+            var query = _context.Documents.AsQueryable();
+
+            if (departmentId.HasValue)
+                query = query.Where(d => d.DepartmentId == departmentId.Value);
+
+            return await query
+                .OrderBy(d => d.Title)
+                .ThenBy(d => d.DocumentId)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .Select(d => new DocumentWithDepartmentResponse
                 {
                     DocumentId = d.DocumentId,
                     Title = d.Title,
                     FileType = d.FileType,
-
                     Department = d.Department != null
                         ? new DepartmentInfo
                         {
@@ -36,6 +45,16 @@ namespace MuseumServer.Services
                         : null
                 })
                 .ToListAsync();
+        }
+
+        public async Task<int> GetDocumentCountAsync(int? departmentId = null)
+        {
+            var query = _context.Documents.AsQueryable();
+
+            if (departmentId.HasValue)
+                query = query.Where(d => d.DepartmentId == departmentId.Value);
+
+            return await query.CountAsync();
         }
 
         // Получить один документ по id
