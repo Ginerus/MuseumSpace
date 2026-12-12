@@ -53,26 +53,19 @@ namespace MuseumServer.Services
 
         public bool ValidateAdminPassword(string password)
         {
-            try
-            {
-                using var db = _dbFactory.CreateDbContext();
+            using var db = _dbFactory.CreateDbContext();
 
-                var museumInfo = db.MuseumInfo.FirstOrDefault();
+            var museumInfo = db.MuseumInfo.FirstOrDefault();
 
-                if (museumInfo == null ||
-                    string.IsNullOrWhiteSpace(museumInfo.AdminPasswordHash))
-                {
-                    return false;
-                }
-
-                return BCrypt.Net.BCrypt.Verify(
-                    password,
-                    museumInfo.AdminPasswordHash);
-            }
-            catch
+            if (museumInfo == null ||
+                string.IsNullOrWhiteSpace(museumInfo.AdminPasswordHash))
             {
                 return false;
             }
+
+            return BCrypt.Net.BCrypt.Verify(
+                password,
+                museumInfo.AdminPasswordHash);
         }
 
         public Session? GetSession(string token)
