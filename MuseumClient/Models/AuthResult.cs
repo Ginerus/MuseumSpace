@@ -4,6 +4,8 @@
     {
         Success,
         InvalidCredentials,
-        ServerUnavailable
+        InvalidRequest,
+        ServerUnavailable,
+        ServerError
     }
 }
