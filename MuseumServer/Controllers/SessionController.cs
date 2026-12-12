@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
 using MuseumServer.Services;
+using System.Data.Common;
 
 namespace MuseumServer.Controllers
 {
@@ -25,14 +26,37 @@ namespace MuseumServer.Controllers
             if (string.IsNullOrWhiteSpace(request.UserType) || !allowedUserTypes.Contains(request.UserType))
                 return BadRequest(new { status = "error", message = "INVALID_USER_TYPE" });
 
-            if (request.UserType == "admin" && !_sessionService.ValidateAdminPassword(request.Password))
-                return Unauthorized(new { status = "error", message = "ADMIN_AUTH_FAIL" });
+            try
+            {
+                if (request.UserType == "admin" && !_sessionService.ValidateAdminPassword(request.Password))
+                    return Unauthorized(new { status = "error", message = "ADMIN_AUTH_FAIL" });
 
-            var token = _sessionService.CreateSession(request.UserType);
+                var token = _sessionService.CreateSession(request.UserType);
 
-            await _logging.LogAsync(request.UserType, "Login");
+                await _logging.LogAsync(request.UserType, "Login");
 
-            return Ok(new { status = "ok", token, userType = request.UserType });
+                return Ok(new { status = "ok", token, userType = request.UserType });
+            }
+            catch (Exception ex) when (IsDatabaseException(ex))
+            {
+                Console.Error.WriteLine($"Ошибка базы данных при авторизации: {ex}");
+                return StatusCode(503, new
+                {
+                    status = "error",
+                    message = "DATABASE_UNAVAILABLE"
+                });
+            }
+        }
+
+        private static bool IsDatabaseException(Exception exception)
+        {
+            for (Exception? current = exception; current != null; current = current.InnerException)
+            {
+                if (current is DbException)
+                    return true;
+            }
+
+            return false;
         }
 
         [HttpGet("validate/{token}")]
