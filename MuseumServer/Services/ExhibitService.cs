@@ -21,14 +21,23 @@ namespace MuseumServer.Services
             _imageProcessor = imageProcessor;
         }
 
-        public async Task<List<ExhibitWithDepartmentResponse>> GetAllExhibitsAsync()
+        public async Task<List<ExhibitWithDepartmentResponse>> GetExhibitsPageAsync(
+            int page, int pageSize, int? departmentId = null)
         {
-            return await _context.Exhibits
+            var query = _context.Exhibits.AsQueryable();
+
+            if (departmentId.HasValue)
+                query = query.Where(e => e.DepartmentId == departmentId.Value);
+
+            return await query
+                .OrderBy(e => e.Name)
+                .ThenBy(e => e.ExhibitId)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .Select(e => new ExhibitWithDepartmentResponse
                 {
                     ExhibitId = e.ExhibitId,
                     Name = e.Name,
-
                     Department = e.Department != null
                         ? new DepartmentInfo
                         {
@@ -38,6 +47,16 @@ namespace MuseumServer.Services
                         : null
                 })
                 .ToListAsync();
+        }
+
+        public async Task<int> GetExhibitCountAsync(int? departmentId = null)
+        {
+            var query = _context.Exhibits.AsQueryable();
+
+            if (departmentId.HasValue)
+                query = query.Where(e => e.DepartmentId == departmentId.Value);
+
+            return await query.CountAsync();
         }
 
         public async Task<ExhibitFullResponse?> GetExhibitAsync(int id)
