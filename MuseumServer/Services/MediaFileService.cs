@@ -14,10 +14,23 @@ namespace MuseumServer.Services
             _context = context;
         }
 
-        // Получить все медиафайлы
-        public async Task<List<MediaFileResponse>> GetAllAsync()
+        // Получить страницу медиафайлов
+        public async Task<List<MediaFileResponse>> GetPageAsync(
+            int page, int pageSize, int? departmentId = null, string? mediaType = null)
         {
-            return await _context.MediaFiles
+            var query = _context.MediaFiles.AsQueryable();
+
+            if (departmentId.HasValue)
+                query = query.Where(m => m.DepartmentId == departmentId.Value);
+
+            if (!string.IsNullOrWhiteSpace(mediaType))
+                query = query.Where(m => m.MediaType == mediaType);
+
+            return await query
+                .OrderBy(m => m.Title)
+                .ThenBy(m => m.MediaFileId)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .Select(m => new MediaFileResponse
                 {
                     MediaFileId = m.MediaFileId,
@@ -32,6 +45,19 @@ namespace MuseumServer.Services
                         : null
                 })
                 .ToListAsync();
+        }
+
+        public async Task<int> GetCountAsync(int? departmentId = null, string? mediaType = null)
+        {
+            var query = _context.MediaFiles.AsQueryable();
+
+            if (departmentId.HasValue)
+                query = query.Where(m => m.DepartmentId == departmentId.Value);
+
+            if (!string.IsNullOrWhiteSpace(mediaType))
+                query = query.Where(m => m.MediaType == mediaType);
+
+            return await query.CountAsync();
         }
 
         // Получить один медиафайл по id
