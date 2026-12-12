@@ -156,9 +156,6 @@ namespace MuseumServer.Services
             return true;
         }
 
-        public async Task<int> GetExhibitCountAsync() =>
-            await _context.Exhibits.CountAsync();
-
         public async Task<Exhibit?> GetExhibitEntityAsync(int id)
         {
             return await _context.Exhibits
