@@ -69,10 +69,11 @@ namespace MuseumServer.Services
                     if (!File.Exists(originalPath))
                         continue;
 
-                    var hlsDirectory = GetHlsDirectory(originalPath);
-                    var masterPlaylist = Path.Combine(hlsDirectory, "master.m3u8");
+                    var pendingMarker = VideoProcessingQueue.GetPendingMarkerPath(originalPath);
 
-                    if (!File.Exists(masterPlaylist))
+                    // Старые ролики без HLS не ставим на массовую перекодировку.
+                    // Повторно запускаем только те задачи, которые были прерваны.
+                    if (File.Exists(pendingMarker))
                         await _queue.QueueAsync(originalPath, cancellationToken);
                 }
 
@@ -94,7 +95,10 @@ namespace MuseumServer.Services
         private async Task ProcessVideoAsync(string originalPath, CancellationToken cancellationToken)
         {
             if (!File.Exists(originalPath))
+            {
+                TryDeletePendingMarker(originalPath);
                 return;
+            }
 
             using var scope = _scopeFactory.CreateScope();
             var processor = scope.ServiceProvider.GetRequiredService<VideoProcessor>();
@@ -136,10 +140,22 @@ namespace MuseumServer.Services
             if (cancellationToken.IsCancellationRequested)
                 return;
 
-            await TryProcessAsync(
-                "HLS",
-                originalPath,
-                async () => { await processor.CreateHlsAsync(originalPath, hlsDirectory); });
+            var hlsReady = false;
+            try
+            {
+                hlsReady = await processor.CreateHlsAsync(originalPath, hlsDirectory);
+                if (!hlsReady)
+                    _logger.LogWarning("HLS пока не подготовлен для видео: {VideoPath}", originalPath);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Ошибка подготовки HLS для видео: {VideoPath}", originalPath);
+            }
+
+            // Маркер удаляем только после успешного создания HLS.
+            // Если сервер остановится раньше, задача будет восстановлена при запуске.
+            if (hlsReady)
+                TryDeletePendingMarker(originalPath);
 
             if (cancellationToken.IsCancellationRequested || !File.Exists(originalPath))
                 return;
@@ -165,6 +181,20 @@ namespace MuseumServer.Services
                     "Не удалось создать этап {Stage} для видео {VideoPath}",
                     stage,
                     originalPath);
+            }
+        }
+
+        private static void TryDeletePendingMarker(string originalPath)
+        {
+            try
+            {
+                var marker = VideoProcessingQueue.GetPendingMarkerPath(originalPath);
+                if (File.Exists(marker))
+                    File.Delete(marker);
+            }
+            catch
+            {
+                // Маркер можно удалить при следующем запуске.
             }
         }
 
