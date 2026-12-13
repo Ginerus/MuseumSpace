@@ -138,7 +138,8 @@ namespace MuseumClient.ViewModels.Details
         {
             try
             {
-                var result = await _apiService.GetAsync<ExhibitsResponse>("Exhibit");
+                var result = await _apiService.GetAsync<ExhibitsResponse>(
+                    "Exhibit?page=1&pageSize=100");
 
                 Exhibits.Clear();
 
@@ -146,8 +147,18 @@ namespace MuseumClient.ViewModels.Details
                     return;
 
                 foreach (var item in result.Data)
-                {
                     Exhibits.Add(item);
+
+                for (int page = 2; page <= result.TotalPages; page++)
+                {
+                    var nextPage = await _apiService.GetAsync<ExhibitsResponse>(
+                        $"Exhibit?page={page}&pageSize=100");
+
+                    if (nextPage?.Data == null)
+                        break;
+
+                    foreach (var item in nextPage.Data)
+                        Exhibits.Add(item);
                 }
             }
             catch (Exception ex)
