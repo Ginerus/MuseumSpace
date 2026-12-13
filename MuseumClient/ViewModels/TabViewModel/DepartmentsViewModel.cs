@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using System;
 using System.IO;
 using System.Windows.Media.Imaging;
@@ -48,6 +49,10 @@ namespace MuseumClient.ViewModels
 
         public RelayCommand EditDepartmentCommand { get; }
         public RelayCommand DeleteDepartmentCommand { get; }
+        private readonly DispatcherTimer _searchDebounceTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(450)
+        };
         private string _searchText = string.Empty;
         public string SearchText
         {
@@ -56,10 +61,21 @@ namespace MuseumClient.ViewModels
             {
                 _searchText = value;
                 OnPropertyChanged(nameof(SearchText));
+
+                _searchDebounceTimer.Stop();
+                if (!string.IsNullOrWhiteSpace(_searchText))
+                    _searchDebounceTimer.Start();
             }
         }
 
         public RelayCommand SearchCatalogCommand { get; }
+
+        private void OnSearchDebounceTick(object? sender, EventArgs e)
+        {
+            _searchDebounceTimer.Stop();
+            if (!string.IsNullOrWhiteSpace(SearchText))
+                _hub.ShowSearch(SearchText, "department");
+        }
 
         public DepartmentsViewModel(ContentHubViewModel hub)
         {
@@ -79,7 +95,14 @@ namespace MuseumClient.ViewModels
 
             CanEdit = _auth.IsAdmin; // начальное состояние
             _hub = hub;
-            SearchCatalogCommand = new RelayCommand(async _ => _hub.ShowSearch(SearchText, "department"));
+            SearchCatalogCommand = new RelayCommand(async _ =>
+            {
+                _searchDebounceTimer.Stop();
+                if (!string.IsNullOrWhiteSpace(SearchText))
+                    _hub.ShowSearch(SearchText, "department");
+                await Task.CompletedTask;
+            });
+            _searchDebounceTimer.Tick += OnSearchDebounceTick;
 }
 
         private void OnAuthChanged()
