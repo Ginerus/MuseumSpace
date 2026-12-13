@@ -70,7 +70,7 @@
                        VerticalAlignment="Center"
                        Margin="20,0,0,0"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBox Width="210" Height="34" Padding="8,4" VerticalContentAlignment="Center"
+                <TextBox Width="210" Height="34" MaxLength="100" Padding="8,4" VerticalContentAlignment="Center"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="Поиск в этом каталоге"/>
                 <Button Content="Найти" Width="72" Height="34" Margin="8,0,0,0"
