@@ -70,10 +70,11 @@
                        VerticalAlignment="Center"
                        Margin="20,0,0,0"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBox Width="340" Height="38" MaxLength="100" Padding="10,5" FontSize="14" VerticalContentAlignment="Center"
+                <TextBox Width="460" Height="42" MaxLength="100" Padding="12,8" FontSize="16"
+                         VerticalContentAlignment="Center" BorderBrush="#CBD5E1" BorderThickness="1"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="Поиск в этом каталоге"/>
-                <Button Content="Найти" Width="82" Height="38" Margin="10,0,0,0"
+                <Button Content="Найти" Width="100" Height="42" Margin="10,0,0,0"
                         Command="{Binding SearchCatalogCommand}"
                         Background="#4A90E2" Foreground="White" BorderThickness="0"
                         FontWeight="SemiBold" Cursor="Hand"/>
