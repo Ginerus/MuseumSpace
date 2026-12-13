@@ -12,9 +12,9 @@
 	  <AssemblyName>MuseumSpace</AssemblyName>
 	  <Product>Museum Space</Product>
 	  
-	  <Version>1.0.4</Version>
-	  <AssemblyVersion>1.0.4.1</AssemblyVersion>
-	  <FileVersion>1.0.4.1</FileVersion>
+	  <Version>1.0.5</Version>
+	  <AssemblyVersion>1.0.5.0</AssemblyVersion>
+	  <FileVersion>1.0.5.0</FileVersion>
 	  
   </PropertyGroup>
 
