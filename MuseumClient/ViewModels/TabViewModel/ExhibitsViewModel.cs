@@ -30,6 +30,7 @@ namespace MuseumClient.ViewModels
         }
 
         public ObservableCollection<ExhibitDto> Exhibits { get; } = new();
+        public CatalogPagination Pagination { get; }
 
         // Плоский список строк для виртуализируемого ListBox:
         // строка = заголовок отдела или ряд карточек
@@ -85,6 +86,8 @@ namespace MuseumClient.ViewModels
             var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
 
+            Pagination = new CatalogPagination(async page => await LoadExhibitsAsync(page));
+
             // Команды
             LoadCommand = new RelayCommand(async _ => await LoadExhibitsAsync());
             OpenExhibitCommand = new RelayCommand(async param => await OpenExhibit(param));
@@ -98,13 +101,13 @@ namespace MuseumClient.ViewModels
         }
 
         // Загрузка экспонатов
-        public async Task LoadExhibitsAsync()
+        public async Task LoadExhibitsAsync(int page = 1)
         {
             try
             {
                 IsLoading = true;
 
-                var response = await _apiService.GetAsync<ExhibitsResponse>("Exhibit");
+                var response = await _apiService.GetAsync<ExhibitsResponse>($"Exhibit?page={page}&pageSize=30");
 
                 Exhibits.Clear();
 
@@ -118,6 +121,8 @@ namespace MuseumClient.ViewModels
                 }
 
                 _thumbRequested.Clear();
+                if (response != null)
+                    Pagination.Update(response.Page, response.TotalPages, response.TotalCount);
                 RebuildRows();
             }
             catch (Exception ex)
