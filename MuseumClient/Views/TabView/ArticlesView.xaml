@@ -89,8 +89,89 @@
 
         <!-- Единая шапка каталога -->
         <Grid Grid.Row="0" Margin="20,15,20,0">
-            <TextBlock Text="Статьи" Style="{StaticResource CatalogPageTitleStyle}"/>
-            <Button Content="Добавить статью"
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Статьи" Style="{StaticResource CatalogPageTitleStyle}"/>
+            <Grid Grid.Column="1" Margin="16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBox x:Name="SearchInput"
+                         Height="42" Margin="1,1,2,2" MaxLength="100"
+                         Padding="12,8" FontSize="16"
+                         HorizontalAlignment="Stretch"
+                         VerticalContentAlignment="Center"
+                         BorderBrush="#CBD5E1" BorderThickness="1"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Поиск в этом каталоге">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding SearchCatalogCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
+
+                <Button Grid.Column="1" Content="Найти" Width="100" Height="42" Margin="10,1,2,2"
+                        Command="{Binding SearchCatalogCommand}"
+                        Background="#4A90E2" Foreground="White" BorderThickness="0"
+                        FontWeight="SemiBold" Cursor="Hand"/>
+
+                <Popup PlacementTarget="{Binding ElementName=SearchInput}"
+                       Placement="Bottom"
+                       HorizontalOffset="0"
+                       VerticalOffset="2"
+                       StaysOpen="False"
+                       AllowsTransparency="True"
+                       Width="{Binding PlacementTarget.ActualWidth, RelativeSource={RelativeSource Self}}"
+                       IsOpen="{Binding HasSearchSuggestions, Mode=OneWay}"
+                       DataContext="{Binding}">
+                    <Border
+                            Background="White"
+                            BorderBrush="#CBD5E1"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="3">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.16"/>
+                        </Border.Effect>
+                        <ItemsControl ItemsSource="{Binding SearchSuggestions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding}"
+                                            Command="{Binding DataContext.SelectSearchSuggestionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            HorizontalAlignment="Stretch"
+                                            Cursor="Hand">
+                                    <Button.Style>
+                                        <Style TargetType="{x:Type Button}">
+                                            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                                            <Setter Property="Padding" Value="10,7"/>
+                                            <Setter Property="Background" Value="White"/>
+                                            <Setter Property="BorderThickness" Value="0"/>
+                                            <Setter Property="Foreground" Value="#334155"/>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Background" Value="#EAF2FF"/>
+                                                    <Setter Property="Foreground" Value="#1D4ED8"/>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter Property="Background" Value="#DCEAFE"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Popup>
+            </Grid>
+
+            <Button Grid.Column="2" Content="Добавить статью"
                     Style="{StaticResource CatalogAddButtonStyle}"
                     Command="{Binding CreateArticleCommand}"
                     Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}"/>

@@ -67,12 +67,78 @@ namespace MuseumClient.ViewModels
         }
 
         private readonly AuthService _auth;
+        private string _searchText = string.Empty;
+        public string SearchText
+        {
+            get => _searchText;
+            set
+            {
+                _searchText = value;
+                OnPropertyChanged(nameof(SearchText));
+                UpdateSearchSuggestions();
+            }
+        }
+
+        public ObservableCollection<string> SearchSuggestions { get; } = new();
+        private bool _hasSearchSuggestions;
+        public bool HasSearchSuggestions
+        {
+            get => _hasSearchSuggestions;
+            private set
+            {
+                _hasSearchSuggestions = value;
+                OnPropertyChanged(nameof(HasSearchSuggestions));
+            }
+        }
+        public RelayCommand SearchCatalogCommand { get; }
+        public RelayCommand SelectSearchSuggestionCommand { get; }
+
+        private void UpdateSearchSuggestions()
+        {
+            SearchSuggestions.Clear();
+
+            if (string.IsNullOrWhiteSpace(SearchText) || SearchText.Trim().Length < 2)
+            {
+                HasSearchSuggestions = false;
+                return;
+            }
+
+            var matches = Videos
+                .Select(item => item.Title)
+                .Where(value => !string.IsNullOrWhiteSpace(value)
+                    && value.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
+                .Distinct()
+                .Take(5);
+
+            foreach (var match in matches)
+                SearchSuggestions.Add(match);
+
+            HasSearchSuggestions = SearchSuggestions.Count > 0;
+        }
+
+
 
         public MediaVideosViewModel(ContentHubViewModel hub)
         {
             _hub = hub;
-
-            var config = new ConfigService().Server;
+            SearchCatalogCommand = new RelayCommand(async _ =>
+            {
+                if (!string.IsNullOrWhiteSpace(SearchText))
+                    _hub.ShowSearch(SearchText.Trim(), "video");
+                await Task.CompletedTask;
+            });
+            SelectSearchSuggestionCommand = new RelayCommand(async parameter =>
+            {
+                if (parameter is string suggestion)
+                {
+                    _searchText = suggestion;
+                    OnPropertyChanged(nameof(SearchText));
+                    SearchSuggestions.Clear();
+                    HasSearchSuggestions = false;
+                }
+                await Task.CompletedTask;
+            });
+var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
             _videoProcessingTimer = new DispatcherTimer
             {

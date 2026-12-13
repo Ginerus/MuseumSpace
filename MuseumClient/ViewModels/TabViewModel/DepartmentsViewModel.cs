@@ -2,9 +2,11 @@
 using MuseumClient.Commands;
 using MuseumClient.Models;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using System;
 using System.IO;
 using System.Windows.Media.Imaging;
@@ -48,6 +50,55 @@ namespace MuseumClient.ViewModels
 
         public RelayCommand EditDepartmentCommand { get; }
         public RelayCommand DeleteDepartmentCommand { get; }
+        private string _searchText = string.Empty;
+        public string SearchText
+        {
+            get => _searchText;
+            set
+            {
+                _searchText = value;
+                OnPropertyChanged(nameof(SearchText));
+                UpdateSearchSuggestions();
+            }
+        }
+
+        public ObservableCollection<string> SearchSuggestions { get; } = new();
+        private bool _hasSearchSuggestions;
+        public bool HasSearchSuggestions
+        {
+            get => _hasSearchSuggestions;
+            private set
+            {
+                _hasSearchSuggestions = value;
+                OnPropertyChanged(nameof(HasSearchSuggestions));
+            }
+        }
+        public RelayCommand SearchCatalogCommand { get; }
+        public RelayCommand SelectSearchSuggestionCommand { get; }
+
+        private void UpdateSearchSuggestions()
+        {
+            SearchSuggestions.Clear();
+
+            if (string.IsNullOrWhiteSpace(SearchText) || SearchText.Trim().Length < 2)
+            {
+                HasSearchSuggestions = false;
+                return;
+            }
+
+            var matches = Departments
+                .Select(item => item.Name)
+                .Where(value => !string.IsNullOrWhiteSpace(value)
+                    && value.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
+                .Distinct()
+                .Take(5);
+
+            foreach (var match in matches)
+                SearchSuggestions.Add(match);
+
+            HasSearchSuggestions = SearchSuggestions.Count > 0;
+        }
+
 
 
         public DepartmentsViewModel(ContentHubViewModel hub)
@@ -68,7 +119,24 @@ namespace MuseumClient.ViewModels
 
             CanEdit = _auth.IsAdmin; // начальное состояние
             _hub = hub;
-        }
+            SearchCatalogCommand = new RelayCommand(async _ =>
+            {
+                if (!string.IsNullOrWhiteSpace(SearchText))
+                    _hub.ShowSearch(SearchText.Trim(), "department");
+                await Task.CompletedTask;
+            });
+            SelectSearchSuggestionCommand = new RelayCommand(async parameter =>
+            {
+                if (parameter is string suggestion)
+                {
+                    _searchText = suggestion;
+                    OnPropertyChanged(nameof(SearchText));
+                    SearchSuggestions.Clear();
+                    HasSearchSuggestions = false;
+                }
+                await Task.CompletedTask;
+            });
+}
 
         private void OnAuthChanged()
         {

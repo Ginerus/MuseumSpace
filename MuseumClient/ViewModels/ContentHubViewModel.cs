@@ -23,6 +23,11 @@ namespace MuseumClient.ViewModels
             set
             {
 
+                if (_currentTabView is SearchViewModel searchViewModel)
+                {
+                    searchViewModel.CancelPendingSearch();
+                }
+
                 if (_currentTabView is IDisposable disposable)
                 {
                     disposable.Dispose();
@@ -63,6 +68,7 @@ namespace MuseumClient.ViewModels
         public MediaVideosViewModel MediaVideosVM { get; }
         public SettingsViewModel SettingsVM { get; }
         public ReportsViewModel ReportsVM { get; }
+        public SearchViewModel SearchVM { get; }
 
         private readonly MainViewModel _mainVM;
 
@@ -75,6 +81,7 @@ namespace MuseumClient.ViewModels
         public RelayCommand ShowVideosCommand { get; }
         public RelayCommand ExitCommand { get; }
         public RelayCommand ShowSettingsCommand { get; }
+        public RelayCommand ShowSearchCommand { get; }
 
         public ContentHubViewModel(MainViewModel mainVM)
         {
@@ -89,6 +96,7 @@ namespace MuseumClient.ViewModels
             MediaVideosVM = new MediaVideosViewModel(this);
             ReportsVM = new ReportsViewModel(this);
             SettingsVM = new SettingsViewModel(this);
+            SearchVM = new SearchViewModel(this);
 
             // Команды
             ShowAboutMuseumCommand = new RelayCommand(async _ =>
@@ -144,10 +152,24 @@ namespace MuseumClient.ViewModels
                 await SettingsVM.LoadServerVersionAsync();
             });
 
+            ShowSearchCommand = new RelayCommand(async _ =>
+            {
+                SelectedMenu = "Search";
+                CurrentTabView = SearchVM;
+                SearchVM.SetSearch(string.Empty);
+            });
+
             // Стартовая вкладка
             CurrentTabView = AboutMuseumVM;
 
             AuthService.Instance().AuthChanged += OnAuthChanged;
+        }
+
+        public void ShowSearch(string query, string? type = null)
+        {
+            SelectedMenu = "Search";
+            CurrentTabView = SearchVM;
+            SearchVM.SetSearch(query, type);
         }
 
         public void ShowIllustration(int id)
