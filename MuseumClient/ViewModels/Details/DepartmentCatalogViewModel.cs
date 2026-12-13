@@ -120,7 +120,8 @@ namespace MuseumClient.ViewModels.Details
                 await Task.WhenAll(
                     LoadExhibitsAsync(),
                     LoadArticlesAsync(),
-                    LoadMediaAsync()
+                    LoadMediaAsync(1, "image"),
+                    LoadMediaAsync(1, "video")
                 );
             }
             catch (Exception ex)
