@@ -13,9 +13,21 @@ namespace MuseumServer.Services
                 SingleWriter = false
             });
 
-        public ValueTask QueueAsync(string originalPath, CancellationToken cancellationToken = default)
+        public async ValueTask QueueAsync(string originalPath, CancellationToken cancellationToken = default)
         {
-            return _queue.Writer.WriteAsync(originalPath, cancellationToken);
+            // Маркер позволяет восстановить только реально поставленные в очередь
+            // загрузки, не запуская массовую обработку старой медиатеки при старте.
+            await File.WriteAllTextAsync(
+                GetPendingMarkerPath(originalPath),
+                string.Empty,
+                cancellationToken);
+
+            await _queue.Writer.WriteAsync(originalPath, cancellationToken);
+        }
+
+        public static string GetPendingMarkerPath(string originalPath)
+        {
+            return originalPath + ".processing-pending";
         }
 
         public IAsyncEnumerable<string> ReadAllAsync(CancellationToken cancellationToken)
