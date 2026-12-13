@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:controls="clr-namespace:MuseumClient.Views.Controls"
              mc:Ignorable="d">
 
     <i:Interaction.Triggers>
@@ -233,6 +234,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ExhibitsPagination}"/>
 
                 <!-- СТАТЬИ -->
                 <ItemsControl ItemsSource="{Binding Articles}">
@@ -293,6 +295,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ArticlesPagination}"/>
 
                 <!-- ИЗОБРАЖЕНИЯ -->
                 <ItemsControl ItemsSource="{Binding Images}">
@@ -352,6 +355,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ImagesPagination}"/>
 
                 <!-- ВИДЕО -->
                 <ItemsControl ItemsSource="{Binding Videos}">
@@ -411,6 +415,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding VideosPagination}"/>
 
             </StackPanel>
 
