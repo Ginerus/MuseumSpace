@@ -60,6 +60,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- ПАНЕЛЬ: заголовок и кнопка добавления (больше не перекрывает контент) -->
@@ -318,7 +319,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <controls:PaginationControl Grid.Row="1" VerticalAlignment="Bottom"
+        <controls:PaginationControl Grid.Row="2" VerticalAlignment="Center"
                                      Background="White" DataContext="{Binding Pagination}"/>
 
     </Grid>
