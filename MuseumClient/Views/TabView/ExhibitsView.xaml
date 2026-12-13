@@ -73,7 +73,6 @@
                     Style="{StaticResource CatalogAddButtonStyle}"
                     Command="{Binding CreateExhibitCommand}"
                     Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}"/>
-            </Button>
         </Grid>
 
         <!-- СПИСОК. Раньше все карточки (101+) создавались сразу, да ещё с тенью у каждой, -
