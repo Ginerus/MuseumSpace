@@ -113,7 +113,7 @@ namespace MuseumClient.ViewModels
                     foreach (var item in response.Data)
                         Videos.Add(item);
 
-                    Pagination.Update(response.Page, response.TotalPages, response.TotalCount);
+                    Pagination.Update(response.TotalPages == 0 ? 1 : response.Page, response.TotalPages, response.TotalCount);
                     _ = LoadThumbnailsAsync();
                 }
 
