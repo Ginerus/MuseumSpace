@@ -34,10 +34,27 @@ namespace MuseumServer.Controllers
 
         // GET: api/exhibit
         [HttpGet]
-        public async Task<IActionResult> GetAll([FromHeader] string token)
+        public async Task<IActionResult> GetAll(
+            [FromHeader] string token,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 30,
+            [FromQuery] int? departmentId = null)
         {
-            var exhibits = await _service.GetAllExhibitsAsync();
-            return Ok(new { status = "ok", data = exhibits });
+            if (page < 1 || pageSize < 1 || pageSize > 100)
+                return BadRequest(new { status = "error", message = "Invalid pagination parameters" });
+
+            var totalCount = await _service.GetExhibitCountAsync(departmentId);
+            var exhibits = await _service.GetExhibitsPageAsync(page, pageSize, departmentId);
+
+            return Ok(new
+            {
+                status = "ok",
+                data = exhibits,
+                page,
+                pageSize,
+                totalCount,
+                totalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
+            });
         }
 
         // GET: api/exhibit/{id}
