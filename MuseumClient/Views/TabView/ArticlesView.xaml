@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:controls="clr-namespace:MuseumClient.Views.Controls"
              mc:Ignorable="d">
 
     <i:Interaction.Triggers>
@@ -262,6 +263,9 @@
             </ItemsControl>
 
         </ScrollViewer>
+
+        <controls:PaginationControl VerticalAlignment="Bottom"
+                                     Background="White" DataContext="{Binding Pagination}"/>
 
     </Grid>
 
