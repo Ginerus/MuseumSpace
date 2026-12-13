@@ -2,6 +2,9 @@ using MuseumClient.Commands;
 using MuseumClient.Models;
 using MuseumClient.Services;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Windows.Media.Imaging;
 using System.ComponentModel;
 using System.Windows.Threading;
 
@@ -142,6 +145,9 @@ namespace MuseumClient.ViewModels
                 StatusText = Results.Count == 0
                     ? "Ничего не найдено."
                     : $"Найдено результатов: {Results.Count}";
+
+                if (Results.Count > 0)
+                    _ = LoadThumbnailsAsync(Results.ToList(), version);
             }
             catch (Exception ex)
             {
@@ -156,6 +162,56 @@ namespace MuseumClient.ViewModels
                 if (version == _searchVersion)
                     IsLoading = false;
             }
+        }
+
+        private async Task LoadThumbnailsAsync(List<SearchResultDto> results, int version)
+        {
+            using var semaphore = new SemaphoreSlim(4);
+
+            var tasks = results.Select(async result =>
+            {
+                var endpoint = result.Type switch
+                {
+                    "exhibit" => $"Exhibit/thumbnail/{result.Id}",
+                    "department" => $"Department/image/{result.Id}",
+                    "image" or "video" => $"MediaFile/stream/{result.Id}?size=thumb",
+                    _ => null
+                };
+
+                if (endpoint == null)
+                    return;
+
+                await semaphore.WaitAsync();
+                try
+                {
+                    var bytes = await _apiService.GetBytesAsync(endpoint);
+                    var image = await Task.Run(() =>
+                    {
+                        var bitmap = new BitmapImage();
+                        using var stream = new MemoryStream(bytes);
+                        bitmap.BeginInit();
+                        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                        bitmap.StreamSource = stream;
+                        bitmap.DecodePixelWidth = 320;
+                        bitmap.EndInit();
+                        bitmap.Freeze();
+                        return bitmap;
+                    });
+
+                    if (version == _searchVersion)
+                        result.ThumbnailImage = image;
+                }
+                catch
+                {
+                    // Если миниатюра недоступна, карточка останется с фоном-заглушкой.
+                }
+                finally
+                {
+                    semaphore.Release();
+                }
+            });
+
+            await Task.WhenAll(tasks);
         }
 
         private void OpenResult(object? parameter)
