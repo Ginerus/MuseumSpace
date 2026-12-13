@@ -86,67 +86,108 @@
                                 </Button.Template>
 
                                 <Border x:Name="Card"
-                                        Width="180"
-                                        Height="200"
                                         Margin="8"
                                         Background="White"
                                         CornerRadius="10"
                                         BorderBrush="#DDD"
                                         BorderThickness="1"
                                         SnapsToDevicePixels="True">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Width" Value="180"/>
+                                            <Setter Property="Height" Value="200"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Type}" Value="article">
+                                                    <Setter Property="Width" Value="160"/>
+                                                    <Setter Property="Height" Value="110"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Type}" Value="video">
+                                                    <Setter Property="Width" Value="220"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
                                     <Border.Effect>
                                         <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.08"/>
                                     </Border.Effect>
 
-                                    <StackPanel>
-                                        <Border Height="120"
-                                                Background="#EEE"
-                                                CornerRadius="8"
-                                                Margin="10,10,10,5"
-                                                ClipToBounds="True">
-                                            <Grid>
-                                                <Image Source="{Binding ThumbnailImage}" Stretch="UniformToFill"/>
-                                                <TextBlock Text="Видео"
-                                                           Foreground="White"
-                                                           FontSize="16"
-                                                           FontWeight="Bold"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
+                                    <Grid>
+                                        <StackPanel x:Name="CatalogMediaContent">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Type}" Value="article">
                                                             <Setter Property="Visibility" Value="Collapsed"/>
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Type}" Value="video">
-                                                                    <Setter Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Grid>
-                                        </Border>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <Border Height="120"
+                                                    Background="#EEE"
+                                                    CornerRadius="8"
+                                                    Margin="10,10,10,5"
+                                                    ClipToBounds="True">
+                                                <Grid>
+                                                    <Image Source="{Binding ThumbnailImage}" Stretch="UniformToFill"/>
+                                                    <TextBlock Text="Видео"
+                                                               Foreground="White"
+                                                               FontSize="16"
+                                                               FontWeight="Bold"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <Style.Triggers>
+                                                                    <MultiDataTrigger>
+                                                                        <MultiDataTrigger.Conditions>
+                                                                            <Condition Binding="{Binding Type}" Value="video"/>
+                                                                            <Condition Binding="{Binding ThumbnailImage}" Value="{x:Null}"/>
+                                                                        </MultiDataTrigger.Conditions>
+                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    </MultiDataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="{Binding Title}"
+                                                       TextWrapping="Wrap"
+                                                       TextAlignment="Center"
+                                                       FontSize="12"
+                                                       Foreground="#374151"
+                                                       Margin="5"
+                                                       MaxHeight="40"/>
+                                        </StackPanel>
 
-                                        <TextBlock Text="{Binding Title}"
-                                                   TextWrapping="Wrap"
-                                                   TextAlignment="Center"
-                                                   FontSize="12"
-                                                   Foreground="#374151"
-                                                   Margin="5"
-                                                   MaxHeight="40"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Type}" Value="article">
-                                                <Setter TargetName="Card" Property="Width" Value="160"/>
-                                                <Setter TargetName="Card" Property="Height" Value="110"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
+                                        <StackPanel x:Name="ArticleContent"
+                                                    VerticalAlignment="Center">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Type}" Value="article">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <TextBlock Text="{Binding FileType}"
+                                                       FontSize="22"
+                                                       HorizontalAlignment="Center"
+                                                       Margin="0,5,0,6"
+                                                       Foreground="#4A90E2"/>
+                                            <TextBlock Text="{Binding Title}"
+                                                       TextWrapping="Wrap"
+                                                       TextAlignment="Center"
+                                                       FontSize="12"
+                                                       Foreground="#374151"
+                                                       MaxHeight="60"
+                                                       Margin="5,0"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>                            </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
