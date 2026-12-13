@@ -81,19 +81,19 @@
             <Grid Grid.Column="1" Margin="16,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBox Grid.Column="0" Height="42" Margin="1,1,2,2" MaxLength="100"
+                <TextBox Height="42" Margin="1,1,2,2" MaxLength="100"
                          Padding="12,8" FontSize="16"
                          HorizontalAlignment="Stretch"
                          VerticalContentAlignment="Center"
                          BorderBrush="#CBD5E1" BorderThickness="1"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                         ToolTip="Поиск в этом каталоге"/>
-                <Button Grid.Column="1" Content="Найти" Width="100" Height="42" Margin="10,1,2,2"
-                        Command="{Binding SearchCatalogCommand}"
-                        Background="#4A90E2" Foreground="White" BorderThickness="0"
-                        FontWeight="SemiBold" Cursor="Hand"/>
+                         ToolTip="Поиск в этом каталоге">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter" Command="{Binding SearchCatalogCommand}"/>
+                    </TextBox.InputBindings>
+                </TextBox>
+
             </Grid>
 
             <Button Grid.Column="2" Content="Добавить изображение"
