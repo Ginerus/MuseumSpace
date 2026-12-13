@@ -127,10 +127,9 @@ namespace MuseumServer.Services
                     var width = Math.Max(2, (int)Math.Round(
                         sourceWidth * (double)height / sourceHeight / 2) * 2);
 
-                    var playlistPath = Path.Combine(
-                        temporaryDirectory, $"variant_{height}.m3u8");
-                    var segmentPath = Path.Combine(
-                        temporaryDirectory, $"segment_{height}_%05d.ts");
+                    var playlistFileName = $"variant_{height}.m3u8";
+                    var segmentFileName = $"segment_{height}_%05d.ts";
+                    var playlistPath = Path.Combine(temporaryDirectory, playlistFileName);
 
                     var arguments = new[]
                     {
@@ -155,11 +154,11 @@ namespace MuseumServer.Services
                         "-hls_time", "4",
                         "-hls_playlist_type", "vod",
                         "-hls_flags", "independent_segments",
-                        "-hls_segment_filename", segmentPath,
-                        playlistPath
+                        "-hls_segment_filename", segmentFileName,
+                        playlistFileName
                     };
 
-                    await RunProcessAsync(GetFFmpegPath(), arguments);
+                    await RunProcessAsync(GetFFmpegPath(), arguments, temporaryDirectory);
 
                     if (!File.Exists(playlistPath))
                         throw new InvalidOperationException(
@@ -198,13 +197,15 @@ namespace MuseumServer.Services
 
         private async Task<string> RunProcessAsync(
             string executable,
-            IEnumerable<string> arguments)
+            IEnumerable<string> arguments,
+            string? workingDirectory = null)
         {
             using var process = new Process
             {
                 StartInfo = new ProcessStartInfo
                 {
                     FileName = executable,
+                    WorkingDirectory = workingDirectory ?? "",
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                     UseShellExecute = false,
