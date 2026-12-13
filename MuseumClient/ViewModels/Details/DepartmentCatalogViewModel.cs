@@ -113,7 +113,7 @@ namespace MuseumClient.ViewModels.Details
 
             OpenVideoCommand = new RelayCommand(param =>
             {
-                if (param is MediaFileDto media)
+                if (param is MediaFileDto media && !media.IsProcessing)
                     _hub.ShowVideo(media.MediaFileId);
 
                 return Task.CompletedTask;
