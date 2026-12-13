@@ -117,7 +117,7 @@ namespace MuseumClient.ViewModels
                 }
 
                 if (response != null)
-                    Pagination.Update(response.Page, response.TotalPages, response.TotalCount);
+                    Pagination.Update(response.TotalPages == 0 ? 1 : response.Page, response.TotalPages, response.TotalCount);
 
                 SetupCollectionView();
             }
