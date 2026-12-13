@@ -18,6 +18,7 @@ namespace MuseumClient.ViewModels
         private readonly ApiService _apiService;
 
         public ObservableCollection<MediaFileDto> Images { get; } = new();
+        public CatalogPagination Pagination { get; }
 
         private ICollectionView? _imagesView;
         public ICollectionView? ImagesView
@@ -71,6 +72,8 @@ namespace MuseumClient.ViewModels
 
             _auth = AuthService.Instance();
 
+            Pagination = new CatalogPagination(async page => await LoadImagesAsync(page));
+
             // Команды
             LoadImagesCommand = new RelayCommand(async _ => await LoadImagesAsync());
             OpenImageCommand = new RelayCommand(async p => await OpenImage(p));
@@ -87,24 +90,22 @@ namespace MuseumClient.ViewModels
             CanEdit = _auth.IsAdmin;
         }
 
-        public async Task LoadImagesAsync()
+        public async Task LoadImagesAsync(int page = 1)
         {
             try
             {
                 IsLoading = true;
 
-                var response = await _apiService.GetAsync<MediaFilesResponse>("MediaFile");
+                var response = await _apiService.GetAsync<MediaFilesResponse>($"MediaFile?page={page}&pageSize=30&mediaType=image");
 
                 Images.Clear();
 
                 if (response?.Data != null)
                 {
                     foreach (var item in response.Data)
-                    {
-                        if (item.MediaType == "image")
-                            Images.Add(item);
-                    }
+                        Images.Add(item);
 
+                    Pagination.Update(response.Page, response.TotalPages, response.TotalCount);
                     _ = LoadThumbnailsAsync();
                 }
 
