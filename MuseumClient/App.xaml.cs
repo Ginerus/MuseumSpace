@@ -29,7 +29,7 @@ namespace MuseumClient
             base.OnStartup(e);
         }
 
-        private static void RegisterCrashHandlers()
+        private void RegisterCrashHandlers()
         {
             DispatcherUnhandledException += (_, e) =>
             {
