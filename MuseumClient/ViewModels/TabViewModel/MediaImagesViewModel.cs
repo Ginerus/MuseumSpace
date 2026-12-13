@@ -195,7 +195,7 @@ namespace MuseumClient.ViewModels
 
             if (success)
             {
-                Images.Remove(image);
+                await LoadImagesAsync(Pagination.Page);
             }
             else
             {
