@@ -27,6 +27,49 @@ namespace MuseumServer.Services
             await RunFFmpegAsync(args);
         }
 
+        // Создание MP4-копии с метаданными в начале файла (Fast Start).
+        // Исходный файл не изменяется. Если оптимизация не удалась, вызывающий код
+        // продолжит использовать оригинал.
+        public async Task<bool> CreateFastStartCopyAsync(
+            string inputPath,
+            string outputPath)
+        {
+            var outputDirectory = Path.GetDirectoryName(outputPath)!;
+            Directory.CreateDirectory(outputDirectory);
+
+            var extension = Path.GetExtension(outputPath);
+            var temporaryPath = Path.Combine(
+                outputDirectory,
+                $"{Path.GetFileNameWithoutExtension(outputPath)}.processing{extension}");
+
+            try
+            {
+                var args =
+                    $"-y -i \"{inputPath}\" -map 0:v:0 -map 0:a? " +
+                    $"-c copy -movflags +faststart \"{temporaryPath}\"";
+
+                await RunFFmpegAsync(args);
+
+                if (!File.Exists(temporaryPath) || new FileInfo(temporaryPath).Length == 0)
+                    return false;
+
+                File.Move(temporaryPath, outputPath, true);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    try { File.Delete(temporaryPath); }
+                    catch { /* Временный файл будет очищен позднее. */ }
+                }
+            }
+        }
+
         // Создание preview-видео
         public async Task CreatePreviewAsync(
             string inputPath,
