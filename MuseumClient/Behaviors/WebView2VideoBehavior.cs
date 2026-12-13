@@ -142,6 +142,7 @@ namespace MuseumClient.Behaviors
             {
                 type = "load",
                 src = _vm.StreamUrl,
+                hlsSrc = _vm.HlsUrl,
                 poster = _vm.PosterUrl,
                 title = _vm.Title,
                 volume = VideoViewerViewModel.LastVolume,
