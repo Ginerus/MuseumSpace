@@ -87,36 +87,14 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Кнопка администратора -->
-
-        <Button Content="Добавить статью"
-            Width="170"
-            Height="38"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
-            Margin="0,15,20,0"
-            Panel.ZIndex="100"
-            Background="#4A90E2"
-            Foreground="White"
-            FontWeight="SemiBold"
-            BorderThickness="0"
-            Cursor="Hand"
-            Command="{Binding CreateArticleCommand}"
-            Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}">
-
-            <Button.Template>
-                <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}"
-                        CornerRadius="8">
-
-                        <ContentPresenter HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"/>
-
-                    </Border>
-                </ControlTemplate>
-            </Button.Template>
-
-        </Button>
+        <!-- Единая шапка каталога -->
+        <Grid Grid.Row="0" Margin="20,15,20,0">
+            <TextBlock Text="Статьи" Style="{StaticResource CatalogPageTitleStyle}"/>
+            <Button Content="Добавить статью"
+                    Style="{StaticResource CatalogAddButtonStyle}"
+                    Command="{Binding CreateArticleCommand}"
+                    Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}"/>
+        </Grid>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
 
@@ -131,10 +109,7 @@
                         <GroupStyle.HeaderTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Name}"
-                                           FontSize="18"
-                                           FontWeight="Bold"
-                                           Margin="16,20,16,10"
-                                           Foreground="#334155"/>
+                                           Style="{StaticResource CatalogGroupHeaderStyle}"/>
                             </DataTemplate>
                         </GroupStyle.HeaderTemplate>
                     </GroupStyle>
