@@ -37,6 +37,8 @@ namespace MuseumServer
             builder.Services.AddScoped<IFileService, FileService>();
             builder.Services.AddScoped<ImageProcessor>();
             builder.Services.AddScoped<VideoProcessor>();
+            builder.Services.AddSingleton<VideoProcessingQueue>();
+            builder.Services.AddHostedService<VideoProcessingBackgroundService>();
             builder.Services.AddSingleton<LoggingService>();
             builder.Services.AddScoped<ReportService>();
 
@@ -61,13 +63,13 @@ namespace MuseumServer
 
             var app = builder.Build();
 
-            // Ожидание доступности базы данных
+            // ГЋГ¦ГЁГ¤Г Г­ГЁГҐ Г¤Г®Г±ГІГіГЇГ­Г®Г±ГІГЁ ГЎГ Г§Г» Г¤Г Г­Г­Г»Гµ
             using (var scope = app.Services.CreateScope())
             {
                 var dbFactory = scope.ServiceProvider
                     .GetRequiredService<IDbContextFactory<MuseumContext>>();
 
-                Console.WriteLine("Ожидание доступности базы данных...");
+                Console.WriteLine("ГЋГ¦ГЁГ¤Г Г­ГЁГҐ Г¤Г®Г±ГІГіГЇГ­Г®Г±ГІГЁ ГЎГ Г§Г» Г¤Г Г­Г­Г»Гµ...");
 
                 while (true)
                 {
@@ -77,13 +79,13 @@ namespace MuseumServer
 
                         if (db.Database.CanConnect())
                         {
-                            Console.WriteLine("Подключение к базе данных успешно.");
+                            Console.WriteLine("ГЏГ®Г¤ГЄГ«ГѕГ·ГҐГ­ГЁГҐ ГЄ ГЎГ Г§ГҐ Г¤Г Г­Г­Г»Гµ ГіГ±ГЇГҐГёГ­Г®.");
                             break;
                         }
                     }
                     catch
                     {
-                        // Игнорируем ошибки и ждём следующую попытку
+                        // Г€ГЈГ­Г®Г°ГЁГ°ГіГҐГ¬ Г®ГёГЁГЎГЄГЁ ГЁ Г¦Г¤ВёГ¬ Г±Г«ГҐГ¤ГіГѕГ№ГіГѕ ГЇГ®ГЇГ»ГІГЄГі
                     }
 
                     Thread.Sleep(TimeSpan.FromSeconds(30));
