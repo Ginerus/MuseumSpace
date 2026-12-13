@@ -67,26 +67,10 @@ namespace MuseumClient.ViewModels
         }
 
         private readonly AuthService _auth;
-
-        private string _searchText = string.Empty;
-        public string SearchText
-        {
-            get => _searchText;
-            set
-            {
-                _searchText = value;
-                OnPropertyChanged(nameof(SearchText));
-            }
-        }
-
-        public RelayCommand SearchCatalogCommand { get; }
-
-        public MediaVideosViewModel(ContentHubViewModel hub)
+public MediaVideosViewModel(ContentHubViewModel hub)
         {
             _hub = hub;
-            SearchCatalogCommand = new RelayCommand(async _ => _hub.ShowSearch(SearchText, "video"));
-
-            var config = new ConfigService().Server;
+var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
             _videoProcessingTimer = new DispatcherTimer
             {
