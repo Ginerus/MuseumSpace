@@ -197,7 +197,7 @@ namespace MuseumClient.ViewModels
 
             if (success)
             {
-                Videos.Remove(video);
+                await LoadVideosListAsync(Pagination.Page);
             }
             else
             {
