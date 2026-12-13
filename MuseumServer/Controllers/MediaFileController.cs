@@ -155,6 +155,16 @@ namespace MuseumServer.Controllers
                     );
                 }
 
+                // HLS-варианты для адаптивного воспроизведения.
+                // При ошибке подготовки приложение продолжит отдавать оригинал.
+                var hlsFolder = Path.Combine(
+                    _env.WebRootPath,
+                    "media", "videos", "hls",
+                    Path.GetFileNameWithoutExtension(fileName)
+                );
+
+                await _videoProcessor.CreateHlsAsync(originalPath, hlsFolder);
+
                 // Preview (mp4)
                 var previewFolder = "media/videos/previews";
                 var previewPath = Path.Combine(
@@ -213,6 +223,60 @@ namespace MuseumServer.Controllers
         {
             var count = await _service.GetCountAsync();
             return Ok(new { status = "ok", count });
+        }
+
+        // GET: api/MediaFile/hls/{id}/{fileName}
+        // Каждый manifest и сегмент проходит обычную проверку сессии.
+        [HttpGet("hls/{id:int}/{fileName}")]
+        public async Task<IActionResult> StreamHls(
+            int id,
+            string fileName,
+            [FromQuery] string? token = null)
+        {
+            if (string.IsNullOrWhiteSpace(fileName) ||
+                fileName != Path.GetFileName(fileName) ||
+                fileName.Contains("..", StringComparison.Ordinal) ||
+                fileName.Contains('/') || fileName.Contains('\\') ||
+                !(fileName.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) ||
+                  fileName.EndsWith(".ts", StringComparison.OrdinalIgnoreCase)))
+                return BadRequest(new { status = "error", message = "Invalid HLS file name" });
+
+            var media = await _service.GetEntityAsync(id);
+            if (media == null || media.MediaType != "video" ||
+                string.IsNullOrWhiteSpace(media.FilePath))
+                return NotFound(new { status = "error", message = "Video not found" });
+
+            var hlsDirectory = Path.Combine(
+                _env.WebRootPath,
+                "media", "videos", "hls",
+                Path.GetFileNameWithoutExtension(media.FilePath)
+            );
+
+            var path = Path.Combine(hlsDirectory, fileName);
+            if (!System.IO.File.Exists(path))
+                return NotFound(new { status = "error", message = "HLS stream is not prepared" });
+
+            if (fileName.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
+            {
+                var playlist = await System.IO.File.ReadAllTextAsync(path);
+                var tokenValue = Uri.EscapeDataString(token ?? "");
+                var lines = playlist.Split('\n');
+
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var line = lines[i].Trim();
+                    if (line.Length > 0 && !line.StartsWith("#", StringComparison.Ordinal))
+                    {
+                        lines[i] = $"/api/MediaFile/hls/{id}/{Uri.EscapeDataString(line)}?token={tokenValue}";
+                    }
+                }
+
+                Response.Headers["Cache-Control"] = "private, max-age=30";
+                return Content(string.Join("\n", lines), "application/vnd.apple.mpegurl", System.Text.Encoding.UTF8);
+            }
+
+            Response.Headers["Cache-Control"] = "private, max-age=86400";
+            return PhysicalFile(path, "video/mp2t", enableRangeProcessing: true);
         }
 
         // GET: api/MediaFile/stream/{id}
