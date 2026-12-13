@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:controls="clr-namespace:MuseumClient.Views.Controls"
              mc:Ignorable="d">
 
     <!-- Load -->
@@ -316,6 +317,9 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+
+        <controls:PaginationControl Grid.Row="1" VerticalAlignment="Bottom"
+                                     Background="White" DataContext="{Binding Pagination}"/>
 
     </Grid>
 </UserControl>
