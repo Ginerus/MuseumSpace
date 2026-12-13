@@ -1,0 +1,134 @@
+name: Release server
+
+# Сервер выпускается отдельно от клиента по тегу server-vX.Y.Z.
+on:
+  push:
+    tags:
+      - 'server-v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish server for Windows x86 and Linux x64
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          version="${TAG#server-v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Некорректная версия тега: $TAG"
+            exit 1
+          fi
+
+          mkdir -p artifacts
+
+          publish_server() {
+            local rid="$1"
+            local output="artifacts/stage-$rid"
+
+            echo "=== Публикация MuseumServer для $rid ==="
+            dotnet publish MuseumServer/MuseumServer.csproj \
+              --configuration Release \
+              --runtime "$rid" \
+              --self-contained true \
+              --output "$output" \
+              "-p:Version=$version" \
+              "-p:AssemblyVersion=$version.0" \
+              "-p:FileVersion=$version.0"
+
+            # Не переносим локальные настройки разработчика в публичный архив.
+            rm -f "$output/appsettings.Development.json"
+
+            # Публичный архив содержит только шаблон. Реальные параметры БД
+            # пользователь задаёт на своём сервере после распаковки.
+            cat > "$output/appsettings.json" <<'JSON'
+          {
+            "ConnectionStrings": {
+              "MuseumDb": "Server=YOUR_SQL_SERVER;Database=MuseumDB;User Id=YOUR_USER;Password=YOUR_PASSWORD;TrustServerCertificate=True;Encrypt=True"
+            },
+            "Logging": {
+              "LogLevel": {
+                "Default": "Information",
+                "Microsoft.AspNetCore": "Warning"
+              }
+            },
+            "AllowedHosts": "*"
+          }
+          JSON
+
+            cat > "$output/SERVER-SETUP.txt" <<'TXT'
+          MuseumSpace Server — настройка перед первым запуском
+
+          1. Установите и настройте Microsoft SQL Server.
+          2. Выполните Server.sql из отдельного файла релиза, чтобы создать базу MuseumDB.
+          3. Откройте appsettings.json и укажите правильные параметры подключения
+             к SQL Server вместо YOUR_SQL_SERVER, YOUR_USER и YOUR_PASSWORD.
+          4. Сохраните файл и запустите серверный исполняемый файл.
+
+          Важно:
+          - Не публикуйте appsettings.json и не передавайте его третьим лицам:
+            в нём хранится пароль базы данных.
+          - Сервер ожидает доступности базы данных при запуске.
+          - Для Linux убедитесь, что у пользователя сервиса есть права на запись
+            в папки wwwroot и Backups.
+          TXT
+
+            if [[ "$rid" == "linux-x64" ]]; then
+              test -f "$output/Tools/ffmpeg/linux/ffmpeg"
+              test -f "$output/Tools/ffmpeg/linux/ffprobe"
+              chmod +x "$output/Tools/ffmpeg/linux/ffmpeg"
+              chmod +x "$output/Tools/ffmpeg/linux/ffprobe"
+            else
+              test -f "$output/Tools/ffmpeg/win/ffmpeg.exe"
+              test -f "$output/Tools/ffmpeg/win/ffprobe.exe"
+            fi
+
+            # Проверяем, что в публикацию не попали исходные настройки.
+            if grep -R -E 'GERMAN-PC|schoolpas68G' "$output/appsettings.json"; then
+              echo "В release-конфигурации обнаружены локальные данные."
+              exit 1
+            fi
+
+            local archive="artifacts/MuseumServer-$rid.zip"
+            (cd "$output" && zip -qr "../MuseumServer-$rid.zip" .)
+            test -s "$archive"
+            rm -rf "$output"
+          }
+
+          publish_server win-x86
+          publish_server linux-x64
+
+          cp Server.sql artifacts/Server.sql
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#server-v}"
+          gh release create "$TAG" \
+            artifacts/MuseumServer-win-x86.zip \
+            artifacts/MuseumServer-linux-x64.zip \
+            artifacts/Server.sql \
+            --title "v$version - Server" \
+            --notes "Серверная часть MuseumSpace версии $version.
+
+          В релиз входят:
+          - MuseumServer-win-x86.zip — сервер для Windows x86.
+          - MuseumServer-linux-x64.zip — сервер для Linux x64.
+          - Server.sql — скрипт создания базы данных.
+
+          Перед запуском настройте строку подключения в appsettings.json внутри архива."
