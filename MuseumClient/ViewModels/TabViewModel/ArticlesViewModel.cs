@@ -100,6 +100,12 @@ namespace MuseumClient.ViewModels
 
                 var response = await _apiService.GetAsync<DocumentsResponse>($"Document?page={page}&pageSize=30");
 
+                if (response != null && response.TotalPages > 0 && page > response.TotalPages)
+                {
+                    await LoadArticlesListAsync(response.TotalPages);
+                    return;
+                }
+
                 Documents.Clear();
 
                 if (response?.Data != null)
