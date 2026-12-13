@@ -84,10 +84,8 @@
         <!-- Заголовок -->
         <TextBlock Grid.Row="0"
                    Text="{Binding DepartmentName}"
-                   FontSize="22"
-                   FontWeight="Bold"
-                   Foreground="#1F2937"
-                   Margin="20,20,20,10"/>
+                   Style="{StaticResource CatalogPageTitleStyle}"
+                   Margin="20,15,20,10"/>
 
         <!-- Переключатель секций -->
         <StackPanel Grid.Row="1"
