@@ -34,6 +34,7 @@ namespace MuseumServer.Services
                 .Select(m => new MediaFileResponse
                 {
                     MediaFileId = m.MediaFileId,
+                    FilePath = m.FilePath,
                     Title = m.Title,
                     MediaType = m.MediaType,
                     Department = m.Department != null
