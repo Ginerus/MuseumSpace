@@ -19,6 +19,7 @@ namespace MuseumClient.ViewModels
 
         // Коллекция видео
         public ObservableCollection<MediaFileDto> Videos { get; } = new();
+        public CatalogPagination Pagination { get; }
 
         // View (если позже понадобится группировка/сортировка)
         private ICollectionView? _videosView;
@@ -72,6 +73,8 @@ namespace MuseumClient.ViewModels
 
             _auth = AuthService.Instance();
 
+            Pagination = new CatalogPagination(async page => await LoadVideosListAsync(page));
+
             // Команды
             LoadCommand = new RelayCommand(async _ => await LoadVideosListAsync());
             OpenVideoCommand = new RelayCommand(async param => await OpenVideo(param));
@@ -89,24 +92,22 @@ namespace MuseumClient.ViewModels
         }
 
         // Загрузка списка видео
-        public async Task LoadVideosListAsync()
+        public async Task LoadVideosListAsync(int page = 1)
         {
             try
             {
                 IsLoading = true;
 
-                var response = await _apiService.GetAsync<MediaFilesResponse>("MediaFile");
+                var response = await _apiService.GetAsync<MediaFilesResponse>($"MediaFile?page={page}&pageSize=30&mediaType=video");
 
                 Videos.Clear();
 
                 if (response?.Data != null)
                 {
                     foreach (var item in response.Data)
-                    {
-                        if (item.MediaType == "video")
-                            Videos.Add(item);
-                    }
+                        Videos.Add(item);
 
+                    Pagination.Update(response.Page, response.TotalPages, response.TotalCount);
                     _ = LoadThumbnailsAsync();
                 }
 
