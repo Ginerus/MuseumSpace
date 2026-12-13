@@ -130,6 +130,10 @@
             <views:SettingsView/>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type vm:SearchViewModel}">
+            <views:SearchView/>
+        </DataTemplate>
+
     </UserControl.Resources>
 
         <Grid Background="White">
@@ -210,6 +214,20 @@
                            Foreground="#1D4ED8"
                            HorizontalAlignment="Center"/>
                     </Border>
+
+                    <Button Content="Поиск по музею"
+                            Command="{Binding ShowSearchCommand}">
+                        <Button.Style>
+                            <Style BasedOn="{StaticResource SidebarButtonStyle}" TargetType="Button">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedMenu}" Value="Search">
+                                        <Setter Property="Background" Value="#4A70FF"/>
+                                        <Setter Property="Foreground" Value="#EEF2FF"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
 
                     <Button Content="О музее"
                             Command="{Binding ShowAboutMuseumCommand}">
