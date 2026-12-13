@@ -180,7 +180,7 @@
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsProcessing}" Value="True">
                                                                     <Setter Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
+                                                                </MultiDataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Border.Style>
@@ -212,7 +212,11 @@
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Visibility" Value="Collapsed"/>
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding ThumbnailImage}" Value="{x:Null}">
+                                                                <MultiDataTrigger>
+                                                                    <MultiDataTrigger.Conditions>
+                                                                        <Condition Binding="{Binding ThumbnailImage}" Value="{x:Null}"/>
+                                                                        <Condition Binding="{Binding IsProcessing}" Value="False"/>
+                                                                    </MultiDataTrigger.Conditions>
                                                                     <Setter Property="Visibility" Value="Visible"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
