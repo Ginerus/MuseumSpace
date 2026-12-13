@@ -109,6 +109,12 @@ namespace MuseumClient.ViewModels
 
                 var response = await _apiService.GetAsync<ExhibitsResponse>($"Exhibit?page={page}&pageSize=30");
 
+                if (response != null && response.TotalPages > 0 && page > response.TotalPages)
+                {
+                    await LoadExhibitsAsync(response.TotalPages);
+                    return;
+                }
+
                 Exhibits.Clear();
 
                 if (response?.Data != null)
