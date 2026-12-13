@@ -52,9 +52,9 @@
                    VerticalOffset="2"
                    StaysOpen="False"
                    AllowsTransparency="True"
-                   Width="{Binding ActualWidth, ElementName=SearchInput}"
+                   Width="{Binding PlacementTarget.ActualWidth, RelativeSource={RelativeSource Self}}"
                    IsOpen="{Binding HasSearchSuggestions}"
-                   DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                   DataContext="{Binding}">
                 <Border
                         Background="White"
                         BorderBrush="#CBD5E1"
@@ -68,7 +68,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Content="{Binding}"
-                                        Command="{Binding DataContext.SelectSearchSuggestionCommand, Source={x:Reference SearchInput}}"
+                                        Command="{Binding DataContext.SelectSearchSuggestionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}"
                                         HorizontalContentAlignment="Left"
                                         Padding="10,7"
