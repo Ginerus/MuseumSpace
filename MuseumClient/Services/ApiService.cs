@@ -7,6 +7,7 @@ namespace MuseumClient.Services
     {
         private readonly AuthService _authService;
         private readonly HttpClient _client;
+        private readonly HttpClient _uploadClient;
 
         public ApiService(ServerConfig config, AuthService authService)
         {
@@ -22,17 +23,31 @@ namespace MuseumClient.Services
             {
                 Timeout = TimeSpan.FromSeconds(30)
             };
+
+            var uploadHandler = new HttpClientHandler
+            {
+                ServerCertificateCustomValidationCallback =
+                    HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+            };
+
+            // Видео может обрабатываться FFmpeg дольше обычного HTTP-запроса.
+            _uploadClient = new HttpClient(uploadHandler)
+            {
+                Timeout = TimeSpan.FromHours(1)
+            };
         }
 
-        private void ApplyHeaders()
+        private void ApplyHeaders() => ApplyHeaders(_client);
+
+        private void ApplyHeaders(HttpClient client)
         {
-            _client.DefaultRequestHeaders.Clear();
+            client.DefaultRequestHeaders.Clear();
 
             var token = _authService.CurrentToken;
 
             if (!string.IsNullOrEmpty(token))
             {
-                _client.DefaultRequestHeaders.Add("token", token);
+                client.DefaultRequestHeaders.Add("token", token);
             }
         }
 
@@ -122,9 +137,9 @@ namespace MuseumClient.Services
 
         public async Task<T> PostMultipartAsync<T>(string endpoint, MultipartFormDataContent content)
         {
-            ApplyHeaders();
+            ApplyHeaders(_uploadClient);
 
-            var response = await _client.PostAsync(
+            var response = await _uploadClient.PostAsync(
                 BuildUrl(endpoint),
                 content);
 
@@ -135,8 +150,8 @@ namespace MuseumClient.Services
 
         public async Task<T> PutMultipartAsync<T>(string endpoint, MultipartFormDataContent content)
         {
-            ApplyHeaders();
-            var response = await _client.PutAsync(BuildUrl(endpoint), content);
+            ApplyHeaders(_uploadClient);
+            var response = await _uploadClient.PutAsync(BuildUrl(endpoint), content);
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<T>();
         }
