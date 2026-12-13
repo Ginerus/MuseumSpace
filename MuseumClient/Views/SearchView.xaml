@@ -19,7 +19,8 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+            <TextBox MaxLength="100"
+                     Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
                      Height="42"
                      FontSize="16"
                      Padding="12,8"
