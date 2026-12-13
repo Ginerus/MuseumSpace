@@ -43,7 +43,8 @@ namespace MuseumServer.Controllers
             if (normalizedType == null || normalizedType == "article")
             {
                 var articles = await _context.Documents.AsNoTracking()
-                    .Where(d => d.Title.Contains(q))
+                    .Where(d => d.Title.Contains(q) ||
+                                (d.Department != null && d.Department.Name.Contains(q)))
                     .OrderBy(d => d.Title)
                     .ThenBy(d => d.DocumentId)
                     .Take(20)
