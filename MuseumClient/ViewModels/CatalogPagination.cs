@@ -58,9 +58,24 @@ namespace MuseumClient.ViewModels
             }
 
             AddPage(1);
-            if (page > 3) AddEllipsis();
-            for (int i = Math.Max(2, page - 1); i <= Math.Min(totalPages - 1, page + 1); i++) AddPage(i);
-            if (page < totalPages - 2) AddEllipsis();
+
+            if (page <= 4)
+            {
+                for (int i = 2; i <= 4; i++) AddPage(i);
+                AddEllipsis();
+            }
+            else if (page >= totalPages - 3)
+            {
+                AddEllipsis();
+                for (int i = totalPages - 3; i < totalPages; i++) AddPage(i);
+            }
+            else
+            {
+                AddEllipsis();
+                for (int i = page - 1; i <= page + 1; i++) AddPage(i);
+                AddEllipsis();
+            }
+
             AddPage(totalPages);
         }
 
