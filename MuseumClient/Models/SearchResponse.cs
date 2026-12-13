@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Windows.Media;
 
 namespace MuseumClient.Models
 {
@@ -27,6 +28,17 @@ namespace MuseumClient.Models
 
         [JsonPropertyName("fileType")]
         public string? FileType { get; set; }
+
+        private ImageSource? _thumbnailImage;
+
+        public ImageSource? ThumbnailImage
+        {
+            get => _thumbnailImage;
+            set
+            {
+                _thumbnailImage = value;
+            }
+        }
 
         public string TypeDisplay => Type switch
         {
