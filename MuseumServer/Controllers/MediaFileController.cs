@@ -231,7 +231,7 @@ namespace MuseumServer.Controllers
         public async Task<IActionResult> StreamHls(
             int id,
             string fileName,
-            [FromQuery] string? token = null)
+            )
         {
             if (string.IsNullOrWhiteSpace(fileName) ||
                 fileName != Path.GetFileName(fileName) ||
@@ -259,7 +259,6 @@ namespace MuseumServer.Controllers
             if (fileName.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
             {
                 var playlist = await System.IO.File.ReadAllTextAsync(path);
-                var tokenValue = Uri.EscapeDataString(token ?? "");
                 var lines = playlist.Split('\n');
 
                 for (var i = 0; i < lines.Length; i++)
@@ -267,7 +266,7 @@ namespace MuseumServer.Controllers
                     var line = lines[i].Trim();
                     if (line.Length > 0 && !line.StartsWith("#", StringComparison.Ordinal))
                     {
-                        lines[i] = $"/api/MediaFile/hls/{id}/{Uri.EscapeDataString(line)}?token={tokenValue}";
+                        lines[i] = $"/api/MediaFile/hls/{id}/{Uri.EscapeDataString(line)}";
                     }
                 }
 
