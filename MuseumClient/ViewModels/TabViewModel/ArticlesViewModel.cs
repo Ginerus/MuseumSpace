@@ -171,7 +171,7 @@ namespace MuseumClient.ViewModels
 
                 if (result)
                 {
-                    Documents.Remove(doc);
+                    await LoadArticlesListAsync(Pagination.Page);
                 }
                 else
                 {
