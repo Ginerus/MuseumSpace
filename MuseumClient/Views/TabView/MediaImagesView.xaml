@@ -73,6 +73,15 @@
         <!-- Единая шапка каталога -->
         <Grid Grid.Row="0" Margin="20,15,20,0">
             <TextBlock Text="Изображения" Style="{StaticResource CatalogPageTitleStyle}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBox Width="340" Height="38" MaxLength="100" Padding="10,5" FontSize="14" VerticalContentAlignment="Center"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Поиск в этом каталоге"/>
+                <Button Content="Найти" Width="82" Height="38" Margin="10,0,0,0"
+                        Command="{Binding SearchCatalogCommand}"
+                        Background="#4A90E2" Foreground="White" BorderThickness="0"
+                        FontWeight="SemiBold" Cursor="Hand"/>
+            </StackPanel>
 
             <Button Content="Добавить изображение"
                     Style="{StaticResource CatalogAddButtonStyle}"
