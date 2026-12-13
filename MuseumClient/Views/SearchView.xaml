@@ -53,57 +53,99 @@
 
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                 <ItemsControl ItemsSource="{Binding Results}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Margin="10"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Command="{Binding DataContext.OpenResultCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"
-                                    Background="White"
-                                    BorderBrush="#E2E8F0"
-                                    BorderThickness="1"
-                                    Padding="14"
-                                    Margin="0,0,0,8"
-                                    MinHeight="72"
-                                    HorizontalContentAlignment="Stretch"
-                                    VerticalContentAlignment="Center"
-                                    Cursor="Hand">
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Padding="0"
+                                    Margin="0"
+                                    Cursor="Hand"
+                                    Focusable="False">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}"
-                                                BorderBrush="{TemplateBinding BorderBrush}"
-                                                BorderThickness="{TemplateBinding BorderThickness}"
-                                                Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                        <Border x:Name="Root" Background="Transparent">
+                                            <ContentPresenter/>
                                         </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Root" Property="Opacity" Value="0.92"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="Root" Property="Opacity" Value="0.85"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Button.Template>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
+
+                                <Border x:Name="Card"
+                                        Width="180"
+                                        Height="200"
+                                        Margin="8"
+                                        Background="White"
+                                        CornerRadius="10"
+                                        BorderBrush="#DDD"
+                                        BorderThickness="1"
+                                        SnapsToDevicePixels="True">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.08"/>
+                                    </Border.Effect>
+
                                     <StackPanel>
+                                        <Border Height="120"
+                                                Background="#EEE"
+                                                CornerRadius="8"
+                                                Margin="10,10,10,5"
+                                                ClipToBounds="True">
+                                            <Grid>
+                                                <Image Source="{Binding ThumbnailImage}" Stretch="UniformToFill"/>
+                                                <TextBlock Text="Видео"
+                                                           Foreground="White"
+                                                           FontSize="16"
+                                                           FontWeight="Bold"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Type}" Value="video">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                        </Border>
+
                                         <TextBlock Text="{Binding Title}"
-                                                   FontSize="16"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="#1F2937"
-                                                   TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Subtitle}"
-                                                   FontSize="13"
-                                                   Foreground="#64748B"
-                                                   Margin="0,4,0,0"/>
-                                    </StackPanel>
-                                    <Border Grid.Column="1"
-                                            Background="#EFF6FF"
-                                            CornerRadius="6"
-                                            Padding="9,5"
-                                            VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding TypeDisplay}"
-                                                   Foreground="#2563EB"
+                                                   TextWrapping="Wrap"
+                                                   TextAlignment="Center"
                                                    FontSize="12"
-                                                   FontWeight="SemiBold"/>
-                                    </Border>
-                                </Grid>
+                                                   Foreground="#374151"
+                                                   Margin="5"
+                                                   MaxHeight="40"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Type}" Value="article">
+                                                <Setter TargetName="Card" Property="Width" Value="160"/>
+                                                <Setter TargetName="Card" Property="Height" Value="110"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
                             </Button>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -126,9 +168,7 @@
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <TextBlock Text="{Binding StatusText}"
-                           Foreground="#64748B"
-                           TextAlignment="Center"/>
+                <TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextAlignment="Center"/>
             </Border>
         </Grid>
     </Grid>
