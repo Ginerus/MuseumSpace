@@ -16,6 +16,7 @@ namespace MuseumClient.ViewModels
         private string? _typeFilter;
         private bool _isLoading;
         private string _statusText = "Введите название или часть названия для поиска.";
+        private int _searchVersion;
 
         public ObservableCollection<SearchResultDto> Results { get; } = new();
 
@@ -75,11 +76,7 @@ namespace MuseumClient.ViewModels
             {
                 Interval = TimeSpan.FromMilliseconds(450)
             };
-            _debounceTimer.Tick += async (_, _) =>
-            {
-                _debounceTimer.Stop();
-                await SearchAsync();
-            };
+            _debounceTimer.Tick += OnDebounceTick;
 
             SearchCommand = new RelayCommand(async _ => await SearchAsync());
             OpenResultCommand = new RelayCommand(async parameter => OpenResult(parameter));
@@ -96,8 +93,15 @@ namespace MuseumClient.ViewModels
             }
         }
 
+        private async void OnDebounceTick(object? sender, EventArgs e)
+        {
+            _debounceTimer.Stop();
+            await SearchAsync();
+        }
+
         private async Task SearchAsync()
         {
+            var version = ++_searchVersion;
             var query = Query.Trim();
             if (query.Length < 2)
             {
@@ -118,6 +122,8 @@ namespace MuseumClient.ViewModels
                     endpoint += $"&type={Uri.EscapeDataString(_typeFilter)}";
 
                 var response = await _apiService.GetAsync<SearchResponse>(endpoint);
+                if (version != _searchVersion)
+                    return;
 
                 Results.Clear();
                 if (response?.Data != null)
@@ -132,12 +138,16 @@ namespace MuseumClient.ViewModels
             }
             catch (Exception ex)
             {
+                if (version != _searchVersion)
+                    return;
+
                 Results.Clear();
                 StatusText = $"Не удалось выполнить поиск: {ex.Message}";
             }
             finally
             {
-                IsLoading = false;
+                if (version == _searchVersion)
+                    IsLoading = false;
             }
         }
 
@@ -169,7 +179,7 @@ namespace MuseumClient.ViewModels
         public void Dispose()
         {
             _debounceTimer.Stop();
-            _debounceTimer.Tick -= async (_, _) => await SearchAsync();
+            _debounceTimer.Tick -= OnDebounceTick;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
