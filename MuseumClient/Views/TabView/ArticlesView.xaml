@@ -125,9 +125,10 @@
                        VerticalOffset="2"
                        StaysOpen="False"
                        AllowsTransparency="True"
+                       Width="{Binding ActualWidth, ElementName=SearchInput}"
                        IsOpen="{Binding HasSearchSuggestions}"
                        DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                    <Border Width="{Binding ActualWidth, ElementName=SearchInput}"
+                    <Border
                             Background="White"
                             BorderBrush="#CBD5E1"
                             BorderThickness="1"
