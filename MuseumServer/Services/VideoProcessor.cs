@@ -128,9 +128,9 @@ namespace MuseumServer.Services
                     var bitrate = height switch
                     {
                         <= 240 => 400_000,
-                        <= 360 => 700_000,
+                        <= 360 => 1_200_000,
                         <= 480 => 1_000_000,
-                        <= 720 => 2_500_000,
+                        <= 720 => 5_000_000,
                         _ => 4_500_000
                     };
 
@@ -148,7 +148,7 @@ namespace MuseumServer.Services
                         "-map", "0:a:0?",
                         "-vf", $"scale=-2:{height}",
                         "-c:v", "libx264",
-                        "-preset", "ultrafast",
+                        "-preset", "veryfast",
                         "-pix_fmt", "yuv420p",
                         // Ограничиваем число потоков, чтобы обработка не занимала
                         // все ресурсы слабого сервера.
