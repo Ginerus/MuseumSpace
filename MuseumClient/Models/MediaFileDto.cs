@@ -11,8 +11,20 @@ namespace MuseumClient.Models
         public string Title { get; set; } = string.Empty;
         [JsonPropertyName("mediaType")]
         public string MediaType { get; set; } = string.Empty;
+        private bool _isProcessing;
         [JsonPropertyName("isProcessing")]
-        public bool IsProcessing { get; set; }
+        public bool IsProcessing
+        {
+            get => _isProcessing;
+            set
+            {
+                if (_isProcessing == value)
+                    return;
+
+                _isProcessing = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsProcessing)));
+            }
+        }
         [JsonPropertyName("department")]
         public DepartmentDto? Department { get; set; }
         public int? DepartmentId => Department?.DepartmentId;
