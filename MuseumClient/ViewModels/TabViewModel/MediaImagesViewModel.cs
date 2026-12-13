@@ -62,9 +62,23 @@ namespace MuseumClient.ViewModels
         }
 
         private readonly AuthService _auth;
-public MediaImagesViewModel(ContentHubViewModel hub)
+        private string _searchText = string.Empty;
+        public string SearchText
+        {
+            get => _searchText;
+            set
+            {
+                _searchText = value;
+                OnPropertyChanged(nameof(SearchText));
+            }
+        }
+
+        public RelayCommand SearchCatalogCommand { get; }
+
+        public MediaImagesViewModel(ContentHubViewModel hub)
         {
             _hub = hub;
+            SearchCatalogCommand = new RelayCommand(async _ => _hub.ShowSearch(SearchText, "image"));
 var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
 
