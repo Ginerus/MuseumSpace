@@ -55,6 +55,18 @@ namespace MuseumServer.Controllers
             var totalCount = await _service.GetCountAsync(departmentId, mediaType);
             var mediaFiles = await _service.GetPageAsync(page, pageSize, departmentId, mediaType);
 
+            foreach (var media in mediaFiles)
+            {
+                if (media.MediaType != "video")
+                    continue;
+
+                var originalPath = Path.Combine(
+                    _env.WebRootPath,
+                    media.FilePath.Replace('/', Path.DirectorySeparatorChar));
+                media.IsProcessing = System.IO.File.Exists(
+                    VideoProcessingQueue.GetPendingMarkerPath(originalPath));
+            }
+
             return Ok(new
             {
                 status = "ok",
