@@ -38,10 +38,32 @@ namespace MuseumServer.Controllers
 
         // GET: api/MediaFiles
         [HttpGet]
-        public async Task<IActionResult> GetAll([FromHeader] string token)
+        public async Task<IActionResult> GetAll(
+            [FromHeader] string token,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 30,
+            [FromQuery] int? departmentId = null,
+            [FromQuery] string? mediaType = null)
         {
-            var mediaFiles = await _service.GetAllAsync();
-            return Ok(new { status = "ok", data = mediaFiles });
+            if (page < 1 || pageSize < 1 || pageSize > 100)
+                return BadRequest(new { status = "error", message = "Invalid pagination parameters" });
+
+            if (!string.IsNullOrWhiteSpace(mediaType) &&
+                mediaType != "image" && mediaType != "video")
+                return BadRequest(new { status = "error", message = "Invalid media type" });
+
+            var totalCount = await _service.GetCountAsync(departmentId, mediaType);
+            var mediaFiles = await _service.GetPageAsync(page, pageSize, departmentId, mediaType);
+
+            return Ok(new
+            {
+                status = "ok",
+                data = mediaFiles,
+                page,
+                pageSize,
+                totalCount,
+                totalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
+            });
         }
 
         // GET: api/MediaFiles/{id}
