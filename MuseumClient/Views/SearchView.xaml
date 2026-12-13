@@ -53,7 +53,7 @@
                    StaysOpen="False"
                    AllowsTransparency="True"
                    Width="{Binding PlacementTarget.ActualWidth, RelativeSource={RelativeSource Self}}"
-                   IsOpen="{Binding HasSearchSuggestions}"
+                   IsOpen="{Binding HasSearchSuggestions, Mode=OneWay}"
                    DataContext="{Binding}">
                 <Border
                         Background="White"
