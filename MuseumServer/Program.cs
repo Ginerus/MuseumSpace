@@ -69,7 +69,7 @@ namespace MuseumServer
                 var dbFactory = scope.ServiceProvider
                     .GetRequiredService<IDbContextFactory<MuseumContext>>();
 
-                Console.WriteLine("Îæèäàíèå äîñòóïíîñòè áàçû äàííûõ...");
+                Console.WriteLine("Ожидание доступности базы данных...");
 
                 while (true)
                 {
@@ -79,7 +79,7 @@ namespace MuseumServer
 
                         if (db.Database.CanConnect())
                         {
-                            Console.WriteLine("Ïîäêëþ÷åíèå ê áàçå äàííûõ óñïåøíî.");
+                            Console.WriteLine("Подключение к базе данных успешно.");
                             break;
                         }
                     }
