@@ -67,10 +67,6 @@ namespace MuseumClient.ViewModels
         }
 
         private readonly AuthService _auth;
-        private readonly DispatcherTimer _searchDebounceTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(450)
-        };
         private string _searchText = string.Empty;
         public string SearchText
         {
@@ -79,33 +75,53 @@ namespace MuseumClient.ViewModels
             {
                 _searchText = value;
                 OnPropertyChanged(nameof(SearchText));
-
-                _searchDebounceTimer.Stop();
-                if (!string.IsNullOrWhiteSpace(_searchText))
-                    _searchDebounceTimer.Start();
+                UpdateSearchSuggestions();
             }
         }
 
+        public ObservableCollection<string> SearchSuggestions { get; } = new();
         public RelayCommand SearchCatalogCommand { get; }
+        public RelayCommand SelectSearchSuggestionCommand { get; }
 
-        private void OnSearchDebounceTick(object? sender, EventArgs e)
+        private void UpdateSearchSuggestions()
         {
-            _searchDebounceTimer.Stop();
-            if (!string.IsNullOrWhiteSpace(SearchText))
-                _hub.ShowSearch(SearchText, "video");
+            SearchSuggestions.Clear();
+
+            if (string.IsNullOrWhiteSpace(SearchText) || SearchText.Trim().Length < 2)
+                return;
+
+            var matches = Videos
+                .Select(item => item.Title)
+                .Where(value => !string.IsNullOrWhiteSpace(value)
+                    && value.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
+                .Distinct()
+                .Take(5);
+
+            foreach (var match in matches)
+                SearchSuggestions.Add(match);
         }
+
+
 
         public MediaVideosViewModel(ContentHubViewModel hub)
         {
             _hub = hub;
             SearchCatalogCommand = new RelayCommand(async _ =>
             {
-                _searchDebounceTimer.Stop();
                 if (!string.IsNullOrWhiteSpace(SearchText))
-                    _hub.ShowSearch(SearchText, "video");
+                    _hub.ShowSearch(SearchText.Trim(), "video");
                 await Task.CompletedTask;
             });
-            _searchDebounceTimer.Tick += OnSearchDebounceTick;
+            SelectSearchSuggestionCommand = new RelayCommand(async parameter =>
+            {
+                if (parameter is string suggestion)
+                {
+                    _searchText = suggestion;
+                    OnPropertyChanged(nameof(SearchText));
+                    SearchSuggestions.Clear();
+                }
+                await Task.CompletedTask;
+            });
 var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
             _videoProcessingTimer = new DispatcherTimer
