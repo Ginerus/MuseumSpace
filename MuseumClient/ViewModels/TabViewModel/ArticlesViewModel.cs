@@ -27,6 +27,7 @@ namespace MuseumClient.ViewModels
 
         // Коллекция документов (readonly — чтобы не заменили извне)
         public ObservableCollection<DocumentDto> Documents { get; } = new();
+        public CatalogPagination Pagination { get; }
 
         // View для группировки
         private ICollectionView? _documentsView;
@@ -67,6 +68,8 @@ namespace MuseumClient.ViewModels
             var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
 
+            Pagination = new CatalogPagination(async page => await LoadArticlesListAsync(page));
+
             // Команды
             LoadCommand = new RelayCommand(async _ => await LoadArticlesListAsync());
             OpenDocumentCommand = new RelayCommand(async p => await OpenDocument(p));
@@ -89,13 +92,13 @@ namespace MuseumClient.ViewModels
         }
 
         // Загрузка списка документов
-        public async Task LoadArticlesListAsync()
+        public async Task LoadArticlesListAsync(int page = 1)
         {
             try
             {
                 IsLoading = true;
 
-                var response = await _apiService.GetAsync<DocumentsResponse>("Document");
+                var response = await _apiService.GetAsync<DocumentsResponse>($"Document?page={page}&pageSize=30");
 
                 Documents.Clear();
 
@@ -106,6 +109,9 @@ namespace MuseumClient.ViewModels
                         Documents.Add(doc);
                     }
                 }
+
+                if (response != null)
+                    Pagination.Update(response.Page, response.TotalPages, response.TotalCount);
 
                 SetupCollectionView();
             }
