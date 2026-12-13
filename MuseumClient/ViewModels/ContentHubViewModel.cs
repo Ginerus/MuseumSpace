@@ -23,6 +23,11 @@ namespace MuseumClient.ViewModels
             set
             {
 
+                if (_currentTabView is SearchViewModel searchViewModel)
+                {
+                    searchViewModel.CancelPendingSearch();
+                }
+
                 if (_currentTabView is IDisposable disposable)
                 {
                     disposable.Dispose();
