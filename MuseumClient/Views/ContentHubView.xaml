@@ -215,7 +215,7 @@
                            HorizontalAlignment="Center"/>
                     </Border>
 
-                    <Button Content="Поиск по музею"
+                    <Button Content="🔎  Поиск по музею"
                             Command="{Binding ShowSearchCommand}">
                         <Button.Style>
                             <Style BasedOn="{StaticResource SidebarButtonStyle}" TargetType="Button">
@@ -229,7 +229,7 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Content="О музее"
+                    <Button Content="🏠  О музее"
                             Command="{Binding ShowAboutMuseumCommand}">
 
                         <Button.Style>
@@ -251,7 +251,7 @@
 
                     </Button>
 
-                    <Button Content="Статьи"
+                    <Button Content="📰  Статьи"
                             Command="{Binding ShowArticlesCommand}">
 
                         <Button.Style>
@@ -273,7 +273,7 @@
 
                     </Button>
 
-                    <Button Content="Экспонаты"
+                    <Button Content="🏺  Экспонаты"
                             Command="{Binding ShowExhibitsCommand}">
                         <Button.Style>
                         <Style BasedOn="{StaticResource SidebarButtonStyle}"
@@ -291,7 +291,7 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Content="Отделы"
+                    <Button Content="🏢  Отделы"
                                 Command="{Binding ShowDepartmentsCommand}">
                         <Button.Style>
                         <Style BasedOn="{StaticResource SidebarButtonStyle}"
@@ -309,7 +309,7 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Content="Иллюстрации"
+                    <Button Content="🖼  Иллюстрации"
                                 Command="{Binding ShowIllustrationsCommand}">
                         <Button.Style>
                             <Style BasedOn="{StaticResource SidebarButtonStyle}"
@@ -327,7 +327,7 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Content="Видео"
+                    <Button Content="🎥  Видео"
                                 Command="{Binding ShowVideosCommand}">
                         <Button.Style>
                             <Style BasedOn="{StaticResource SidebarButtonStyle}"
@@ -346,7 +346,7 @@
                     </Button>
 
                     <!-- Обновление: показывается только если найдена новая версия -->
-                    <Button Content="Настройки"
+                    <Button Content="⚙  Настройки"
                             Command="{Binding ShowSettingsCommand}">
                         <Button.Style>
                             <Style BasedOn="{StaticResource SidebarButtonStyle}"
