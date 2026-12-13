@@ -221,7 +221,7 @@
                         <ScrollViewer Grid.Row="2"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
-                                      CanContentScroll="True">
+                                      CanContentScroll="False">
                             <StackPanel>
                                                     <Button Content="🔎  Поиск по музею"
                                                             Command="{Binding ShowSearchCommand}">
