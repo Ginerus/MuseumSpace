@@ -28,6 +28,11 @@ namespace MuseumClient.ViewModels.Details
         public ObservableCollection<MediaFileDto> Images { get; } = new();
         public ObservableCollection<MediaFileDto> Videos { get; } = new();
 
+        public CatalogPagination ExhibitsPagination { get; }
+        public CatalogPagination ArticlesPagination { get; }
+        public CatalogPagination ImagesPagination { get; }
+        public CatalogPagination VideosPagination { get; }
+
         private bool _isLoading;
         public bool IsLoading
         {
@@ -57,6 +62,11 @@ namespace MuseumClient.ViewModels.Details
 
             var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
+
+            ExhibitsPagination = new CatalogPagination(async page => await LoadExhibitsAsync(page));
+            ArticlesPagination = new CatalogPagination(async page => await LoadArticlesAsync(page));
+            ImagesPagination = new CatalogPagination(async page => await LoadMediaAsync(page, "image"));
+            VideosPagination = new CatalogPagination(async page => await LoadMediaAsync(page, "video"));
 
             LoadCommand = new RelayCommand(async _ => await LoadAllAsync());
 
@@ -123,59 +133,55 @@ namespace MuseumClient.ViewModels.Details
             }
         }
 
-        private async Task LoadExhibitsAsync()
+        private async Task LoadExhibitsAsync(int page = 1)
         {
-            var response = await _apiService.GetAsync<ExhibitsResponse>("Exhibit");
+            var response = await _apiService.GetAsync<ExhibitsResponse>(
+                $"Exhibit?page={page}&pageSize=30&departmentId={DepartmentId}");
 
             Exhibits.Clear();
-
-            var filtered = response?.Data?
-                .Where(e => e.Department?.DepartmentId == DepartmentId) ?? Enumerable.Empty<ExhibitDto>();
-
-            foreach (var exhibit in filtered)
-                Exhibits.Add(exhibit);
+            if (response?.Data != null)
+            {
+                foreach (var exhibit in response.Data)
+                    Exhibits.Add(exhibit);
+                ExhibitsPagination.Update(response.Page, response.TotalPages, response.TotalCount);
+            }
 
             _ = LoadThumbnailsAsync(Exhibits, e => e.ExhibitId, (e, img) => e.ThumbnailImage = img,
                 id => $"Exhibit/thumbnail/{id}");
         }
 
-        private async Task LoadArticlesAsync()
+        private async Task LoadArticlesAsync(int page = 1)
         {
-            var response = await _apiService.GetAsync<DocumentsResponse>("Document");
+            var response = await _apiService.GetAsync<DocumentsResponse>(
+                $"Document?page={page}&pageSize=30&departmentId={DepartmentId}");
 
             Articles.Clear();
-
-            var filtered = response?.Data?
-                .Where(d => d.Department?.DepartmentId == DepartmentId) ?? Enumerable.Empty<DocumentDto>();
-
-            foreach (var doc in filtered)
-                Articles.Add(doc);
+            if (response?.Data != null)
+            {
+                foreach (var doc in response.Data)
+                    Articles.Add(doc);
+                ArticlesPagination.Update(response.Page, response.TotalPages, response.TotalCount);
+            }
         }
 
-        private async Task LoadMediaAsync()
+        private async Task LoadMediaAsync(int page = 1, string mediaType = "image")
         {
-            var response = await _apiService.GetAsync<MediaFilesResponse>("MediaFile");
+            var response = await _apiService.GetAsync<MediaFilesResponse>(
+                $"MediaFile?page={page}&pageSize=30&departmentId={DepartmentId}&mediaType={mediaType}");
 
-            Images.Clear();
-            Videos.Clear();
+            var items = mediaType == "image" ? Images : Videos;
+            items.Clear();
 
             if (response?.Data != null)
             {
-                var filtered = response.Data.Where(m => m.DepartmentId == DepartmentId);
+                foreach (var item in response.Data)
+                    items.Add(item);
 
-                foreach (var item in filtered)
-                {
-                    if (item.MediaType == "image")
-                        Images.Add(item);
-                    else if (item.MediaType == "video")
-                        Videos.Add(item);
-                }
+                var pagination = mediaType == "image" ? ImagesPagination : VideosPagination;
+                pagination.Update(response.Page, response.TotalPages, response.TotalCount);
             }
 
-            _ = LoadThumbnailsAsync(Images, m => m.MediaFileId, (m, img) => m.ThumbnailImage = img,
-                id => $"MediaFile/stream/{id}?size=thumb");
-
-            _ = LoadThumbnailsAsync(Videos, m => m.MediaFileId, (m, img) => m.ThumbnailImage = img,
+            _ = LoadThumbnailsAsync(items, m => m.MediaFileId, (m, img) => m.ThumbnailImage = img,
                 id => $"MediaFile/stream/{id}?size=thumb");
         }
 
