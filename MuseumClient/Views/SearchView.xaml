@@ -88,20 +88,22 @@
                                 <Border x:Name="Card"
                                         Margin="8"
                                         Background="White"
-                                        CornerRadius="10"
                                         BorderBrush="#DDD"
-                                        BorderThickness="1"
                                         SnapsToDevicePixels="True">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Width" Value="180"/>
                                             <Setter Property="Height" Value="200"/>
+                                            <Setter Property="CornerRadius" Value="10"/>
+                                            <Setter Property="BorderThickness" Value="1"/>
+                                            <Setter Property="Padding" Value="0"/>
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding Type}" Value="article">
                                                     <Setter Property="Width" Value="160"/>
                                                     <Setter Property="Height" Value="110"/>
                                                     <Setter Property="CornerRadius" Value="12"/>
                                                     <Setter Property="BorderThickness" Value="2"/>
+                                                    <Setter Property="Padding" Value="10"/>
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding Type}" Value="video">
                                                     <Setter Property="Width" Value="220"/>
