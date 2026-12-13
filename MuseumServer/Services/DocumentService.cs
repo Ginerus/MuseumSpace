@@ -21,7 +21,7 @@ namespace MuseumServer.Services
         public async Task<List<DocumentWithDepartmentResponse>> GetDocumentsPageAsync(
             int page, int pageSize, int? departmentId = null)
         {
-            var query = _context.Documents.AsQueryable();
+            var query = _context.Documents.AsNoTracking();
 
             if (departmentId.HasValue)
                 query = query.Where(d => d.DepartmentId == departmentId.Value);
@@ -49,7 +49,7 @@ namespace MuseumServer.Services
 
         public async Task<int> GetDocumentCountAsync(int? departmentId = null)
         {
-            var query = _context.Documents.AsQueryable();
+            var query = _context.Documents.AsNoTracking();
 
             if (departmentId.HasValue)
                 query = query.Where(d => d.DepartmentId == departmentId.Value);
