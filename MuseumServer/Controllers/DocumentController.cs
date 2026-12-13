@@ -24,10 +24,27 @@ namespace MuseumServer.Controllers
 
         // GET: api/document
         [HttpGet]
-        public async Task<IActionResult> GetAll([FromHeader] string token)
+        public async Task<IActionResult> GetAll(
+            [FromHeader] string token,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 30,
+            [FromQuery] int? departmentId = null)
         {
-            var documents = await _service.GetAllDocumentsAsync();
-            return Ok(new { status = "ok", data = documents });
+            if (page < 1 || pageSize < 1 || pageSize > 100)
+                return BadRequest(new { status = "error", message = "Invalid pagination parameters" });
+
+            var totalCount = await _service.GetDocumentCountAsync(departmentId);
+            var documents = await _service.GetDocumentsPageAsync(page, pageSize, departmentId);
+
+            return Ok(new
+            {
+                status = "ok",
+                data = documents,
+                page,
+                pageSize,
+                totalCount,
+                totalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
+            });
         }
 
         // GET: api/document/{id}
