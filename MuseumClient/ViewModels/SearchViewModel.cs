@@ -29,11 +29,13 @@ namespace MuseumClient.ViewModels
                     return;
 
                 _query = value;
+                _searchVersion++;
                 OnPropertyChanged(nameof(Query));
                 _debounceTimer.Stop();
 
                 if (string.IsNullOrWhiteSpace(_query))
                 {
+                    IsLoading = false;
                     Results.Clear();
                     StatusText = "Введите название или часть названия для поиска.";
                     return;
@@ -105,6 +107,7 @@ namespace MuseumClient.ViewModels
             var query = Query.Trim();
             if (query.Length < 2)
             {
+                IsLoading = false;
                 Results.Clear();
                 StatusText = query.Length == 0
                     ? "Введите название или часть названия для поиска."
