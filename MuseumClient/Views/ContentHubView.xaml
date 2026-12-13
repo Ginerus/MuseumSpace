@@ -173,203 +173,211 @@
                             Style="{StaticResource SidebarButtonStyle}"
                             Margin="10, 15"/>
 
-                    <StackPanel>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
 
-                        <!-- Шапка -->
+                                                <Border Margin="15"
+                                                        Padding="10"
+                                                        Background="White"
+                                                        CornerRadius="12">
+                        
+                                                    <StackPanel>
+                        
+                                                        <TextBlock Text="🏛"
+                                                                   FontSize="36"
+                                                                   HorizontalAlignment="Center"/>
+                        
+                                                        <TextBlock Text="Память времён"
+                                                                   FontWeight="Bold"
+                                                                   FontSize="20"
+                                                                   Foreground="#1F2937"
+                                                                   HorizontalAlignment="Center"/>
+                        
+                                                        <TextBlock Text="Школьный музей"
+                                                                   Foreground="#6B7280"
+                                                                   FontSize="14"
+                                                                   HorizontalAlignment="Center"/>
+                        
+                                                    </StackPanel>
+                        
+                                                </Border>
+                                            <Border Background="#EEF2FF"
+                                                CornerRadius="8"
+                                                Padding="6"
+                                                Margin="10,0,10,10">
+                        
+                                                <TextBlock Text="{Binding CurrentUserTypeDisplay}"
+                                                   FontSize="16"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#1D4ED8"
+                                                   HorizontalAlignment="Center"/>
+                                            </Border>
 
-                        <Border Margin="15"
-                                Padding="10"
-                                Background="White"
-                                CornerRadius="12">
-
+                        <ScrollViewer Grid.Row="2"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      CanContentScroll="True">
                             <StackPanel>
-
-                                <TextBlock Text="🏛"
-                                           FontSize="36"
-                                           HorizontalAlignment="Center"/>
-
-                                <TextBlock Text="Память времён"
-                                           FontWeight="Bold"
-                                           FontSize="20"
-                                           Foreground="#1F2937"
-                                           HorizontalAlignment="Center"/>
-
-                                <TextBlock Text="Школьный музей"
-                                           Foreground="#6B7280"
-                                           FontSize="14"
-                                           HorizontalAlignment="Center"/>
-
+                                                    <Button Content="🔎  Поиск по музею"
+                                                            Command="{Binding ShowSearchCommand}">
+                                                        <Button.Style>
+                                                            <Style BasedOn="{StaticResource SidebarButtonStyle}" TargetType="Button">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SelectedMenu}" Value="Search">
+                                                                        <Setter Property="Background" Value="#4A70FF"/>
+                                                                        <Setter Property="Foreground" Value="#EEF2FF"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                
+                                                    <Button Content="🏠  О музее"
+                                                            Command="{Binding ShowAboutMuseumCommand}">
+                                
+                                                        <Button.Style>
+                                                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
+                                                                   TargetType="Button">
+                                
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SelectedMenu}"
+                                                                                Value="About">
+                                                                        <Setter Property="Background"
+                                                                                Value="#4A70FF"/>
+                                                                        <Setter Property="Foreground"
+                                                                                Value="#EEF2FF"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                
+                                                            </Style>
+                                                        </Button.Style>
+                                
+                                                    </Button>
+                                
+                                                    <Button Content="📰  Статьи"
+                                                            Command="{Binding ShowArticlesCommand}">
+                                
+                                                        <Button.Style>
+                                                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
+                                                                   TargetType="Button">
+                                
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SelectedMenu}"
+                                                                                 Value="Articles">
+                                                                        <Setter Property="Background"
+                                                                                Value="#4A70FF"/>
+                                                                        <Setter Property="Foreground"
+                                                                                Value="#EEF2FF"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                
+                                                            </Style>
+                                                        </Button.Style>
+                                
+                                                    </Button>
+                                
+                                                    <Button Content="🏺  Экспонаты"
+                                                            Command="{Binding ShowExhibitsCommand}">
+                                                        <Button.Style>
+                                                        <Style BasedOn="{StaticResource SidebarButtonStyle}"
+                                                                   TargetType="Button">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding SelectedMenu}"
+                                                                             Value="Exhibits">
+                                                                    <Setter Property="Background"
+                                                                            Value="#4A70FF"/>
+                                                                    <Setter Property="Foreground"
+                                                                            Value="#EEF2FF"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                
+                                                    <Button Content="🏢  Отделы"
+                                                                Command="{Binding ShowDepartmentsCommand}">
+                                                        <Button.Style>
+                                                        <Style BasedOn="{StaticResource SidebarButtonStyle}"
+                                                               TargetType="Button">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding SelectedMenu}"
+                                                                            Value="Departments">
+                                                                    <Setter Property="Background"
+                                                                            Value="#4A70FF"/>
+                                                                    <Setter Property="Foreground"
+                                                                            Value="#EEF2FF"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                
+                                                    <Button Content="🖼  Иллюстрации"
+                                                                Command="{Binding ShowIllustrationsCommand}">
+                                                        <Button.Style>
+                                                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
+                                                               TargetType="Button">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SelectedMenu}"
+                                                                            Value="Illustrations">
+                                                                        <Setter Property="Background"
+                                                                            Value="#4A70FF"/>
+                                                                        <Setter Property="Foreground"
+                                                                            Value="#EEF2FF"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                
+                                                    <Button Content="🎥  Видео"
+                                                                Command="{Binding ShowVideosCommand}">
+                                                        <Button.Style>
+                                                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
+                                                               TargetType="Button">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SelectedMenu}"
+                                                                            Value="Videos">
+                                                                        <Setter Property="Background"
+                                                                            Value="#4A70FF"/>
+                                                                        <Setter Property="Foreground"
+                                                                            Value="#EEF2FF"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
+                                
+                                                    <!-- Обновление: показывается только если найдена новая версия -->
+                                                    <Button Content="⚙  Настройки"
+                                                            Command="{Binding ShowSettingsCommand}">
+                                                        <Button.Style>
+                                                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
+                                                                   TargetType="Button">
+                                
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding SelectedMenu}"
+                                                                                 Value="Settings">
+                                
+                                                                        <Setter Property="Background"
+                                                                                Value="#4A70FF"/>
+                                
+                                                                        <Setter Property="Foreground"
+                                                                                Value="#EEF2FF"/>
+                                
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                
+                                                            </Style>
+                                                        </Button.Style>
+                                                    </Button>
                             </StackPanel>
-
-                        </Border>
-
-                    <Border Background="#EEF2FF"
-                        CornerRadius="8"
-                        Padding="6"
-                        Margin="10,0,10,10">
-
-                        <TextBlock Text="{Binding CurrentUserTypeDisplay}"
-                           FontSize="16"
-                           FontWeight="SemiBold"
-                           Foreground="#1D4ED8"
-                           HorizontalAlignment="Center"/>
-                    </Border>
-
-                    <Button Content="🔎  Поиск по музею"
-                            Command="{Binding ShowSearchCommand}">
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource SidebarButtonStyle}" TargetType="Button">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedMenu}" Value="Search">
-                                        <Setter Property="Background" Value="#4A70FF"/>
-                                        <Setter Property="Foreground" Value="#EEF2FF"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-
-                    <Button Content="🏠  О музее"
-                            Command="{Binding ShowAboutMuseumCommand}">
-
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
-                                   TargetType="Button">
-
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedMenu}"
-                                                Value="About">
-                                        <Setter Property="Background"
-                                                Value="#4A70FF"/>
-                                        <Setter Property="Foreground"
-                                                Value="#EEF2FF"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-
-                            </Style>
-                        </Button.Style>
-
-                    </Button>
-
-                    <Button Content="📰  Статьи"
-                            Command="{Binding ShowArticlesCommand}">
-
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
-                                   TargetType="Button">
-
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedMenu}"
-                                                 Value="Articles">
-                                        <Setter Property="Background"
-                                                Value="#4A70FF"/>
-                                        <Setter Property="Foreground"
-                                                Value="#EEF2FF"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-
-                            </Style>
-                        </Button.Style>
-
-                    </Button>
-
-                    <Button Content="🏺  Экспонаты"
-                            Command="{Binding ShowExhibitsCommand}">
-                        <Button.Style>
-                        <Style BasedOn="{StaticResource SidebarButtonStyle}"
-                                   TargetType="Button">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding SelectedMenu}"
-                                             Value="Exhibits">
-                                    <Setter Property="Background"
-                                            Value="#4A70FF"/>
-                                    <Setter Property="Foreground"
-                                            Value="#EEF2FF"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-
-                    <Button Content="🏢  Отделы"
-                                Command="{Binding ShowDepartmentsCommand}">
-                        <Button.Style>
-                        <Style BasedOn="{StaticResource SidebarButtonStyle}"
-                               TargetType="Button">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding SelectedMenu}"
-                                            Value="Departments">
-                                    <Setter Property="Background"
-                                            Value="#4A70FF"/>
-                                    <Setter Property="Foreground"
-                                            Value="#EEF2FF"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                        </Button.Style>
-                    </Button>
-
-                    <Button Content="🖼  Иллюстрации"
-                                Command="{Binding ShowIllustrationsCommand}">
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
-                               TargetType="Button">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedMenu}"
-                                            Value="Illustrations">
-                                        <Setter Property="Background"
-                                            Value="#4A70FF"/>
-                                        <Setter Property="Foreground"
-                                            Value="#EEF2FF"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-
-                    <Button Content="🎥  Видео"
-                                Command="{Binding ShowVideosCommand}">
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
-                               TargetType="Button">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedMenu}"
-                                            Value="Videos">
-                                        <Setter Property="Background"
-                                            Value="#4A70FF"/>
-                                        <Setter Property="Foreground"
-                                            Value="#EEF2FF"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-
-                    <!-- Обновление: показывается только если найдена новая версия -->
-                    <Button Content="⚙  Настройки"
-                            Command="{Binding ShowSettingsCommand}">
-                        <Button.Style>
-                            <Style BasedOn="{StaticResource SidebarButtonStyle}"
-                                   TargetType="Button">
-
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedMenu}"
-                                                 Value="Settings">
-
-                                        <Setter Property="Background"
-                                                Value="#4A70FF"/>
-
-                                        <Setter Property="Foreground"
-                                                Value="#EEF2FF"/>
-
-                                    </DataTrigger>
-                                </Style.Triggers>
-
-                            </Style>
-                        </Button.Style>
-                    </Button>
-
-                </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
 
                 </DockPanel>
 
