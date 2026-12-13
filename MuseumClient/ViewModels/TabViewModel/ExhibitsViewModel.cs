@@ -250,8 +250,7 @@ namespace MuseumClient.ViewModels
 
                 if (result)
                 {
-                    Exhibits.Remove(exhibit);
-                    RebuildRows();
+                    await LoadExhibitsAsync(Pagination.Page);
                 }
                 else
                 {
