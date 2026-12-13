@@ -76,6 +76,8 @@ namespace MuseumClient.ViewModels.Details
             private set { _hlsUrl = value; OnPropertyChanged(nameof(HlsUrl)); }
         }
 
+        public string HlsToken { get; private set; } = "";
+
         // ---------- Состояние страницы ----------
 
         private bool _isCinemaMode;
@@ -182,7 +184,8 @@ namespace MuseumClient.ViewModels.Details
                 // Ссылка на поток отдаётся последней: к этому моменту заголовок уже известен,
                 // и плеер получает всё одним сообщением.
                 PosterUrl = $"{baseUrl}?size=thumb&token={token}";
-                HlsUrl = $"{auth.BaseUrl}/api/MediaFile/hls/{_id}/master.m3u8?token={token}";
+                HlsToken = auth.CurrentToken ?? "";
+                HlsUrl = $"{auth.BaseUrl}/api/MediaFile/hls/{_id}/master.m3u8";
                 StreamUrl = $"{baseUrl}?size=video&token={token}";
             }
             catch (Exception ex)
