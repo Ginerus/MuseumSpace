@@ -77,6 +77,16 @@ namespace MuseumClient.ViewModels
         }
 
         public ObservableCollection<string> SearchSuggestions { get; } = new();
+        private bool _hasSearchSuggestions;
+        public bool HasSearchSuggestions
+        {
+            get => _hasSearchSuggestions;
+            private set
+            {
+                _hasSearchSuggestions = value;
+                OnPropertyChanged(nameof(HasSearchSuggestions));
+            }
+        }
         public RelayCommand SearchCatalogCommand { get; }
         public RelayCommand SelectSearchSuggestionCommand { get; }
 
@@ -85,7 +95,10 @@ namespace MuseumClient.ViewModels
             SearchSuggestions.Clear();
 
             if (string.IsNullOrWhiteSpace(SearchText) || SearchText.Trim().Length < 2)
+            {
+                HasSearchSuggestions = false;
                 return;
+            }
 
             var matches = Images
                 .Select(item => item.Title)
@@ -96,6 +109,8 @@ namespace MuseumClient.ViewModels
 
             foreach (var match in matches)
                 SearchSuggestions.Add(match);
+
+            HasSearchSuggestions = SearchSuggestions.Count > 0;
         }
 
 
@@ -116,6 +131,7 @@ namespace MuseumClient.ViewModels
                     _searchText = suggestion;
                     OnPropertyChanged(nameof(SearchText));
                     SearchSuggestions.Clear();
+                    HasSearchSuggestions = false;
                 }
                 await Task.CompletedTask;
             });
