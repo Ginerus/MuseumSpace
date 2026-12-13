@@ -2,6 +2,7 @@
 using MuseumClient.Commands;
 using MuseumClient.Models;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
@@ -49,10 +50,6 @@ namespace MuseumClient.ViewModels
 
         public RelayCommand EditDepartmentCommand { get; }
         public RelayCommand DeleteDepartmentCommand { get; }
-        private readonly DispatcherTimer _searchDebounceTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(450)
-        };
         private string _searchText = string.Empty;
         public string SearchText
         {
@@ -61,21 +58,33 @@ namespace MuseumClient.ViewModels
             {
                 _searchText = value;
                 OnPropertyChanged(nameof(SearchText));
-
-                _searchDebounceTimer.Stop();
-                if (!string.IsNullOrWhiteSpace(_searchText))
-                    _searchDebounceTimer.Start();
+                UpdateSearchSuggestions();
             }
         }
 
+        public ObservableCollection<string> SearchSuggestions { get; } = new();
         public RelayCommand SearchCatalogCommand { get; }
+        public RelayCommand SelectSearchSuggestionCommand { get; }
 
-        private void OnSearchDebounceTick(object? sender, EventArgs e)
+        private void UpdateSearchSuggestions()
         {
-            _searchDebounceTimer.Stop();
-            if (!string.IsNullOrWhiteSpace(SearchText))
-                _hub.ShowSearch(SearchText, "department");
+            SearchSuggestions.Clear();
+
+            if (string.IsNullOrWhiteSpace(SearchText) || SearchText.Trim().Length < 2)
+                return;
+
+            var matches = Departments
+                .Select(item => item.Name)
+                .Where(value => !string.IsNullOrWhiteSpace(value)
+                    && value.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
+                .Distinct()
+                .Take(5);
+
+            foreach (var match in matches)
+                SearchSuggestions.Add(match);
         }
+
+
 
         public DepartmentsViewModel(ContentHubViewModel hub)
         {
@@ -97,12 +106,20 @@ namespace MuseumClient.ViewModels
             _hub = hub;
             SearchCatalogCommand = new RelayCommand(async _ =>
             {
-                _searchDebounceTimer.Stop();
                 if (!string.IsNullOrWhiteSpace(SearchText))
-                    _hub.ShowSearch(SearchText, "department");
+                    _hub.ShowSearch(SearchText.Trim(), "department");
                 await Task.CompletedTask;
             });
-            _searchDebounceTimer.Tick += OnSearchDebounceTick;
+            SelectSearchSuggestionCommand = new RelayCommand(async parameter =>
+            {
+                if (parameter is string suggestion)
+                {
+                    _searchText = suggestion;
+                    OnPropertyChanged(nameof(SearchText));
+                    SearchSuggestions.Clear();
+                }
+                await Task.CompletedTask;
+            });
 }
 
         private void OnAuthChanged()
