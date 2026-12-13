@@ -431,6 +431,15 @@
                                               RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"
                                     Style="{StaticResource CardButtonStyle}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource CardButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                                <Setter Property="IsEnabled" Value="False"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
 
                                 <Border Style="{StaticResource CardBorderStyle}"
                                         Width="220" Height="200" Margin="8">
@@ -442,7 +451,24 @@
                                     <StackPanel>
                                         <Border Height="120" Background="Black" CornerRadius="8"
                                                 Margin="10,10,10,5" ClipToBounds="True">
-                                            <Image Source="{Binding ThumbnailImage}" Stretch="UniformToFill"/>
+                                            <Grid>
+                                                <Image Source="{Binding ThumbnailImage}" Stretch="UniformToFill"/>
+                                                <Border Background="#CC1F2937" Visibility="Collapsed">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="Обрабатывается…"
+                                                               Foreground="White" FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                            </Grid>
                                         </Border>
 
                                         <TextBlock Text="{Binding Title}"
