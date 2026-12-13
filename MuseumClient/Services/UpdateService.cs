@@ -33,7 +33,7 @@ namespace MuseumClient.Services
     public sealed class UpdateService
     {
         private const string Owner = "Ginerus";
-        private const string Repo = "MuseumClientServerApp";
+        private const string Repo = "MuseumSpace";
 
         // Релизы клиента помечены тегами client-v1.0.1, релизы сервера — server-v1.0.0.
         private const string ClientTagPrefix = "client-v";
