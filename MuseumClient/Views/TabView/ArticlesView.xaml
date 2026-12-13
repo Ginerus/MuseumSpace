@@ -81,6 +81,11 @@
     <!-- ========================= -->
 
     <Grid Background="White">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
         <!-- Кнопка администратора -->
 
@@ -113,7 +118,7 @@
 
         </Button>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
 
             <ItemsControl ItemsSource="{Binding Documents}">
 
@@ -264,7 +269,7 @@
 
         </ScrollViewer>
 
-        <controls:PaginationControl VerticalAlignment="Bottom"
+        <controls:PaginationControl Grid.Row="2" VerticalAlignment="Center"
                                      Background="White" DataContext="{Binding Pagination}"/>
 
     </Grid>
