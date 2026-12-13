@@ -7,7 +7,7 @@ using System.Windows.Threading;
 
 namespace MuseumClient.ViewModels
 {
-    public class SearchViewModel : INotifyPropertyChanged, IDisposable
+    public class SearchViewModel : INotifyPropertyChanged
     {
         private readonly ApiService _apiService;
         private readonly ContentHubViewModel _hub;
@@ -179,10 +179,11 @@ namespace MuseumClient.ViewModels
             }
         }
 
-        public void Dispose()
+        public void CancelPendingSearch()
         {
             _debounceTimer.Stop();
-            _debounceTimer.Tick -= OnDebounceTick;
+            _searchVersion++;
+            IsLoading = false;
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
