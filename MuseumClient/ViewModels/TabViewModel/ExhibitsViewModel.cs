@@ -128,7 +128,7 @@ namespace MuseumClient.ViewModels
 
                 _thumbRequested.Clear();
                 if (response != null)
-                    Pagination.Update(response.Page, response.TotalPages, response.TotalCount);
+                    Pagination.Update(response.TotalPages == 0 ? 1 : response.Page, response.TotalPages, response.TotalCount);
                 RebuildRows();
             }
             catch (Exception ex)
