@@ -9,13 +9,16 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace MuseumClient.ViewModels
 {
-    public class MediaVideosViewModel : INotifyPropertyChanged
+    public class MediaVideosViewModel : INotifyPropertyChanged, IDisposable
     {
         private readonly ApiService _apiService;
         private readonly ContentHubViewModel _hub;
+        private readonly DispatcherTimer _videoProcessingTimer;
+        private bool _isRefreshingVideoStatus;
 
         // Коллекция видео
         public ObservableCollection<MediaFileDto> Videos { get; } = new();
@@ -70,6 +73,11 @@ namespace MuseumClient.ViewModels
 
             var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
+            _videoProcessingTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(3)
+            };
+            _videoProcessingTimer.Tick += OnVideoProcessingTimerTick;
 
             _auth = AuthService.Instance();
 
@@ -117,6 +125,7 @@ namespace MuseumClient.ViewModels
                     _ = LoadThumbnailsAsync();
                 }
 
+                UpdateVideoProcessingPolling();
                 SetupCollectionView();
             }
             catch (Exception ex)
@@ -145,10 +154,58 @@ namespace MuseumClient.ViewModels
             }
         }
 
+        private void UpdateVideoProcessingPolling()
+        {
+            if (Videos.Any(video => video.IsProcessing))
+                _videoProcessingTimer.Start();
+            else
+                _videoProcessingTimer.Stop();
+        }
+
+        private async void OnVideoProcessingTimerTick(object? sender, EventArgs e)
+        {
+            if (_isRefreshingVideoStatus)
+                return;
+
+            _isRefreshingVideoStatus = true;
+            try
+            {
+                var response = await _apiService.GetAsync<MediaFilesResponse>(
+                    $"MediaFile?page={Pagination.Page}&pageSize=30&mediaType=video");
+
+                if (response?.Data == null)
+                    return;
+
+                var statuses = response.Data.ToDictionary(video => video.MediaFileId, video => video.IsProcessing);
+                foreach (var video in Videos)
+                {
+                    if (statuses.TryGetValue(video.MediaFileId, out var isProcessing))
+                        video.IsProcessing = isProcessing;
+                }
+
+                UpdateVideoProcessingPolling();
+            }
+            catch
+            {
+                // Повторим проверку при следующем тике.
+            }
+            finally
+            {
+                _isRefreshingVideoStatus = false;
+            }
+        }
+
+        public void Dispose()
+        {
+            _videoProcessingTimer.Stop();
+            _videoProcessingTimer.Tick -= OnVideoProcessingTimerTick;
+            _auth.AuthChanged -= OnAuthChanged;
+        }
+
         // клик по видео
         private async Task OpenVideo(object? parameter)
         {
-            if (parameter is not MediaFileDto video)
+            if (parameter is not MediaFileDto video || video.IsProcessing)
                 return;
 
             _hub.ShowVideo(video.MediaFileId);
