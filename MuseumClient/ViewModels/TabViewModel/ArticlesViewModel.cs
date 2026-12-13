@@ -60,26 +60,10 @@ namespace MuseumClient.ViewModels
         public RelayCommand DeleteDocumentCommand { get; }
 
         private readonly ContentHubViewModel _hub;
-
-        private string _searchText = string.Empty;
-        public string SearchText
-        {
-            get => _searchText;
-            set
-            {
-                _searchText = value;
-                OnPropertyChanged(nameof(SearchText));
-            }
-        }
-
-        public RelayCommand SearchCatalogCommand { get; }
-
-        public ArticlesViewModel(ContentHubViewModel hub)
+public ArticlesViewModel(ContentHubViewModel hub)
         {
             _hub = hub;
-            SearchCatalogCommand = new RelayCommand(async _ => _hub.ShowSearch(SearchText, "article"));
-
-            var config = new ConfigService().Server;
+var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
 
             Pagination = new CatalogPagination(async page => await LoadArticlesListAsync(page));
