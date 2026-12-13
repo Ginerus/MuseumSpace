@@ -63,7 +63,7 @@ namespace MuseumServer
 
             var app = builder.Build();
 
-            // Îæèäàíèå äîñòóïíîñòè áàçû äàííûõ
+            // Ожидание доступности базы данных
             using (var scope = app.Services.CreateScope())
             {
                 var dbFactory = scope.ServiceProvider
@@ -85,7 +85,7 @@ namespace MuseumServer
                     }
                     catch
                     {
-                        // Èãíîðèðóåì îøèáêè è æä¸ì ñëåäóþùóþ ïîïûòêó
+                        // Игнорируем ошибки и ждём следующую попытку
                     }
 
                     Thread.Sleep(TimeSpan.FromSeconds(30));
