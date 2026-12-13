@@ -193,8 +193,8 @@ namespace MuseumServer.Controllers
         [HttpGet("count")]
         public async Task<IActionResult> GetCount([FromHeader] string token)
         {
-            var mediaFiles = await _service.GetAllAsync();
-            return Ok(new { status = "ok", count = mediaFiles.Count });
+            var count = await _service.GetCountAsync();
+            return Ok(new { status = "ok", count });
         }
 
         // GET: api/MediaFile/stream/{id}
