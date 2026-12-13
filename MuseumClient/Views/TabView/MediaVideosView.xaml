@@ -180,7 +180,7 @@
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsProcessing}" Value="True">
                                                                     <Setter Property="Visibility" Value="Visible"/>
-                                                                </MultiDataTrigger>
+                                                                </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </Border.Style>
@@ -218,7 +218,7 @@
                                                                         <Condition Binding="{Binding IsProcessing}" Value="False"/>
                                                                     </MultiDataTrigger.Conditions>
                                                                     <Setter Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
+                                                                </MultiDataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </TextBlock.Style>
