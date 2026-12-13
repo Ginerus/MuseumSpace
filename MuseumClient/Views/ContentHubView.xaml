@@ -205,7 +205,8 @@
                                                     </StackPanel>
                         
                                                 </Border>
-                                            <Border Background="#EEF2FF"
+                                            <Border Grid.Row="1"
+                                                    Background="#EEF2FF"
                                                 CornerRadius="8"
                                                 Padding="6"
                                                 Margin="10,0,10,10">
