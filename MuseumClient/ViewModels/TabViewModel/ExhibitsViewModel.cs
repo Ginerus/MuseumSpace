@@ -78,9 +78,23 @@ namespace MuseumClient.ViewModels
         public RelayCommand EditExhibitCommand { get; }
 
         private readonly ContentHubViewModel _hub;
-public ExhibitsViewModel(ContentHubViewModel hub)
+        private string _searchText = string.Empty;
+        public string SearchText
+        {
+            get => _searchText;
+            set
+            {
+                _searchText = value;
+                OnPropertyChanged(nameof(SearchText));
+            }
+        }
+
+        public RelayCommand SearchCatalogCommand { get; }
+
+        public ExhibitsViewModel(ContentHubViewModel hub)
         {
             _hub = hub;
+            SearchCatalogCommand = new RelayCommand(async _ => _hub.ShowSearch(SearchText, "exhibit"));
 var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
 
