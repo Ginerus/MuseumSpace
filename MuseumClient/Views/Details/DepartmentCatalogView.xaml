@@ -234,7 +234,21 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ExhibitsPagination}"/>
+                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ExhibitsPagination}">
+                    <controls:PaginationControl.Style>
+                        <Style TargetType="UserControl">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=Grid}}" Value="Exhibits">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=Grid}}" Value="All">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:PaginationControl.Style>
+                </controls:PaginationControl>
 
                 <!-- СТАТЬИ -->
                 <ItemsControl ItemsSource="{Binding Articles}">
@@ -295,7 +309,21 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ArticlesPagination}"/>
+                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ArticlesPagination}">
+                    <controls:PaginationControl.Style>
+                        <Style TargetType="UserControl">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=Grid}}" Value="Articles">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=Grid}}" Value="All">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:PaginationControl.Style>
+                </controls:PaginationControl>
 
                 <!-- ИЗОБРАЖЕНИЯ -->
                 <ItemsControl ItemsSource="{Binding Images}">
@@ -355,7 +383,21 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ImagesPagination}"/>
+                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding ImagesPagination}">
+                    <controls:PaginationControl.Style>
+                        <Style TargetType="UserControl">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=Grid}}" Value="Images">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=Grid}}" Value="All">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:PaginationControl.Style>
+                </controls:PaginationControl>
 
                 <!-- ВИДЕО -->
                 <ItemsControl ItemsSource="{Binding Videos}">
@@ -415,7 +457,21 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding VideosPagination}"/>
+                <controls:PaginationControl HorizontalAlignment="Center" DataContext="{Binding VideosPagination}">
+                    <controls:PaginationControl.Style>
+                        <Style TargetType="UserControl">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=Grid}}" Value="Videos">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding DataContext.SelectedSection, RelativeSource={RelativeSource AncestorType=Grid}}" Value="All">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </controls:PaginationControl.Style>
+                </controls:PaginationControl>
 
             </StackPanel>
 
