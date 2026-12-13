@@ -16,7 +16,7 @@ namespace MuseumServer.Controllers
         private readonly IWebHostEnvironment _env;
         private readonly IFileService _fileService;
         private readonly ImageProcessor _imageProcessor;
-        private readonly VideoProcessor _videoProcessor;
+        private readonly VideoProcessingQueue _videoProcessingQueue;
         private readonly LoggingService _logging;
 
         // Конструктор
@@ -25,14 +25,14 @@ namespace MuseumServer.Controllers
             IWebHostEnvironment env,
             IFileService fileService,
             ImageProcessor imageProcessor,
-            VideoProcessor videoProcessor,
+            VideoProcessingQueue videoProcessingQueue,
             LoggingService logging)
         {
             _service = service;
             _env = env;
             _fileService = fileService;
             _imageProcessor = imageProcessor;
-            _videoProcessor = videoProcessor;
+            _videoProcessingQueue = videoProcessingQueue;
             _logging = logging;
         }
 
@@ -119,68 +119,6 @@ namespace MuseumServer.Controllers
                 );
             }
 
-            if (mediaType == "video")
-            {
-                var originalPath = Path.Combine(_env.WebRootPath, folder, fileName);
-
-                // Thumbnail (jpg)
-                var thumbnailFolder = "media/videos/thumbnails";
-                var thumbnailPath = Path.Combine(
-                    _env.WebRootPath,
-                    thumbnailFolder,
-                    Path.ChangeExtension(fileName, ".jpg")
-                );
-
-                await _videoProcessor.CreateThumbnailAsync(
-                    originalPath,
-                    thumbnailPath,
-                    300
-                );
-
-                // Подготовка MP4 для быстрого начала воспроизведения.
-                // Оригинал сохраняется без изменений; оптимизированная копия используется
-                // только при наличии успешно созданного файла.
-                if (Path.GetExtension(fileName).Equals(".mp4", StringComparison.OrdinalIgnoreCase))
-                {
-                    var optimizedFolder = "media/videos/optimized";
-                    var optimizedPath = Path.Combine(
-                        _env.WebRootPath,
-                        optimizedFolder,
-                        fileName
-                    );
-
-                    await _videoProcessor.CreateFastStartCopyAsync(
-                        originalPath,
-                        optimizedPath
-                    );
-                }
-
-                // HLS-варианты для адаптивного воспроизведения.
-                // При ошибке подготовки приложение продолжит отдавать оригинал.
-                var hlsFolder = Path.Combine(
-                    _env.WebRootPath,
-                    "media", "videos", "hls",
-                    Path.GetFileNameWithoutExtension(fileName)
-                );
-
-                await _videoProcessor.CreateHlsAsync(originalPath, hlsFolder);
-
-                // Preview (mp4)
-                var previewFolder = "media/videos/previews";
-                var previewPath = Path.Combine(
-                    _env.WebRootPath,
-                    previewFolder,
-                    Path.GetFileNameWithoutExtension(fileName) + "_preview.mp4"
-                );
-
-                await _videoProcessor.CreatePreviewAsync(
-                    originalPath,
-                    previewPath,
-                    320,
-                    4
-                );
-            }
-
             var media = new MediaFile
             {
                 Title = request.Title,
@@ -191,6 +129,19 @@ namespace MuseumServer.Controllers
             };
 
             var created = await _service.CreateAsync(media);
+
+            // Производные файлы видео (миниатюра, Fast Start, HLS и preview)
+            // готовятся в фоне. Загрузка оригинала и запись в БД не ждут FFmpeg.
+            if (mediaType == "video")
+            {
+                var originalPath = Path.Combine(
+                    _env.WebRootPath,
+                    folder,
+                    fileName
+                );
+
+                await _videoProcessingQueue.QueueAsync(originalPath);
+            }
 
             var entityType = mediaType == "image" ? "Image" : "Video";
 
