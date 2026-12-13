@@ -230,8 +230,7 @@ namespace MuseumServer.Controllers
         [HttpGet("hls/{id:int}/{fileName}")]
         public async Task<IActionResult> StreamHls(
             int id,
-            string fileName,
-            )
+            string fileName)
         {
             if (string.IsNullOrWhiteSpace(fileName) ||
                 fileName != Path.GetFileName(fileName) ||
