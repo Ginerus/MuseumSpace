@@ -74,21 +74,75 @@
             <TextBlock Grid.Column="0" Text="Экспонаты"
                        Style="{StaticResource CatalogPageTitleStyle}"/>
             <Grid Grid.Column="1" Margin="16,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBox Height="42" Margin="1,1,2,2" MaxLength="100"
-                         Padding="12,8" FontSize="16"
-                         HorizontalAlignment="Stretch"
-                         VerticalContentAlignment="Center"
-                         BorderBrush="#CBD5E1" BorderThickness="1"
-                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                         ToolTip="Поиск в этом каталоге">
-                    <TextBox.InputBindings>
-                        <KeyBinding Key="Enter" Command="{Binding SearchCatalogCommand}"/>
-                    </TextBox.InputBindings>
-                </TextBox>
-
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Height="42" Margin="1,1,2,2" MaxLength="100"
+                             Padding="12,8" FontSize="16"
+                             HorizontalAlignment="Stretch"
+                             VerticalContentAlignment="Center"
+                             BorderBrush="#CBD5E1" BorderThickness="1"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Поиск в этом каталоге">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SearchCatalogCommand}"/>
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Content="Найти" Width="100" Height="42" Margin="10,1,2,2"
+                            Command="{Binding SearchCatalogCommand}"
+                            Background="#4A90E2" Foreground="White" BorderThickness="0"
+                            FontWeight="SemiBold" Cursor="Hand"/>
+                </Grid>
+                <Border Grid.Row="1" Background="White" BorderBrush="#CBD5E1"
+                        BorderThickness="1" CornerRadius="4" Margin="1,2,2,0"
+                        Panel.ZIndex="20">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SearchSuggestions.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SearchSuggestions.Count}" Value="1">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SearchSuggestions.Count}" Value="2">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SearchSuggestions.Count}" Value="3">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SearchSuggestions.Count}" Value="4">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SearchSuggestions.Count}" Value="5">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <ItemsControl ItemsSource="{Binding SearchSuggestions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding}"
+                                        Command="{Binding DataContext.SelectSearchSuggestionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,6"
+                                        Background="White"
+                                        BorderThickness="0"
+                                        Foreground="#334155"
+                                        Cursor="Hand"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
             </Grid>
 
 
