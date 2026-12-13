@@ -19,7 +19,8 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBox MaxLength="100"
+            <TextBox x:Name="SearchInput"
+                     MaxLength="100"
                      Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
                      Height="42"
                      Margin="1,1,2,2"
@@ -28,7 +29,11 @@
                      VerticalContentAlignment="Center"
                      BorderBrush="#CBD5E1"
                      BorderThickness="1"
-                     ToolTip="Название статьи, экспоната, отдела, изображения или видео"/>
+                     ToolTip="Название статьи, экспоната, отдела, изображения или видео">
+                <TextBox.InputBindings>
+                    <KeyBinding Key="Enter" Command="{Binding SearchCommand}"/>
+                </TextBox.InputBindings>
+            </TextBox>
             <Button Grid.Column="1"
                     Content="Найти"
                     Command="{Binding SearchCommand}"
@@ -40,6 +45,41 @@
                     FontWeight="SemiBold"
                     BorderThickness="0"
                     Cursor="Hand"/>
+
+            <Popup PlacementTarget="{Binding ElementName=SearchInput}"
+                   Placement="Bottom"
+                   HorizontalOffset="0"
+                   VerticalOffset="2"
+                   StaysOpen="False"
+                   AllowsTransparency="True"
+                   IsOpen="{Binding HasSearchSuggestions}"
+                   DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                <Border Width="{Binding ActualWidth, ElementName=SearchInput}"
+                        Background="White"
+                        BorderBrush="#CBD5E1"
+                        BorderThickness="1"
+                        CornerRadius="5"
+                        Padding="3">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.16"/>
+                    </Border.Effect>
+                    <ItemsControl ItemsSource="{Binding SearchSuggestions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding}"
+                                        Command="{Binding DataContext.SelectSearchSuggestionCommand, Source={x:Reference SearchInput}}"
+                                        CommandParameter="{Binding}"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,7"
+                                        Background="White"
+                                        BorderThickness="0"
+                                        Foreground="#334155"
+                                        Cursor="Hand"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </Popup>
         </Grid>
 
         <Grid Grid.Row="2">
