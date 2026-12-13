@@ -139,12 +139,18 @@ namespace MuseumClient.ViewModels.Details
             var response = await _apiService.GetAsync<ExhibitsResponse>(
                 $"Exhibit?page={page}&pageSize=30&departmentId={DepartmentId}");
 
+            if (response != null && response.TotalPages > 0 && page > response.TotalPages)
+            {
+                await LoadExhibitsAsync(response.TotalPages);
+                return;
+            }
+
             Exhibits.Clear();
             if (response?.Data != null)
             {
                 foreach (var exhibit in response.Data)
                     Exhibits.Add(exhibit);
-                ExhibitsPagination.Update(response.Page, response.TotalPages, response.TotalCount);
+                ExhibitsPagination.Update(response.TotalPages == 0 ? 1 : response.Page, response.TotalPages, response.TotalCount);
             }
 
             _ = LoadThumbnailsAsync(Exhibits, e => e.ExhibitId, (e, img) => e.ThumbnailImage = img,
@@ -156,12 +162,18 @@ namespace MuseumClient.ViewModels.Details
             var response = await _apiService.GetAsync<DocumentsResponse>(
                 $"Document?page={page}&pageSize=30&departmentId={DepartmentId}");
 
+            if (response != null && response.TotalPages > 0 && page > response.TotalPages)
+            {
+                await LoadArticlesAsync(response.TotalPages);
+                return;
+            }
+
             Articles.Clear();
             if (response?.Data != null)
             {
                 foreach (var doc in response.Data)
                     Articles.Add(doc);
-                ArticlesPagination.Update(response.Page, response.TotalPages, response.TotalCount);
+                ArticlesPagination.Update(response.TotalPages == 0 ? 1 : response.Page, response.TotalPages, response.TotalCount);
             }
         }
 
@@ -169,6 +181,12 @@ namespace MuseumClient.ViewModels.Details
         {
             var response = await _apiService.GetAsync<MediaFilesResponse>(
                 $"MediaFile?page={page}&pageSize=30&departmentId={DepartmentId}&mediaType={mediaType}");
+
+            if (response != null && response.TotalPages > 0 && page > response.TotalPages)
+            {
+                await LoadMediaAsync(response.TotalPages, mediaType);
+                return;
+            }
 
             var items = mediaType == "image" ? Images : Videos;
             items.Clear();
@@ -179,7 +197,7 @@ namespace MuseumClient.ViewModels.Details
                     items.Add(item);
 
                 var pagination = mediaType == "image" ? ImagesPagination : VideosPagination;
-                pagination.Update(response.Page, response.TotalPages, response.TotalCount);
+                pagination.Update(response.TotalPages == 0 ? 1 : response.Page, response.TotalPages, response.TotalCount);
             }
 
             _ = LoadThumbnailsAsync(items, m => m.MediaFileId, (m, img) => m.ThumbnailImage = img,
