@@ -101,12 +101,22 @@ namespace MuseumServer.Services
                     sourceWidth <= 0 || sourceHeight <= 0)
                     throw new InvalidOperationException("Не удалось определить разрешение видео.");
 
-                var heights = new[] { 360, 480, 720, 1080 }
+                // Для обычного сервера достаточно двух уровней:
+                // низкий для медленного соединения и высокий для нормального.
+                // Не создаём несколько почти одинаковых вариантов.
+                var heights = new[] { 360, 720 }
                     .Where(height => height <= sourceHeight)
                     .ToList();
 
+                // Если исходник между 360p и 720p, сохраняем его исходную высоту
+                // как верхний вариант, чтобы не ухудшать качество без необходимости.
+                if (sourceHeight > 360 && sourceHeight < 720)
+                    heights.Add(sourceHeight);
+
                 if (heights.Count == 0)
                     heights.Add(Math.Max(144, sourceHeight / 2 * 2));
+
+                heights = heights.Distinct().OrderBy(height => height).ToList();
 
                 var master = new System.Text.StringBuilder();
                 master.AppendLine("#EXTM3U");
@@ -138,8 +148,11 @@ namespace MuseumServer.Services
                         "-map", "0:a:0?",
                         "-vf", $"scale=-2:{height}",
                         "-c:v", "libx264",
-                        "-preset", "veryfast",
+                        "-preset", "ultrafast",
                         "-pix_fmt", "yuv420p",
+                        // Ограничиваем число потоков, чтобы обработка не занимала
+                        // все ресурсы слабого сервера.
+                        "-threads", "2",
                         "-b:v", bitrate.ToString(),
                         "-maxrate", ((int)(bitrate * 1.1)).ToString(),
                         "-bufsize", (bitrate * 2).ToString(),
