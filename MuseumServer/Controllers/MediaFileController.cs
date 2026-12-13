@@ -137,6 +137,24 @@ namespace MuseumServer.Controllers
                     300
                 );
 
+                // Подготовка MP4 для быстрого начала воспроизведения.
+                // Оригинал сохраняется без изменений; оптимизированная копия используется
+                // только при наличии успешно созданного файла.
+                if (Path.GetExtension(fileName).Equals(".mp4", StringComparison.OrdinalIgnoreCase))
+                {
+                    var optimizedFolder = "media/videos/optimized";
+                    var optimizedPath = Path.Combine(
+                        _env.WebRootPath,
+                        optimizedFolder,
+                        fileName
+                    );
+
+                    await _videoProcessor.CreateFastStartCopyAsync(
+                        originalPath,
+                        optimizedPath
+                    );
+                }
+
                 // Preview (mp4)
                 var previewFolder = "media/videos/previews";
                 var previewPath = Path.Combine(
@@ -235,6 +253,23 @@ namespace MuseumServer.Controllers
                     Path.GetDirectoryName(relativePath)!,
                     Path.GetFileNameWithoutExtension(relativePath) + "_preview.mp4"
                 );
+            }
+
+            // Для основного воспроизведения используем Fast Start-копию, если она
+            // была успешно подготовлена при загрузке. Для старых файлов и других
+            // форматов автоматически остаётся доступен оригинал.
+            if (media.MediaType == "video" && size == "video" &&
+                Path.GetExtension(media.FilePath).Equals(".mp4", StringComparison.OrdinalIgnoreCase))
+            {
+                var optimizedRelativePath = media.FilePath.Replace(
+                    "media/videos/original",
+                    "media/videos/optimized",
+                    StringComparison.OrdinalIgnoreCase
+                );
+
+                var optimizedPath = Path.Combine(_env.WebRootPath, optimizedRelativePath);
+                if (System.IO.File.Exists(optimizedPath))
+                    relativePath = optimizedRelativePath;
             }
 
             var path = Path.IsPathRooted(relativePath)
