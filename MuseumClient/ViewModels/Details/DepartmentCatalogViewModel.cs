@@ -10,13 +10,16 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace MuseumClient.ViewModels.Details
 {
-    public class DepartmentCatalogViewModel : INotifyPropertyChanged
+    public class DepartmentCatalogViewModel : INotifyPropertyChanged, IDisposable
     {
         private readonly ApiService _apiService;
         private readonly ContentHubViewModel _hub;
+        private readonly DispatcherTimer _videoProcessingTimer;
+        private bool _isRefreshingVideoStatus;
 
         public int DepartmentId { get; }
         public string DepartmentName { get; }
@@ -62,6 +65,12 @@ namespace MuseumClient.ViewModels.Details
 
             var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
+
+            _videoProcessingTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(3)
+            };
+            _videoProcessingTimer.Tick += async (_, _) => await RefreshVideoProcessingStatusAsync();
 
             ExhibitsPagination = new CatalogPagination(async page => await LoadExhibitsAsync(page));
             ArticlesPagination = new CatalogPagination(async page => await LoadArticlesAsync(page));
@@ -202,6 +211,56 @@ namespace MuseumClient.ViewModels.Details
 
             _ = LoadThumbnailsAsync(items, m => m.MediaFileId, (m, img) => m.ThumbnailImage = img,
                 id => $"MediaFile/stream/{id}?size=thumb");
+
+            if (mediaType == "video")
+                UpdateVideoProcessingPolling();
+        }
+
+        private void UpdateVideoProcessingPolling()
+        {
+            if (Videos.Any(video => video.IsProcessing))
+                _videoProcessingTimer.Start();
+            else
+                _videoProcessingTimer.Stop();
+        }
+
+        private async Task RefreshVideoProcessingStatusAsync()
+        {
+            if (_isRefreshingVideoStatus)
+                return;
+
+            _isRefreshingVideoStatus = true;
+            try
+            {
+                var response = await _apiService.GetAsync<MediaFilesResponse>(
+                    $"MediaFile?page={VideosPagination.Page}&pageSize=30&departmentId={DepartmentId}&mediaType=video");
+
+                if (response?.Data == null)
+                    return;
+
+                var statuses = response.Data.ToDictionary(item => item.MediaFileId, item => item.IsProcessing);
+                foreach (var video in Videos)
+                {
+                    if (statuses.TryGetValue(video.MediaFileId, out var isProcessing))
+                        video.IsProcessing = isProcessing;
+                }
+
+                UpdateVideoProcessingPolling();
+            }
+            catch
+            {
+                // При временной сетевой ошибке повторим проверку на следующем тике.
+            }
+            finally
+            {
+                _isRefreshingVideoStatus = false;
+            }
+        }
+
+        public void Dispose()
+        {
+            _videoProcessingTimer.Stop();
+            _videoProcessingTimer.Tick -= async (_, _) => await RefreshVideoProcessingStatusAsync();
         }
 
         private async Task LoadThumbnailsAsync<T>(
