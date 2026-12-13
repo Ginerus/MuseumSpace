@@ -115,6 +115,14 @@ namespace MuseumServer.Services
                 // 🎥 original
                 DeleteFileSafe(Path.Combine(webRoot, media.FilePath));
 
+                // 🎞 Fast Start-копия
+                var optimizedPath = media.FilePath.Replace(
+                    "media/videos/original",
+                    "media/videos/optimized",
+                    StringComparison.OrdinalIgnoreCase
+                );
+                DeleteFileSafe(Path.Combine(webRoot, optimizedPath));
+
                 // 🖼 thumbnail
                 var thumbPath = media.FilePath
                     .Replace("original", "thumbnails")
