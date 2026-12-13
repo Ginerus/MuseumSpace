@@ -334,7 +334,7 @@
   };
 
   /* ---------- Состояние ---------- */
-  let src = '', hlsSrc = '', resumeAt = 0, hlsPlayer = null;
+  let src = '', hlsSrc = '', hlsToken = '', resumeAt = 0, hlsPlayer = null;
   let dragging = false, dragTime = 0, seekTimer = 0;
   let busyTimer = 0, idleTimer = 0, raf = 0;
   let menuOpen = false, controlsHover = false;
@@ -638,7 +638,11 @@
       lowLatencyMode: false,
       capLevelToPlayerSize: true,
       maxBufferLength: 30,
-      backBufferLength: 60
+      backBufferLength: 60,
+      xhrSetup: xhr => {
+        if (hlsToken)
+          xhr.setRequestHeader('token', hlsToken);
+      }
     });
 
     hlsPlayer.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -747,6 +751,7 @@
     destroyHls();
     src = m.src;
     hlsSrc = m.hlsSrc || '';
+    hlsToken = m.hlsToken || '';
     resumeAt = 0;
     titleEl.textContent = m.title || '';
     v.poster = m.poster || '';
