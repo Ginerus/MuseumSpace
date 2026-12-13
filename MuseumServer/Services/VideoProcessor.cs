@@ -70,6 +70,177 @@ namespace MuseumServer.Services
             }
         }
 
+        // Создание адаптивного HLS-потока. Оригинал не изменяется.
+        // Временная папка публикуется только после успешной подготовки всех вариантов.
+        public async Task<bool> CreateHlsAsync(string inputPath, string outputDirectory)
+        {
+            var temporaryDirectory = outputDirectory + ".processing";
+
+            try
+            {
+                if (Directory.Exists(temporaryDirectory))
+                    Directory.Delete(temporaryDirectory, true);
+
+                Directory.CreateDirectory(temporaryDirectory);
+
+                var probeOutput = await RunProcessAsync(
+                    GetFFprobePath(),
+                    new[]
+                    {
+                        "-v", "error",
+                        "-select_streams", "v:0",
+                        "-show_entries", "stream=width,height",
+                        "-of", "csv=s=x:p=0",
+                        inputPath
+                    });
+
+                var dimensions = probeOutput.Trim().Split('x');
+                if (dimensions.Length != 2 ||
+                    !int.TryParse(dimensions[0], out var sourceWidth) ||
+                    !int.TryParse(dimensions[1], out var sourceHeight) ||
+                    sourceWidth <= 0 || sourceHeight <= 0)
+                    throw new InvalidOperationException("Не удалось определить разрешение видео.");
+
+                var heights = new[] { 360, 480, 720, 1080 }
+                    .Where(height => height <= sourceHeight)
+                    .ToList();
+
+                if (heights.Count == 0)
+                    heights.Add(Math.Max(144, sourceHeight / 2 * 2));
+
+                var master = new System.Text.StringBuilder();
+                master.AppendLine("#EXTM3U");
+                master.AppendLine("#EXT-X-VERSION:3");
+                master.AppendLine("#EXT-X-INDEPENDENT-SEGMENTS");
+
+                foreach (var height in heights)
+                {
+                    var bitrate = height switch
+                    {
+                        <= 240 => 400_000,
+                        <= 360 => 700_000,
+                        <= 480 => 1_000_000,
+                        <= 720 => 2_500_000,
+                        _ => 4_500_000
+                    };
+
+                    var width = Math.Max(2, (int)Math.Round(
+                        sourceWidth * (double)height / sourceHeight / 2) * 2);
+
+                    var playlistPath = Path.Combine(
+                        temporaryDirectory, $"variant_{height}.m3u8");
+                    var segmentPath = Path.Combine(
+                        temporaryDirectory, $"segment_{height}_%05d.ts");
+
+                    var arguments = new[]
+                    {
+                        "-y", "-i", inputPath,
+                        "-map", "0:v:0",
+                        "-map", "0:a:0?",
+                        "-vf", $"scale=-2:{height}",
+                        "-c:v", "libx264",
+                        "-preset", "veryfast",
+                        "-pix_fmt", "yuv420p",
+                        "-b:v", bitrate.ToString(),
+                        "-maxrate", ((int)(bitrate * 1.1)).ToString(),
+                        "-bufsize", (bitrate * 2).ToString(),
+                        "-g", "120",
+                        "-keyint_min", "120",
+                        "-sc_threshold", "0",
+                        "-force_key_frames", "expr:gte(t,n_forced*4)",
+                        "-c:a", "aac",
+                        "-b:a", "128k",
+                        "-ac", "2",
+                        "-f", "hls",
+                        "-hls_time", "4",
+                        "-hls_playlist_type", "vod",
+                        "-hls_flags", "independent_segments",
+                        "-hls_segment_filename", segmentPath,
+                        playlistPath
+                    };
+
+                    await RunProcessAsync(GetFFmpegPath(), arguments);
+
+                    if (!File.Exists(playlistPath))
+                        throw new InvalidOperationException(
+                            $"FFmpeg не создал HLS-вариант {height}p.");
+
+                    var bandwidth = (int)(bitrate * 1.1) + 128_000;
+                    master.AppendLine($"#EXT-X-STREAM-INF:BANDWIDTH={bandwidth},RESOLUTION={width}x{height}");
+                    master.AppendLine($"variant_{height}.m3u8");
+                }
+
+                await File.WriteAllTextAsync(
+                    Path.Combine(temporaryDirectory, "master.m3u8"),
+                    master.ToString(),
+                    new System.Text.UTF8Encoding(false));
+
+                if (Directory.Exists(outputDirectory))
+                    Directory.Delete(outputDirectory, true);
+
+                Directory.Move(temporaryDirectory, outputDirectory);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Не удалось подготовить HLS: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                if (Directory.Exists(temporaryDirectory))
+                {
+                    try { Directory.Delete(temporaryDirectory, true); }
+                    catch { /* Временные файлы можно удалить позднее. */ }
+                }
+            }
+        }
+
+        private async Task<string> RunProcessAsync(
+            string executable,
+            IEnumerable<string> arguments)
+        {
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = executable,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }
+            };
+
+            foreach (var argument in arguments)
+                process.StartInfo.ArgumentList.Add(argument);
+
+            process.Start();
+
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+
+            await process.WaitForExitAsync();
+
+            var output = await outputTask;
+            var error = await errorTask;
+
+            if (process.ExitCode != 0)
+                throw new Exception($"FFmpeg/FFprobe error: {error}");
+
+            return output;
+        }
+
+        private string GetFFprobePath()
+        {
+            var basePath = AppContext.BaseDirectory;
+
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                return Path.Combine(basePath, "Tools", "ffmpeg", "win", "ffprobe.exe");
+
+            return Path.Combine(basePath, "Tools", "ffmpeg", "linux", "ffprobe");
+        }
+
         // Создание preview-видео
         public async Task CreatePreviewAsync(
             string inputPath,
