@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using System.Windows.Media.Imaging;
 using System.ComponentModel;
-using System.Windows.Threading;
 
 namespace MuseumClient.ViewModels
 {
@@ -14,7 +13,6 @@ namespace MuseumClient.ViewModels
     {
         private readonly ApiService _apiService;
         private readonly ContentHubViewModel _hub;
-        private readonly DispatcherTimer _debounceTimer;
         private string _query = string.Empty;
         private string? _typeFilter;
         private bool _isLoading;
@@ -22,6 +20,48 @@ namespace MuseumClient.ViewModels
         private int _searchVersion;
 
         public ObservableCollection<SearchResultDto> Results { get; } = new();
+        public ObservableCollection<string> SearchSuggestions { get; } = new();
+
+        private bool _hasSearchSuggestions;
+        public bool HasSearchSuggestions
+        {
+            get => _hasSearchSuggestions;
+            private set
+            {
+                _hasSearchSuggestions = value;
+                OnPropertyChanged(nameof(HasSearchSuggestions));
+            }
+        }
+
+        public RelayCommand SelectSearchSuggestionCommand { get; }
+
+        private void UpdateSearchSuggestions()
+        {
+            SearchSuggestions.Clear();
+
+            if (string.IsNullOrWhiteSpace(Query) || Query.Trim().Length < 2)
+            {
+                HasSearchSuggestions = false;
+                return;
+            }
+
+            var term = Query.Trim();
+            var matches = _hub.ArticlesVM.Documents.Select(item => item.Title)
+                .Concat(_hub.ExhibitsVM.Exhibits.Select(item => item.Name))
+                .Concat(_hub.DepartmentsVM.Departments.Select(item => item.Name))
+                .Concat(_hub.MediaImagesVM.Images.Select(item => item.Title))
+                .Concat(_hub.MediaVideosVM.Videos.Select(item => item.Title))
+                .Concat(Results.Select(item => item.Title))
+                .Where(value => !string.IsNullOrWhiteSpace(value)
+                    && value.Contains(term, StringComparison.OrdinalIgnoreCase))
+                .Distinct()
+                .Take(6);
+
+            foreach (var match in matches)
+                SearchSuggestions.Add(match);
+
+            HasSearchSuggestions = SearchSuggestions.Count > 0;
+        }
 
         public string Query
         {
@@ -34,7 +74,7 @@ namespace MuseumClient.ViewModels
                 _query = value;
                 _searchVersion++;
                 OnPropertyChanged(nameof(Query));
-                _debounceTimer.Stop();
+                UpdateSearchSuggestions();
 
                 if (string.IsNullOrWhiteSpace(_query))
                 {
@@ -44,7 +84,7 @@ namespace MuseumClient.ViewModels
                     return;
                 }
 
-                _debounceTimer.Start();
+                // Поиск запускается только кнопкой или клавишей Enter.
             }
         }
 
@@ -77,18 +117,21 @@ namespace MuseumClient.ViewModels
             var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
 
-            _debounceTimer = new DispatcherTimer
-            {
-                Interval = TimeSpan.FromMilliseconds(450)
-            };
-            _debounceTimer.Tick += OnDebounceTick;
-
             SearchCommand = new RelayCommand(async _ =>
             {
-                _debounceTimer.Stop();
+                HasSearchSuggestions = false;
                 await SearchAsync();
             });
             OpenResultCommand = new RelayCommand(async parameter => OpenResult(parameter));
+            SelectSearchSuggestionCommand = new RelayCommand(async parameter =>
+            {
+                if (parameter is string suggestion)
+                {
+                    Query = suggestion;
+                    HasSearchSuggestions = false;
+                }
+                await Task.CompletedTask;
+            });
         }
 
         public void SetSearch(string query, string? type = null)
@@ -97,15 +140,9 @@ namespace MuseumClient.ViewModels
             Query = query;
             if (!string.IsNullOrWhiteSpace(query))
             {
-                _debounceTimer.Stop();
+                HasSearchSuggestions = false;
                 _ = SearchAsync();
             }
-        }
-
-        private async void OnDebounceTick(object? sender, EventArgs e)
-        {
-            _debounceTimer.Stop();
-            await SearchAsync();
         }
 
         private async Task SearchAsync()
@@ -241,8 +278,8 @@ namespace MuseumClient.ViewModels
 
         public void CancelPendingSearch()
         {
-            _debounceTimer.Stop();
             _searchVersion++;
+            HasSearchSuggestions = false;
             IsLoading = false;
         }
 
