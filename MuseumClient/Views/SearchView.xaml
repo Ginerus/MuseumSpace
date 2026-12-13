@@ -100,6 +100,8 @@
                                                 <DataTrigger Binding="{Binding Type}" Value="article">
                                                     <Setter Property="Width" Value="160"/>
                                                     <Setter Property="Height" Value="110"/>
+                                                    <Setter Property="CornerRadius" Value="12"/>
+                                                    <Setter Property="BorderThickness" Value="2"/>
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding Type}" Value="video">
                                                     <Setter Property="Width" Value="220"/>
@@ -128,7 +130,17 @@
                                                     Margin="10,10,10,5"
                                                     ClipToBounds="True">
                                                 <Grid>
-                                                    <Image Source="{Binding ThumbnailImage}" Stretch="UniformToFill"/>
+                                                    <Image Source="{Binding ThumbnailImage}" Stretch="Uniform">
+                                                        <Image.Style>
+                                                            <Style TargetType="Image">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Type}" Value="video">
+                                                                        <Setter Property="Stretch" Value="UniformToFill"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Image.Style>
+                                                    </Image>
                                                     <TextBlock Text="Видео"
                                                                Foreground="White"
                                                                FontSize="16"
