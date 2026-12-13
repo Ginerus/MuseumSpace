@@ -47,7 +47,7 @@ namespace MuseumServer.Services
         }
 
         // Если сервер перезапустился во время обработки, при следующем запуске
-        // повторно ставим в очередь видео, для которого ещё нет master.m3u8.
+        // восстанавливаем только задачи, отмеченные специальным маркером.
         private async Task QueueVideosMissingHlsAsync(CancellationToken cancellationToken)
         {
             try
@@ -59,6 +59,8 @@ namespace MuseumServer.Services
                     .Where(media => media.MediaType == "video")
                     .Select(media => media.FilePath)
                     .ToListAsync(cancellationToken);
+
+                var queuedCount = 0;
 
                 foreach (var relativePath in videoPaths)
                 {
@@ -74,12 +76,15 @@ namespace MuseumServer.Services
                     // Старые ролики без HLS не ставим на массовую перекодировку.
                     // Повторно запускаем только те задачи, которые были прерваны.
                     if (File.Exists(pendingMarker))
+                    {
                         await _queue.QueueAsync(originalPath, cancellationToken);
+                        queuedCount++;
+                    }
                 }
 
                 _logger.LogInformation(
-                    "Проверка незавершённой обработки видео завершена. Найдено файлов: {VideoCount}",
-                    videoPaths.Count);
+                    "Проверка незавершённой обработки видео завершена. Восстановлено задач: {QueuedCount}",
+                    queuedCount);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
