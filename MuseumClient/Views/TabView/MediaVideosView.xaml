@@ -135,6 +135,15 @@
                                                       RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"
                                     Style="{StaticResource VideoCardButtonStyle}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource VideoCardButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                                <Setter Property="IsEnabled" Value="False"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
 
                                 <Border Width="220"
                                         Height="200"
@@ -163,6 +172,22 @@
 
                                                 <Image Source="{Binding ThumbnailImage}"
                                                        Stretch="UniformToFill"/>
+
+                                                <Border Background="#CC1F2937" Visibility="Collapsed">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="Обрабатывается…"
+                                                               Foreground="White" FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
 
                                                 <MediaElement LoadedBehavior="Manual"
                                                               UnloadedBehavior="Stop"
