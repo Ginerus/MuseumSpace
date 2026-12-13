@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.ComponentModel;
 using System.Windows.Media;
 
 namespace MuseumClient.Models
@@ -12,7 +13,7 @@ namespace MuseumClient.Models
         public List<SearchResultDto> Data { get; set; } = new();
     }
 
-    public class SearchResultDto
+    public class SearchResultDto : INotifyPropertyChanged
     {
         [JsonPropertyName("type")]
         public string Type { get; set; } = string.Empty;
@@ -36,9 +37,15 @@ namespace MuseumClient.Models
             get => _thumbnailImage;
             set
             {
+                if (_thumbnailImage == value)
+                    return;
+
                 _thumbnailImage = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ThumbnailImage)));
             }
         }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
 
         public string TypeDisplay => Type switch
         {
