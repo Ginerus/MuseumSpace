@@ -123,6 +123,14 @@ namespace MuseumServer.Services
                 );
                 DeleteFileSafe(Path.Combine(webRoot, optimizedPath));
 
+                // 📺 HLS-плейлисты и сегменты
+                var hlsDirectory = Path.Combine(
+                    webRoot,
+                    "media", "videos", "hls",
+                    Path.GetFileNameWithoutExtension(media.FilePath)
+                );
+                DeleteDirectorySafe(hlsDirectory);
+
                 // 🖼 thumbnail
                 var thumbPath = media.FilePath
                     .Replace("original", "thumbnails")
@@ -149,6 +157,19 @@ namespace MuseumServer.Services
         {
             return await _context.MediaFiles
                 .FirstOrDefaultAsync(m => m.MediaFileId == id);
+        }
+
+        private void DeleteDirectorySafe(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                    Directory.Delete(path, true);
+            }
+            catch
+            {
+                // Можно удалить каталог позднее, если файл занят.
+            }
         }
 
         private void DeleteFileSafe(string path)
