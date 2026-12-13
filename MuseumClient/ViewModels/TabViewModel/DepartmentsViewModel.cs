@@ -50,6 +50,19 @@ namespace MuseumClient.ViewModels
         public RelayCommand DeleteDepartmentCommand { get; }
 
 
+        private string _searchText = string.Empty;
+        public string SearchText
+        {
+            get => _searchText;
+            set
+            {
+                _searchText = value;
+                OnPropertyChanged(nameof(SearchText));
+            }
+        }
+
+        public RelayCommand SearchCatalogCommand { get; }
+
         public DepartmentsViewModel(ContentHubViewModel hub)
         {
             var config = new ConfigService().Server;
@@ -68,6 +81,7 @@ namespace MuseumClient.ViewModels
 
             CanEdit = _auth.IsAdmin; // начальное состояние
             _hub = hub;
+            SearchCatalogCommand = new RelayCommand(async _ => _hub.ShowSearch(SearchText, "department"));
         }
 
         private void OnAuthChanged()
