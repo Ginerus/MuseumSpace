@@ -98,6 +98,12 @@ namespace MuseumClient.ViewModels
 
                 var response = await _apiService.GetAsync<MediaFilesResponse>($"MediaFile?page={page}&pageSize=30&mediaType=image");
 
+                if (response != null && response.TotalPages > 0 && page > response.TotalPages)
+                {
+                    await LoadImagesAsync(response.TotalPages);
+                    return;
+                }
+
                 Images.Clear();
 
                 if (response?.Data != null)
