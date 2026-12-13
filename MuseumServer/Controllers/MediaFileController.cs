@@ -269,11 +269,11 @@ namespace MuseumServer.Controllers
                     }
                 }
 
-                Response.Headers["Cache-Control"] = "private, max-age=30";
+                Response.Headers["Cache-Control"] = "private, no-store";
                 return Content(string.Join("\n", lines), "application/vnd.apple.mpegurl", System.Text.Encoding.UTF8);
             }
 
-            Response.Headers["Cache-Control"] = "private, max-age=86400";
+            Response.Headers["Cache-Control"] = "private, no-store";
             return PhysicalFile(path, "video/mp2t", enableRangeProcessing: true);
         }
 
