@@ -18,7 +18,7 @@ namespace MuseumServer.Services
         public async Task<List<MediaFileResponse>> GetPageAsync(
             int page, int pageSize, int? departmentId = null, string? mediaType = null)
         {
-            var query = _context.MediaFiles.AsQueryable();
+            var query = _context.MediaFiles.AsNoTracking();
 
             if (departmentId.HasValue)
                 query = query.Where(m => m.DepartmentId == departmentId.Value);
@@ -49,7 +49,7 @@ namespace MuseumServer.Services
 
         public async Task<int> GetCountAsync(int? departmentId = null, string? mediaType = null)
         {
-            var query = _context.MediaFiles.AsQueryable();
+            var query = _context.MediaFiles.AsNoTracking();
 
             if (departmentId.HasValue)
                 query = query.Where(m => m.DepartmentId == departmentId.Value);
