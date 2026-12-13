@@ -70,7 +70,7 @@ namespace MuseumClient.ViewModels.Details
             {
                 Interval = TimeSpan.FromSeconds(3)
             };
-            _videoProcessingTimer.Tick += async (_, _) => await RefreshVideoProcessingStatusAsync();
+            _videoProcessingTimer.Tick += OnVideoProcessingTimerTick;
 
             ExhibitsPagination = new CatalogPagination(async page => await LoadExhibitsAsync(page));
             ArticlesPagination = new CatalogPagination(async page => await LoadArticlesAsync(page));
@@ -224,6 +224,9 @@ namespace MuseumClient.ViewModels.Details
                 _videoProcessingTimer.Stop();
         }
 
+        private async void OnVideoProcessingTimerTick(object? sender, EventArgs e)
+            => await RefreshVideoProcessingStatusAsync();
+
         private async Task RefreshVideoProcessingStatusAsync()
         {
             if (_isRefreshingVideoStatus)
@@ -260,7 +263,7 @@ namespace MuseumClient.ViewModels.Details
         public void Dispose()
         {
             _videoProcessingTimer.Stop();
-            _videoProcessingTimer.Tick -= async (_, _) => await RefreshVideoProcessingStatusAsync();
+            _videoProcessingTimer.Tick -= OnVideoProcessingTimerTick;
         }
 
         private async Task LoadThumbnailsAsync<T>(
