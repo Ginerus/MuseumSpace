@@ -80,7 +80,11 @@ namespace MuseumClient.ViewModels
             };
             _debounceTimer.Tick += OnDebounceTick;
 
-            SearchCommand = new RelayCommand(async _ => await SearchAsync());
+            SearchCommand = new RelayCommand(async _ =>
+            {
+                _debounceTimer.Stop();
+                await SearchAsync();
+            });
             OpenResultCommand = new RelayCommand(async parameter => OpenResult(parameter));
         }
 
