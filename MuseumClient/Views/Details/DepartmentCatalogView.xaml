@@ -430,7 +430,7 @@
                             <Button Command="{Binding DataContext.OpenVideoCommand,
                                               RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"
-                                    Style="{StaticResource CardButtonStyle}">
+                                    >
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource CardButtonStyle}">
                                         <Style.Triggers>
@@ -453,7 +453,7 @@
                                                 Margin="10,10,10,5" ClipToBounds="True">
                                             <Grid>
                                                 <Image Source="{Binding ThumbnailImage}" Stretch="UniformToFill"/>
-                                                <Border Background="#CC1F2937" Visibility="Collapsed">
+                                                <Border Background="#CC1F2937">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Visibility" Value="Collapsed"/>
