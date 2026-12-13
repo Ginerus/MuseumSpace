@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using System.Windows.Data;
 using System;
 
@@ -60,6 +61,10 @@ namespace MuseumClient.ViewModels
         public RelayCommand DeleteDocumentCommand { get; }
 
         private readonly ContentHubViewModel _hub;
+        private readonly DispatcherTimer _searchDebounceTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(450)
+        };
         private string _searchText = string.Empty;
         public string SearchText
         {
@@ -68,15 +73,33 @@ namespace MuseumClient.ViewModels
             {
                 _searchText = value;
                 OnPropertyChanged(nameof(SearchText));
+
+                _searchDebounceTimer.Stop();
+                if (!string.IsNullOrWhiteSpace(_searchText))
+                    _searchDebounceTimer.Start();
             }
         }
 
         public RelayCommand SearchCatalogCommand { get; }
 
+        private void OnSearchDebounceTick(object? sender, EventArgs e)
+        {
+            _searchDebounceTimer.Stop();
+            if (!string.IsNullOrWhiteSpace(SearchText))
+                _hub.ShowSearch(SearchText, "article");
+        }
+
         public ArticlesViewModel(ContentHubViewModel hub)
         {
             _hub = hub;
-            SearchCatalogCommand = new RelayCommand(async _ => _hub.ShowSearch(SearchText, "article"));
+            SearchCatalogCommand = new RelayCommand(async _ =>
+            {
+                _searchDebounceTimer.Stop();
+                if (!string.IsNullOrWhiteSpace(SearchText))
+                    _hub.ShowSearch(SearchText, "article");
+                await Task.CompletedTask;
+            });
+            _searchDebounceTimer.Tick += OnSearchDebounceTick;
 var config = new ConfigService().Server;
             _apiService = new ApiService(config, AuthService.Instance());
 
