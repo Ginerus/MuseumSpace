@@ -1576,6 +1576,7 @@ else
     private async Task SelectPage(string page, int? departmentId = null, string? departmentName = null)
     {
         Interlocked.Increment(ref _searchRequestVersion);
+        Interlocked.Increment(ref _catalogLoadVersion);
         Busy = false;
         if (SelectedDetailId > 0) await CloseDetail();
         CurrentPage = page;
