@@ -66,14 +66,7 @@ else
                 <button class='@NavClass("departments")' @onclick='() => SelectPage("departments")'><span>🏢</span> Отделы</button>
                 <button class='@NavClass("images")' @onclick='() => SelectPage("images")'><span>🖼</span> Иллюстрации</button>
                 <button class='@NavClass("videos")' @onclick='() => SelectPage("videos")'><span>🎥</span> Видео</button>
-                @if (Session.IsAdmin)
-                {
-                    <button class='@NavClass("settings")' @onclick='() => SelectPage("settings")'><span>⚙</span> Настройки</button>
-                    <div class="nav-caption">АДМИНИСТРИРОВАНИЕ</div>
-                    <button class='@NavClass("reports")' @onclick='() => SelectPage("reports")'><span>📊</span> Отчёты</button>
-                    <button class='@NavClass("backups")' @onclick='() => SelectPage("backups")'><span>💾</span> Резервные копии</button>
-                    <button class='@NavClass("logs")' @onclick='() => SelectPage("logs")'><span>📜</span> Журнал действий</button>
-                }
+                <button class='@NavClass("settings")' @onclick='() => SelectPage("settings")'><span>⚙</span> Настройки</button>
             </nav>
             <div class="sidebar-bottom">
                 <div class="sidebar-status @(ServerConnected ? (DatabaseConnected ? "online" : "warning") : "offline")"><span class="status-dot"></span> @(ServerConnected ? (DatabaseConnected ? "Подключено к серверу" : "Сервер доступен · БД недоступна") : "Нет связи с сервером")</div>
@@ -356,6 +349,15 @@ else
                 {
                     <div class="page-heading"><div><div class="eyebrow">КОНФИГУРАЦИЯ</div><h1>Настройки</h1><p class="muted">Параметры музея, пароль администратора и расписание резервного копирования.</p></div></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <div class="settings-menu">
+                        <button class="settings-menu-card" @onclick="DownloadGuide"><strong>📖 Руководство пользователя</strong><span>Инструкция по работе с программой</span></button>
+                        @if (Session.IsAdmin)
+                        {
+                            <button class="settings-menu-card" @onclick='() => SelectPage("logs")'><strong>📜 Журнал действий</strong><span>История изменений в системе</span></button>
+                            <button class="settings-menu-card" @onclick='() => SelectPage("backups")'><strong>💾 Резервное копирование</strong><span>Создание и восстановление резервных копий</span></button>
+                            <button class="settings-menu-card" @onclick='() => SelectPage("reports")'><strong>📊 Отчёты</strong><span>Формирование PDF-отчётов</span></button>
+                        }
+                    </div>
                     <article class="panel settings-panel"><h2>Система</h2><p>Версия сервера: <strong>@Version</strong></p><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать руководство пользователя (PDF)</button></div></article>
                     <article class="panel settings-panel"><h2>Описание музея</h2><textarea rows="5" @bind="MuseumDescription"></textarea><div class="form-actions"><button class="primary-button" @onclick="SaveMuseumDescription" disabled="@Busy">Сохранить описание</button></div></article>
                     <article class="panel settings-panel"><h2>Смена пароля администратора</h2><div class="settings-grid"><div class="field"><label>Текущий пароль</label><input type="password" @bind="OldPassword" /></div><div class="field"><label>Новый пароль (не менее 6 символов)</label><input type="password" @bind="NewPassword" /></div><div class="field"><label>Повторите новый пароль</label><input type="password" @bind="ConfirmNewPassword" /></div></div><div class="form-actions"><button class="primary-button" @onclick="ChangePassword" disabled="@Busy">Изменить пароль</button></div></article>
