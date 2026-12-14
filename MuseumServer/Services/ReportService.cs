@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using MuseumServer.Data;
 using MuseumServer.DTOs;
 using MuseumServer.Models;
@@ -16,11 +17,16 @@ namespace MuseumServer.Services
     {
         private readonly MuseumContext _context;
         private readonly IWebHostEnvironment _env;
+        private readonly ILogger<ReportService> _logger;
 
-        public ReportService(MuseumContext context, IWebHostEnvironment env)
+        public ReportService(
+            MuseumContext context,
+            IWebHostEnvironment env,
+            ILogger<ReportService> logger)
         {
             _context = context;
             _env = env;
+            _logger = logger;
         }
 
         // ==================== COUNT METHODS ====================
@@ -185,6 +191,20 @@ namespace MuseumServer.Services
 
             if (exhibit == null)
                 return null;
+
+            // Диагностика значения, фактически загруженного EF Core из базы данных.
+            var description = exhibit.Description;
+            var descriptionCharacters = description == null
+                ? "<null>"
+                : string.Join(" ", description.Select((character, index) =>
+                    $"{index}:U+{(int)character:X4}"));
+
+            _logger.LogInformation(
+                "PDF диагностика экспоната {ExhibitId}. DescriptionLength={DescriptionLength}; DescriptionJson={DescriptionJson}; DescriptionCharacters={DescriptionCharacters}",
+                exhibit.ExhibitId,
+                description?.Length,
+                JsonSerializer.Serialize(description),
+                descriptionCharacters);
 
             byte[]? imageBytes = null;
 
