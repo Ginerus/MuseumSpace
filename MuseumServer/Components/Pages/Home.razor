@@ -93,7 +93,7 @@ else
                 else if (CurrentPage == "search")
                 {
                     <div class="page-heading"><div><div class="eyebrow">ПОИСК ПО СИСТЕМЕ</div><h1>Поиск</h1><p class="muted">Статьи, экспонаты, отделы, изображения и видео.</p></div></div>
-                    <div class="search-panel"><input list="museum-search-suggestions" placeholder="Введите название или ключевые слова..." @bind="Query" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleSearchKey" /><datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button></div>
+                    <div class="search-panel"><input list="museum-search-suggestions" placeholder="Введите не менее двух символов..." @bind="Query" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleSearchKey" /><datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist><select class="search-filter" @bind="SearchTypeFilter"><option value="">Все разделы</option><option value="article">Статьи</option><option value="exhibit">Экспонаты</option><option value="department">Отделы</option><option value="image">Изображения</option><option value="video">Видео</option></select><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                     @if (SearchResults.Count > 0)
                     {
@@ -133,7 +133,7 @@ else
                                     <div class="field"><label>Материалы</label><input @bind="NewMaterials" /></div>
                                     <label class="check-field"><input type="checkbox" @bind="NewIsPermanent" /> Постоянная экспозиция</label>
                                 }
-                                <div class="field wide"><label>@(CurrentPage == "articles" || CurrentPage is "images" or "videos" ? "Файл" : "Изображение (необязательно для отдела)")</label><InputFile OnChange="OnFileSelected" /></div>
+                                <div class="field wide"><label>@(CurrentPage == "articles" || CurrentPage is "images" or "videos" ? "Файл" : "Изображение (необязательно для отдела)")</label><InputFile accept="@FileAccept" OnChange="OnFileSelected" /></div>
                             </div>
                             @if (!string.IsNullOrEmpty(CreateError)) { <div class="alert error">@CreateError</div> }
                             <div class="form-actions"><button class="secondary-button" @onclick="CloseCreateForm">Отмена</button><button class="primary-button" @onclick="CreateCatalogItem" disabled="@Busy">Сохранить</button></div>
@@ -169,6 +169,18 @@ else
                                 <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail">×</button></div>
                                 @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
+                                @if (SelectedDetailType == "departments" && DepartmentContents.Count > 0)
+                                {
+                                    <div class="department-content">
+                                        <h3>Содержимое отдела</h3>
+                                        @foreach (var section in DepartmentContents.GroupBy(x => x.Type))
+                                        {
+                                            <div class="department-section"><strong>@TypeLabel(section.Key switch { "articles" => "article", "exhibits" => "exhibit", "images" => "image", "videos" => "video", _ => section.Key }) · @section.Count()</strong>
+                                                @foreach (var entry in section) { <button class="department-entry" @onclick="() => OpenDepartmentContent(entry)">@entry.Title</button> }
+                                            </div>
+                                        }
+                                    </div>
+                                }
                                 @if (SelectedDetailFileType is "ppt" or "pptx") { <iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации"></iframe> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDocumentDataUrl)) { <iframe class="document-preview" src="@SelectedDocumentDataUrl" title="Просмотр PDF"></iframe> }
                                 @if (SelectedDetailType == "videos" && !SelectedVideoProcessing) { <video @ref="VideoFrame" class="video-preview" controls playsinline></video> }
@@ -248,6 +260,7 @@ else
     private string Password = "";
     private string Error = "";
     private string Query = "";
+    private string SearchTypeFilter = "";
     private bool Busy;
     private bool HasSearched;
     private int CatalogPage = 1;
@@ -274,6 +287,7 @@ else
     private List<string> Suggestions = new();
     private List<BackupItem> Backups = new();
     private List<LogItem> Logs = new();
+    private List<DepartmentContentItem> DepartmentContents = new();
     private int SelectedDetailId;
     private string SelectedDetailType = "";
     private string SelectedDetailTitle = "";
@@ -295,6 +309,14 @@ else
     private TimeOnly BackupFullTime = new(3, 0);
     private TimeOnly BackupDifferentialTime = new(3, 0);
     private int BackupRetentionDays = 30;
+
+    private string FileAccept => CurrentPage switch
+    {
+        "articles" => ".pdf,.doc,.docx,.txt,.md,.ppt,.pptx",
+        "exhibits" or "departments" or "images" => ".png,.jpg,.jpeg,.gif,.webp",
+        "videos" => ".mp4,.mov,.avi,.mkv,.webm",
+        _ => ""
+    };
 
     private string PageTitleText => CurrentPage switch
     {
@@ -427,17 +449,27 @@ else
         };
         await SelectPage(page);
         Query = item.Title;
+        await OpenCatalogItem(new CatalogItem(item.Id, item.Title, item.Subtitle, "", TypeLabel(item.Type), false));
     }
 
     private async Task Search()
     {
-        if (string.IsNullOrWhiteSpace(Query)) return;
+        if (Query.Trim().Length < 2)
+        {
+            HasSearched = false;
+            SearchResults.Clear();
+            Error = "Введите не менее двух символов.";
+            return;
+        }
         Busy = true;
         Error = "";
         HasSearched = true;
         try
         {
-            using var json = await Api.GetJsonAsync("Search?q=" + Uri.EscapeDataString(Query.Trim()));
+            var endpoint = "Search?q=" + Uri.EscapeDataString(Query.Trim());
+            if (!string.IsNullOrWhiteSpace(SearchTypeFilter))
+                endpoint += "&type=" + Uri.EscapeDataString(SearchTypeFilter);
+            using var json = await Api.GetJsonAsync(endpoint);
             SearchResults = json.RootElement.GetProperty("data").EnumerateArray().Select(x => new SearchItem(
                 x.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "",
                 x.TryGetProperty("id", out var id) ? id.GetInt32() : 0,
@@ -530,7 +562,11 @@ else
             NewDescription = ReadString(data, "description");
             NewMaterials = ReadString(data, "materials");
             NewIsPermanent = !data.TryGetProperty("isPermanent", out var permanent) || permanent.GetBoolean();
-            NewDepartmentId = data.TryGetProperty("departmentId", out var departmentId) ? departmentId.GetInt32().ToString() : "";
+            NewDepartmentId = data.TryGetProperty("departmentId", out var departmentId)
+                ? departmentId.GetInt32().ToString()
+                : data.TryGetProperty("department", out var linkedDepartment) && linkedDepartment.TryGetProperty("departmentId", out var nestedDepartmentId)
+                    ? nestedDepartmentId.GetInt32().ToString()
+                    : "";
             SelectedFile = null;
             await LoadDepartmentOptions();
             EditingId = id;
@@ -609,6 +645,12 @@ else
                 return;
         }
 
+        if (CurrentPage is "articles" or "exhibits" or "images" or "videos" && !int.TryParse(NewDepartmentId, out _))
+        {
+            CreateError = "Выберите отдел.";
+            return;
+        }
+
         if (!IsEditing && CurrentPage != "departments" && SelectedFile == null)
         {
             CreateError = "Выберите файл для загрузки.";
@@ -674,6 +716,28 @@ else
         return "";
     }
 
+    private void AddDepartmentContents(JsonElement data, string property, string type)
+    {
+        if (!data.TryGetProperty(property, out var items) || items.ValueKind != JsonValueKind.Array) return;
+        var page = type == "exhibit" ? "exhibits" : "articles";
+        foreach (var entry in items.EnumerateArray())
+        {
+            var id = ReadInt(entry, type == "exhibit" ? "exhibitId" : "documentId");
+            if (id > 0) DepartmentContents.Add(new DepartmentContentItem(id, ReadString(entry, "name", "title"), page));
+        }
+    }
+
+    private async Task OpenDepartmentContent(DepartmentContentItem entry)
+    {
+        var title = entry.Title;
+        await CloseDetail();
+        await SelectPage(entry.Type);
+        await OpenCatalogItem(new CatalogItem(entry.Id, title, "", "", TypeLabel(entry.Type switch
+        {
+            "articles" => "article", "exhibits" => "exhibit", "images" => "image", "videos" => "video", _ => ""
+        }), false));
+    }
+
     private async Task OpenCatalogItem(CatalogItem item)
     {
         if (SelectedDetailType == "videos")
@@ -699,13 +763,23 @@ else
             };
             using var json = await Api.GetJsonAsync($"{resource}/{item.Id}");
             var data = json.RootElement.GetProperty("data");
+            DepartmentContents.Clear();
             if (CurrentPage == "departments" && data.TryGetProperty("department", out var department))
             {
-                var exhibits = data.TryGetProperty("exhibits", out var exhibitList) ? exhibitList.GetArrayLength() : 0;
-                var documents = data.TryGetProperty("documents", out var documentList) ? documentList.GetArrayLength() : 0;
-                var media = data.TryGetProperty("mediaFiles", out var mediaList) ? mediaList.GetArrayLength() : 0;
                 SelectedDetailDescription = ReadString(department, "description");
-                SelectedDetailMeta = $"Содержимое отдела: {exhibits} экспонатов, {documents} статей, {media} медиафайлов";
+                AddDepartmentContents(data, "exhibits", "exhibit");
+                AddDepartmentContents(data, "documents", "article");
+                if (data.TryGetProperty("mediaFiles", out var mediaItems) && mediaItems.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var media in mediaItems.EnumerateArray())
+                    {
+                        var mediaType = ReadString(media, "mediaType");
+                        DepartmentContents.Add(new DepartmentContentItem(
+                            ReadInt(media, "mediaFileId"), ReadString(media, "title"),
+                            mediaType == "video" ? "videos" : "images"));
+                    }
+                }
+                SelectedDetailMeta = $"Содержимое отдела: {DepartmentContents.Count} записей";
             }
             else
             {
@@ -758,6 +832,7 @@ else
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
         PendingVideoId = 0;
         SelectedDetailId = 0;
+        DepartmentContents.Clear();
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
         SelectedDocumentDataUrl = "";
@@ -1035,6 +1110,7 @@ else
     private sealed record SavedSession(string Token, string UserType);
     private sealed record StatItem(string Label, string Value, string Note);
     private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing);
+    private sealed record DepartmentContentItem(int Id, string Title, string Type);
     private sealed record DepartmentOption(int Id, string Name);
     private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive);
     private sealed record LogItem(DateTime Timestamp, string UserType, string Action, string EntityType, string EntityName);
