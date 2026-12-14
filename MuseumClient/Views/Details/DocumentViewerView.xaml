@@ -86,6 +86,18 @@
                 BorderBrush="#D1D5DB"
                 BorderThickness="1"
                 ClipToBounds="True">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsPresentationMode}" Value="True">
+                            <Setter Property="Margin" Value="0"/>
+                            <Setter Property="CornerRadius" Value="0"/>
+                            <Setter Property="Background" Value="#111827"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
 
             <!-- ЕДИНЫЙ КОНТЕЙНЕР -->
             <Grid>
@@ -123,6 +135,19 @@
                         BorderBrush="#E5E7EB"
                         BorderThickness="1"
                         CornerRadius="12">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPresentationMode}" Value="True">
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="Margin" Value="0"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="CornerRadius" Value="0"/>
+                                    <Setter Property="Background" Value="#111827"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
 
                     <wv2:WebView2 x:Name="PdfView">
 
