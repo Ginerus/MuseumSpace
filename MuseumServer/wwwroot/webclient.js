@@ -125,8 +125,13 @@ window.museumSpaceFetchResponse = async (endpoint, token, options = {}) => {
     }
     return response;
 };
-window.museumSpaceFetchObjectUrl = async (endpoint, token, contentType) => {
-    const response = await window.museumSpaceFetchResponse(endpoint, token);
+window.museumSpaceFetchObjectUrl = async (endpoint, token, contentType, method = "GET", payload = null) => {
+    const options = { method };
+    if (method === "POST") {
+        options.headers = { "Content-Type": "application/json" };
+        options.body = JSON.stringify(payload);
+    }
+    const response = await window.museumSpaceFetchResponse(endpoint, token, options);
     const blob = await response.blob();
     const typedBlob = contentType && contentType !== "image/*"
         ? new Blob([blob], { type: contentType })
@@ -140,7 +145,8 @@ window.museumSpaceFetchText = async (endpoint, token) => {
 window.museumSpaceDownloadApi = async (endpoint, token, fileName, contentType, method = "GET", payload) => {
     const headers = {};
     if (method === "POST") headers["Content-Type"] = "application/json";
-    const response = await window.museumSpaceFetchResponse(endpoint, token, { method, headers, body: payload });
+    const body = method === "POST" && payload != null ? JSON.stringify(payload) : undefined;
+    const response = await window.museumSpaceFetchResponse(endpoint, token, { method, headers, body });
     const blob = await response.blob();
     const finalBlob = contentType ? new Blob([blob], { type: contentType }) : blob;
     const url = URL.createObjectURL(finalBlob);
@@ -151,6 +157,15 @@ window.museumSpaceDownloadApi = async (endpoint, token, fileName, contentType, m
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+};
+window.museumSpaceDownloadObjectUrl = (url, fileName) => {
+    if (!url) return;
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName || "download.pdf";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
 };
 window.museumSpaceRevokeObjectUrl = url => {
     if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
