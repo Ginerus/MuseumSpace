@@ -147,6 +147,8 @@ else
                                     <div class="catalog-kind">@item.Kind</div>
                                     <div class="catalog-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div>
                                     <div class="catalog-description">@item.Description</div>
+                                    @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
+                                    @if (CurrentPage == "articles") { <button class="secondary-button" @onclick="() => DownloadDocument(item.Id)">Скачать</button> }
                                     @if (Session.IsAdmin && item.Id > 0)
                                     {
                                         @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" @onclick="() => EditCatalogItem(item.Id)">Изменить</button> }
@@ -585,6 +587,26 @@ else
             if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("name", out var nested)) return nested.GetString() ?? "";
         }
         return "";
+    }
+
+    private async Task DownloadExhibitReport(int id)
+    {
+        try
+        {
+            var bytes = await Api.GetFileAsync($"Exhibit/report/{id}");
+            await JS.InvokeVoidAsync("museumSpaceDownload", $"exhibit_{id}_report.pdf", "application/pdf", Convert.ToBase64String(bytes));
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private async Task DownloadDocument(int id)
+    {
+        try
+        {
+            var bytes = await Api.GetFileAsync($"Document/stream/{id}");
+            await JS.InvokeVoidAsync("museumSpaceDownload", $"document_{id}", "application/octet-stream", Convert.ToBase64String(bytes));
+        }
+        catch (Exception ex) { Error = ex.Message; }
     }
 
     private async Task GenerateReport(string kind)
