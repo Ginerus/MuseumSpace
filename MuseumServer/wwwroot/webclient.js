@@ -42,9 +42,23 @@ window.museumSpaceLoadPresentation = (iframe, base64) => {
 };
 
 window.museumSpaceHlsInstances = new WeakMap();
-window.museumSpacePlayHls = (video, id, token) => {
+window.museumSpaceEnsureHls = async () => {
+    if (window.Hls) return true;
+    if (!window.museumSpaceHlsLoadPromise) {
+        window.museumSpaceHlsLoadPromise = new Promise(resolve => {
+            const script = document.createElement("script");
+            script.src = "https://unpkg.com/hls.js@1.7.5/dist/hls.min.js";
+            script.crossOrigin = "anonymous";
+            script.onload = () => resolve(!!window.Hls);
+            script.onerror = () => resolve(false);
+            document.head.appendChild(script);
+        });
+    }
+    return await window.museumSpaceHlsLoadPromise;
+};
+window.museumSpacePlayHls = async (video, id, token) => {
     if (!video) return "unsupported";
-    if (!window.Hls) return "missing";
+    if (!window.Hls && !await window.museumSpaceEnsureHls()) return "missing";
     if (!window.Hls.isSupported()) return "unsupported";
     window.museumSpaceStopHls(video);
     const status = document.getElementById("video-playback-status");
