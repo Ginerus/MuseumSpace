@@ -1785,7 +1785,18 @@ else
     }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
     private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
-    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    private void OnSessionChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (!Session.IsAuthenticated)
+            {
+                try { await JS.InvokeVoidAsync("museumSpaceSession.clear"); }
+                catch { }
+            }
+            StateHasChanged();
+        });
+    }
     public void Dispose()
     {
         Session.Changed -= OnSessionChanged;
