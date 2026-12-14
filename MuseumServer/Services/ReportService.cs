@@ -5,6 +5,7 @@ using MuseumServer.DTOs;
 using MuseumServer.Models;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
+using SkiaSharp;
 using DocModel = MuseumServer.Models.Document;
 // Псевдонимы для разрешения конфликта имён
 using PdfDocument = QuestPDF.Fluent.Document;
@@ -16,7 +17,9 @@ namespace MuseumServer.Services
         private readonly MuseumContext _context;
         private readonly IWebHostEnvironment _env;
 
-        public ReportService(MuseumContext context, IWebHostEnvironment env)
+        public ReportService(
+            MuseumContext context,
+            IWebHostEnvironment env)
         {
             _context = context;
             _env = env;
@@ -70,16 +73,22 @@ namespace MuseumServer.Services
                 container.Page(page =>
                 {
                     page.Size(QuestPDF.Helpers.PageSizes.A4);
-                    page.Margin(30);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+                    page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                    page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                     page.Header().Column(col =>
                     {
-                        col.Item().Text("Отчёт по экспонатам").FontSize(18).Bold();
+                        col.Item().Text("Отчёт по экспонатам").Bold();
                         col.Item().Text($"Сформировано: {DateTime.Now:dd.MM.yyyy HH:mm}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().Text($"Всего в отчёте: {exhibits.Count}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                     });
 
@@ -153,13 +162,160 @@ namespace MuseumServer.Services
                                             .Column(info =>
                                             {
                                                 info.Item().Text($"№{exhibit.ExhibitId} — {exhibit.Name}")
-                                                    .Bold().FontSize(13);
+                                                    .Bold();
                                                 info.Item().Text($"Отдел: {exhibit.Department?.Name ?? "Без отдела"}");
                                                 info.Item().Text($"Материалы: {exhibit.Materials ?? "—"}");
                                                 info.Item().Text($"Тип хранения: {(exhibit.IsPermanent ? "Постоянное" : "Временное")}");
                                             });
                                     });
                             }
+                        }
+                    });
+
+                    page.Footer().AlignCenter().Text(x =>
+                    {
+                        x.CurrentPageNumber();
+                        x.Span(" из ");
+                        x.TotalPages();
+                    });
+                });
+            });
+
+            return pdf.GeneratePdf();
+        }
+
+        public async Task<byte[]?> GenerateSingleExhibitReportAsync(int exhibitId)
+        {
+            var exhibit = await _context.Exhibits
+                .AsNoTracking()
+                .Include(e => e.Department)
+                .FirstOrDefaultAsync(e => e.ExhibitId == exhibitId);
+
+            if (exhibit == null)
+                return null;
+
+            byte[]? imageBytes = null;
+
+            if (!string.IsNullOrWhiteSpace(exhibit.ImagePath))
+            {
+                var imagePath = GetSafeWebRootPath(
+                    Path.Combine("exhibits", "images", exhibit.ImagePath));
+
+                if (imagePath != null && File.Exists(imagePath))
+                {
+                    using var source = SKBitmap.Decode(imagePath);
+
+                    if (source != null)
+                    {
+                        using var image = SKImage.FromBitmap(source);
+                        using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+
+                        if (encoded != null)
+                            imageBytes = encoded.ToArray();
+                    }
+                }
+            }
+
+            var generatedAt = DateTime.Now;
+
+            var pdf = PdfDocument.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(QuestPDF.Helpers.PageSizes.A4);
+                    page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                    page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
+
+                    page.Header().Column(header =>
+                    {
+                        header.Item().Text("Карточка экспоната")
+                            .Bold();
+                        header.Item().Text($"Сформировано: {generatedAt:dd.MM.yyyy HH:mm}")
+                            
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                        header.Item().PaddingTop(5).LineHorizontal(1)
+                            .LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
+                    });
+
+                    page.Content().PaddingTop(12).Column(col =>
+                    {
+                        col.Spacing(10);
+
+                        col.Item().Text(exhibit.Name)
+                            .Bold();
+
+                        col.Item().Text($"Инвентарный номер: {exhibit.ExhibitId}")
+                            
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+
+                        col.Item().Row(row =>
+                        {
+                            if (imageBytes != null)
+                            {
+                                row.ConstantItem(185)
+                                    .Height(190)
+                                    .AlignCenter()
+                                    .AlignMiddle()
+                                    .Image(imageBytes)
+                                    .FitArea();
+
+                                row.ConstantItem(12);
+                            }
+
+                            row.RelativeItem().Border(1)
+                                .BorderColor(QuestPDF.Helpers.Colors.Grey.Lighten2)
+                                .Padding(10)
+                                .Column(info =>
+                                {
+                                    info.Spacing(7);
+
+                                    info.Item().Text("Основная информация")
+                                        .Bold();
+
+                                    info.Item().Text(text =>
+                                    {
+                                        text.Span("Отдел: ").Bold();
+                                        text.Span(exhibit.Department?.Name ?? "Без отдела");
+                                    });
+
+                                    info.Item().Text(text =>
+                                    {
+                                        text.Span("Материалы: ").Bold();
+                                        text.Span(string.IsNullOrWhiteSpace(exhibit.Materials)
+                                            ? "Не указаны"
+                                            : exhibit.Materials);
+                                    });
+
+                                    info.Item().Text(text =>
+                                    {
+                                        text.Span("Тип хранения: ").Bold();
+                                        text.Span(exhibit.IsPermanent ? "Постоянное" : "Временное");
+                                    });
+                                });
+                        });
+
+                        if (!string.IsNullOrWhiteSpace(exhibit.Description))
+                        {
+                            col.Item().PaddingTop(2)
+                                .Border(1)
+                                .BorderColor(QuestPDF.Helpers.Colors.Grey.Lighten2)
+                                .Padding(10)
+                                .Text(text =>
+                                {
+                                    text.ParagraphSpacing(5);
+                                    text.Line("Описание")
+                                        
+                                        .Bold();
+
+                                    text.Line(exhibit.Description)
+                                        ;
+                                });
                         }
                     });
 
@@ -195,16 +351,22 @@ namespace MuseumServer.Services
                 container.Page(page =>
                 {
                     page.Size(QuestPDF.Helpers.PageSizes.A4);
-                    page.Margin(30);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+                    page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                    page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                     page.Header().Column(col =>
                     {
-                        col.Item().Text("Отчёт по документам (статьям)").FontSize(18).Bold();
+                        col.Item().Text("Отчёт по документам (статьям)").Bold();
                         col.Item().Text($"Сформировано: {DateTime.Now:dd.MM.yyyy HH:mm}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().Text($"Всего в отчёте: {documents.Count}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                     });
 
@@ -248,11 +410,11 @@ namespace MuseumServer.Services
                                     .Column(info =>
                                     {
                                         info.Item().Text($"№{doc.DocumentId} — {doc.Title}")
-                                            .Bold().FontSize(13);
+                                            .Bold();
                                         info.Item().Text($"Отдел: {doc.Department?.Name ?? "Без отдела"}");
                                         info.Item().Text($"Тип файла: {doc.FileType}");
                                         info.Item().Text($"Путь: {doc.FilePath}")
-                                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                                     });
                             }
                         }
@@ -306,16 +468,22 @@ namespace MuseumServer.Services
                 container.Page(page =>
                 {
                     page.Size(QuestPDF.Helpers.PageSizes.A4);
-                    page.Margin(30);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+                    page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                    page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                     page.Header().Column(col =>
                     {
-                        col.Item().Text("Отчёт по изображениям").FontSize(18).Bold();
+                        col.Item().Text("Отчёт по изображениям").Bold();
                         col.Item().Text($"Сформировано: {DateTime.Now:dd.MM.yyyy HH:mm}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().Text($"Всего в отчёте: {images.Count}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                     });
 
@@ -383,12 +551,12 @@ namespace MuseumServer.Services
                                             .Column(info =>
                                             {
                                                 info.Item().Text($"№{img.MediaFileId} — {img.Title}")
-                                                    .Bold().FontSize(13);
+                                                    .Bold();
                                                 info.Item().Text($"Отдел: {img.Department?.Name ?? "Без отдела"}");
                                                 if (!string.IsNullOrEmpty(img.Description))
                                                     info.Item().Text($"Описание: {img.Description}");
                                                 info.Item().Text($"Путь: {img.FilePath}")
-                                                    .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                                    .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                                             });
                                     });
                             }
@@ -428,16 +596,22 @@ namespace MuseumServer.Services
                 container.Page(page =>
                 {
                     page.Size(QuestPDF.Helpers.PageSizes.A4);
-                    page.Margin(30);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+                    page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                    page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                     page.Header().Column(col =>
                     {
-                        col.Item().Text("Отчёт по видео").FontSize(18).Bold();
+                        col.Item().Text("Отчёт по видео").Bold();
                         col.Item().Text($"Сформировано: {DateTime.Now:dd.MM.yyyy HH:mm}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().Text($"Всего в отчёте: {videos.Count}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                     });
 
@@ -478,12 +652,12 @@ namespace MuseumServer.Services
                                     .Column(info =>
                                     {
                                         info.Item().Text($"№{video.MediaFileId} — {video.Title}")
-                                            .Bold().FontSize(13);
+                                            .Bold();
                                         info.Item().Text($"Отдел: {video.Department?.Name ?? "Без отдела"}");
                                         if (!string.IsNullOrEmpty(video.Description))
                                             info.Item().Text($"Описание: {video.Description}");
                                         info.Item().Text($"Путь: {video.FilePath}")
-                                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                                     });
                             }
                         }
@@ -524,20 +698,26 @@ namespace MuseumServer.Services
                 container.Page(page =>
                 {
                     page.Size(QuestPDF.Helpers.PageSizes.A4);
-                    page.Margin(30);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+                    page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                    page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                     page.Header().Column(col =>
                     {
-                        col.Item().Text("Статистика музея").FontSize(18).Bold();
+                        col.Item().Text("Статистика музея").Bold();
                         col.Item().Text($"Сформировано: {DateTime.Now:dd.MM.yyyy HH:mm}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                     });
 
                     page.Content().PaddingTop(10).Column(col =>
                     {
-                        col.Item().PaddingBottom(5).Text("Общая сводка").Bold().FontSize(14);
+                        col.Item().PaddingBottom(5).Text("Общая сводка").Bold();
 
                         if (request.IncludeDepartments || request.IncludeExhibits ||
                             request.IncludeDocuments || request.IncludeMediaFiles)
@@ -586,7 +766,7 @@ namespace MuseumServer.Services
                         {
                             col.Item().PaddingTop(15).PaddingBottom(5)
                                 .Text("Разбивка экспонатов по отделам")
-                                .Bold().FontSize(14);
+                                .Bold();
 
                             col.Item().Table(table =>
                             {
@@ -642,16 +822,22 @@ namespace MuseumServer.Services
                 container.Page(page =>
                 {
                     page.Size(QuestPDF.Helpers.PageSizes.A4);
-                    page.Margin(30);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+                    page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                    page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                     page.Header().Column(col =>
                     {
-                        col.Item().Text("Журнал действий").FontSize(18).Bold();
+                        col.Item().Text("Журнал действий").Bold();
                         col.Item().Text($"Сформировано: {DateTime.Now:dd.MM.yyyy HH:mm}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().Text($"Всего в отчёте: {logs.Count}")
-                            .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                     });
 
@@ -802,18 +988,24 @@ namespace MuseumServer.Services
                 container.Page(page =>
                 {
                     page.Size(QuestPDF.Helpers.PageSizes.A4);
-                    page.Margin(30);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+                    page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                    page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                     page.Content().AlignCenter().AlignMiddle().Column(col =>
                     {
-                        col.Item().Text("Сводный отчёт").FontSize(28).Bold();
+                        col.Item().Text("Сводный отчёт").Bold();
                         col.Item().PaddingTop(10)
                             .Text("Музейная информационная система")
-                            .FontSize(14).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                         col.Item().PaddingTop(30)
                             .Text($"Дата формирования: {now:dd.MM.yyyy HH:mm}")
-                            .FontSize(12);
+                            ;
                     });
                 });
 
@@ -823,14 +1015,20 @@ namespace MuseumServer.Services
                     container.Page(page =>
                     {
                         page.Size(QuestPDF.Helpers.PageSizes.A4);
-                        page.Margin(30);
-                        page.DefaultTextStyle(x => x.FontSize(11));
+                        page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                        page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                         page.Header().Column(col =>
                         {
-                            col.Item().Text("Глава 1. Экспонаты").FontSize(18).Bold();
+                            col.Item().Text("Глава 1. Экспонаты").Bold();
                             col.Item().Text($"Всего: {exhibits.Count}")
-                                .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                             col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                         });
 
@@ -904,7 +1102,7 @@ namespace MuseumServer.Services
                                                 .Column(info =>
                                                 {
                                                     info.Item().Text($"№{exhibit.ExhibitId} — {exhibit.Name}")
-                                                        .Bold().FontSize(13);
+                                                        .Bold();
                                                     info.Item().Text($"Отдел: {exhibit.Department?.Name ?? "Без отдела"}");
                                                     info.Item().Text($"Материалы: {exhibit.Materials ?? "—"}");
                                                     info.Item().Text($"Тип хранения: {(exhibit.IsPermanent ? "Постоянное" : "Временное")}");
@@ -929,14 +1127,20 @@ namespace MuseumServer.Services
                     container.Page(page =>
                     {
                         page.Size(QuestPDF.Helpers.PageSizes.A4);
-                        page.Margin(30);
-                        page.DefaultTextStyle(x => x.FontSize(11));
+                        page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                        page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                         page.Header().Column(col =>
                         {
-                            col.Item().Text("Глава 2. Документы (статьи)").FontSize(18).Bold();
+                            col.Item().Text("Глава 2. Документы (статьи)").Bold();
                             col.Item().Text($"Всего: {documents.Count}")
-                                .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                             col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                         });
 
@@ -980,11 +1184,11 @@ namespace MuseumServer.Services
                                         .Column(info =>
                                         {
                                             info.Item().Text($"№{doc.DocumentId} — {doc.Title}")
-                                                .Bold().FontSize(13);
+                                                .Bold();
                                             info.Item().Text($"Отдел: {doc.Department?.Name ?? "Без отдела"}");
                                             info.Item().Text($"Тип файла: {doc.FileType}");
                                             info.Item().Text($"Путь: {doc.FilePath}")
-                                                .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                                .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                                         });
                                 }
                             }
@@ -1005,14 +1209,20 @@ namespace MuseumServer.Services
                     container.Page(page =>
                     {
                         page.Size(QuestPDF.Helpers.PageSizes.A4);
-                        page.Margin(30);
-                        page.DefaultTextStyle(x => x.FontSize(11));
+                        page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                        page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                         page.Header().Column(col =>
                         {
-                            col.Item().Text("Глава 3. Изображения").FontSize(18).Bold();
+                            col.Item().Text("Глава 3. Изображения").Bold();
                             col.Item().Text($"Всего: {images.Count}")
-                                .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                             col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                         });
 
@@ -1080,12 +1290,12 @@ namespace MuseumServer.Services
                                                 .Column(info =>
                                                 {
                                                     info.Item().Text($"№{img.MediaFileId} — {img.Title}")
-                                                        .Bold().FontSize(13);
+                                                        .Bold();
                                                     info.Item().Text($"Отдел: {img.Department?.Name ?? "Без отдела"}");
                                                     if (!string.IsNullOrEmpty(img.Description))
                                                         info.Item().Text($"Описание: {img.Description}");
                                                     info.Item().Text($"Путь: {img.FilePath}")
-                                                        .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                                        .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                                                 });
                                         });
                                 }
@@ -1107,14 +1317,20 @@ namespace MuseumServer.Services
                     container.Page(page =>
                     {
                         page.Size(QuestPDF.Helpers.PageSizes.A4);
-                        page.Margin(30);
-                        page.DefaultTextStyle(x => x.FontSize(11));
+                        page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                        page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                         page.Header().Column(col =>
                         {
-                            col.Item().Text("Глава 4. Видео").FontSize(18).Bold();
+                            col.Item().Text("Глава 4. Видео").Bold();
                             col.Item().Text($"Всего: {videos.Count}")
-                                .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                             col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                         });
 
@@ -1155,12 +1371,12 @@ namespace MuseumServer.Services
                                         .Column(info =>
                                         {
                                             info.Item().Text($"№{video.MediaFileId} — {video.Title}")
-                                                .Bold().FontSize(13);
+                                                .Bold();
                                             info.Item().Text($"Отдел: {video.Department?.Name ?? "Без отдела"}");
                                             if (!string.IsNullOrEmpty(video.Description))
                                                 info.Item().Text($"Описание: {video.Description}");
                                             info.Item().Text($"Путь: {video.FilePath}")
-                                                .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                                .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                                         });
                                 }
                             }
@@ -1181,18 +1397,24 @@ namespace MuseumServer.Services
                     container.Page(page =>
                     {
                         page.Size(QuestPDF.Helpers.PageSizes.A4);
-                        page.Margin(30);
-                        page.DefaultTextStyle(x => x.FontSize(11));
+                        page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                        page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                         page.Header().Column(col =>
                         {
-                            col.Item().Text("Глава 5. Статистика музея").FontSize(18).Bold();
+                            col.Item().Text("Глава 5. Статистика музея").Bold();
                             col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                         });
 
                         page.Content().PaddingTop(10).Column(col =>
                         {
-                            col.Item().PaddingBottom(5).Text("Общая сводка").Bold().FontSize(14);
+                            col.Item().PaddingBottom(5).Text("Общая сводка").Bold();
 
                             if (request.Statistics.IncludeDepartments || request.Statistics.IncludeExhibits ||
                                 request.Statistics.IncludeDocuments || request.Statistics.IncludeMediaFiles)
@@ -1241,7 +1463,7 @@ namespace MuseumServer.Services
                             {
                                 col.Item().PaddingTop(15).PaddingBottom(5)
                                     .Text("Разбивка экспонатов по отделам")
-                                    .Bold().FontSize(14);
+                                    .Bold();
 
                                 col.Item().Table(table =>
                                 {
@@ -1281,14 +1503,20 @@ namespace MuseumServer.Services
                     container.Page(page =>
                     {
                         page.Size(QuestPDF.Helpers.PageSizes.A4);
-                        page.Margin(30);
-                        page.DefaultTextStyle(x => x.FontSize(11));
+                        page.MarginLeft(56.7f);
+                    page.MarginRight(28.35f);
+                    page.MarginTop(56.7f);
+                    page.MarginBottom(56.7f);
+                        page.DefaultTextStyle(x => x
+                        .FontFamily("Times New Roman", "Liberation Serif", "Lato")
+                        .FontSize(12)
+                        .LineHeight(1.25f));
 
                         page.Header().Column(col =>
                         {
-                            col.Item().Text("Глава 6. Журнал действий").FontSize(18).Bold();
+                            col.Item().Text("Глава 6. Журнал действий").Bold();
                             col.Item().Text($"Всего: {logs.Count}")
-                                .FontSize(9).FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                                .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
                             col.Item().PaddingTop(5).LineHorizontal(1).LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                         });
 

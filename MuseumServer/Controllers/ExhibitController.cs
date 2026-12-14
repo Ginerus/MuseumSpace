@@ -16,17 +16,20 @@ namespace MuseumServer.Controllers
         private readonly IFileService _fileService;
         private readonly ImageProcessor _imageProcessor;
         private readonly LoggingService _logging;
+        private readonly ReportService _reportService;
 
         public ExhibitController(
             ExhibitService service,
             IFileService fileService,
             ImageProcessor imageProcessor,
-            LoggingService logging)
+            LoggingService logging,
+            ReportService reportService)
         {
             _service = service;
             _fileService = fileService;
             _imageProcessor = imageProcessor;
             _logging = logging;
+            _reportService = reportService;
         }
 
 
@@ -159,6 +162,20 @@ namespace MuseumServer.Controllers
             await _logging.LogAsync("admin", "Delete", "Exhibit", existing?.Name);
 
             return Ok(new { status = "ok" });
+        }
+
+        // GET: api/exhibit/report/{id}
+        [HttpGet("report/{id}")]
+        public async Task<IActionResult> DownloadReport([FromHeader] string token, int id)
+        {
+            var pdfBytes = await _reportService.GenerateSingleExhibitReportAsync(id);
+
+            if (pdfBytes == null)
+                return NotFound(new { status = "error", message = "Exhibit not found" });
+
+            await _logging.LogAsync("user", "DownloadReport", "Exhibit", id.ToString());
+
+            return File(pdfBytes, "application/pdf", $"exhibit_{id}_report.pdf");
         }
 
         // GET: api/exhibit/image/{id}

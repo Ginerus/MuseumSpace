@@ -11,6 +11,7 @@ namespace MuseumServer
         public static async Task Main(string[] args)
         {
             QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+            QuestPDF.Settings.UseEnvironmentFonts = true;
 
             var builder = WebApplication.CreateBuilder(args);
 
