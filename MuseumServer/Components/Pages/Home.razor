@@ -740,18 +740,18 @@ else
         Error = "";
         try
         {
-            string endpoint;
-            if (requestedPage == "departments")
-                endpoint = "Department";
-            else
+            var resource = requestedPage switch
             {
-                var resource = requestedPage switch { "articles" => "Document", "exhibits" => "Exhibit", _ => "MediaFile" };
-                endpoint = $"{resource}?page={requestedCatalogPage}&pageSize=30";
-                if (requestedPage == "images") endpoint += "&mediaType=image";
-                if (requestedPage == "videos") endpoint += "&mediaType=video";
-                if (CatalogDepartmentFilter.HasValue)
-                    endpoint += "&departmentId=" + CatalogDepartmentFilter.Value;
-            }
+                "articles" => "Document",
+                "exhibits" => "Exhibit",
+                "departments" => "Department",
+                _ => "MediaFile"
+            };
+            var endpoint = $"{resource}?page={requestedCatalogPage}&pageSize=30";
+            if (requestedPage == "images") endpoint += "&mediaType=image";
+            if (requestedPage == "videos") endpoint += "&mediaType=video";
+            if (CatalogDepartmentFilter.HasValue)
+                endpoint += "&departmentId=" + CatalogDepartmentFilter.Value;
 
             using var json = await Api.GetJsonAsync(endpoint);
             if (requestId != Volatile.Read(ref _catalogLoadVersion)) return;
@@ -771,21 +771,13 @@ else
                 return new CatalogItem(id, title, subtitle, description, kind, isProcessing, departmentName);
             }).ToList();
 
-            if (requestedPage == "departments")
+            TotalCount = root.TryGetProperty("totalCount", out var count) ? count.GetInt32() : CatalogItems.Count;
+            TotalPages = root.TryGetProperty("totalPages", out var pages) ? Math.Max(1, pages.GetInt32()) : 1;
+            if (requestedCatalogPage > TotalPages)
             {
-                TotalCount = CatalogItems.Count;
-                TotalPages = 1;
-            }
-            else
-            {
-                TotalCount = root.TryGetProperty("totalCount", out var count) ? count.GetInt32() : CatalogItems.Count;
-                TotalPages = root.TryGetProperty("totalPages", out var pages) ? Math.Max(1, pages.GetInt32()) : 1;
-                if (requestedCatalogPage > TotalPages)
-                {
-                    CatalogPage = TotalPages;
-                    await LoadCatalog();
-                    return;
-                }
+                CatalogPage = TotalPages;
+                await LoadCatalog();
+                return;
             }
 
             await LoadCatalogThumbnailsAsync(requestId, requestedPage);
@@ -813,6 +805,7 @@ else
             var endpoint = page switch
             {
                 "exhibits" => $"Exhibit/thumbnail/{item.Id}",
+                "departments" => $"Department/image/{item.Id}",
                 "images" or "videos" => $"MediaFile/stream/{item.Id}?size=thumb",
                 _ => null
             };
