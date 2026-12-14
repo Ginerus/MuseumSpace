@@ -291,21 +291,20 @@ namespace MuseumServer.Services
                         if (!string.IsNullOrWhiteSpace(exhibit.Description))
                         {
                             col.Item().PaddingTop(2)
-                                .ShrinkVertical()
                                 .Border(1)
-                                .BorderColor(QuestPDF.Helpers.Colors.Red.Medium)
-                                .Padding(4)
-                                .Text("Описание")
-                                .FontSize(13).Bold();
+                                .BorderColor(QuestPDF.Helpers.Colors.Grey.Lighten2)
+                                .Padding(10)
+                                .Text(text =>
+                                {
+                                    text.ParagraphSpacing(5);
+                                    text.Line("Описание")
+                                        .FontSize(13)
+                                        .Bold();
 
-                            col.Item()
-                                .ShrinkVertical()
-                                .Border(1)
-                                .BorderColor(QuestPDF.Helpers.Colors.Blue.Medium)
-                                .Padding(4)
-                                .Text(exhibit.Description)
-                                .LineHeight(16)
-                                .AlignLeft();
+                                    text.Line(exhibit.Description)
+                                        .FontSize(10)
+                                        .AlignLeft();
+                                });
                         }
                     });
 
