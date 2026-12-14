@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Museum Space — просмотр презентации</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#111827;color:#f9fafb;overflow:hidden}
+body{display:flex;flex-direction:column}
+.toolbar{position:relative;height:54px;flex:0 0 54px;display:flex;align-items:center;background:#1f2937;border-bottom:1px solid #374151}
+button{border:0;border-radius:7px;background:#374151;color:white;padding:8px 13px;font-size:14px;cursor:pointer}
+button:hover{background:#4b5563}button:disabled{opacity:.35;cursor:default}
+button.active{background:#2563eb}
+#counter{position:absolute;left:50%;transform:translateX(-50%);min-width:90px;text-align:center;font-variant-numeric:tabular-nums;color:#d1d5db}
+#buildCounter{display:none}
+#prev{position:absolute;left:16px}
+#next{position:absolute;left:116px}
+#present{position:absolute;right:150px}
+#restart{position:absolute;right:16px}
+#status{position:absolute;inset:54px 0 0;display:grid;place-items:center;color:#d1d5db;text-align:center;padding:24px;z-index:5}
+#stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;padding:20px;overflow:hidden}
+#slide{position:relative;width:min(100%,calc((100vh - 100px)*1.7778));height:auto;max-height:100%;aspect-ratio:16/9;background:white;box-shadow:0 12px 50px #0008;overflow:hidden}
+#slide>div{width:100%;height:100%}
+#slide svg{display:block;width:100%;height:100%;max-width:none}
+#screenCover{display:none;position:absolute;inset:0;z-index:10}
+#finishMessage{display:none;position:absolute;left:0;right:0;bottom:28px;text-align:center;color:#fff;font-size:18px;font-weight:500;letter-spacing:.2px;pointer-events:none}
+body.screen-black #screenCover{display:block;background:#000}
+body.screen-white #screenCover{display:block;background:#fff}
+body.presentation-finished #finishMessage{display:block}
+body.presenting .toolbar{display:none}
+body.presenting #stage{padding:0}
+body.presenting #slide{width:100vw;height:100vh;max-height:100vh;aspect-ratio:auto;box-shadow:none}
+body.presenting #status{inset:0}
+@media(max-width:700px){.toolbar button{padding:7px 9px}#prev{left:6px}#next{left:88px}#present{right:116px}#restart{right:6px}#stage{padding:8px}}
+</style>
+</head>
+<body>
+<div class="toolbar">
+<button id="prev" disabled>← Назад</button>
+<span id="counter">— / —</span>
+<span id="buildCounter"></span>
+<button id="next" disabled>Вперёд →</button>
+<button id="present" disabled>Демонстрация</button>
+<button id="restart" disabled>Начать заново</button>
+</div>
+<div id="status">Ожидание презентации…</div>
+<main id="stage">
+  <div id="slide"></div>
+  <div id="screenCover"><div id="finishMessage">Показ слайд-шоу окончен.</div></div>
+</main>
+<script type="module">
+const status=document.getElementById('status');
+const slideHost=document.getElementById('slide');
+const counter=document.getElementById('counter');
+const buildCounter=document.getElementById('buildCounter');
+const prev=document.getElementById('prev');
+const next=document.getElementById('next');
+const present=document.getElementById('present');
+const restart=document.getElementById('restart');
+const stage=document.getElementById('stage');
+let presentation=null,viewer=null,presenting=false,finishing=false;
+
+function hostMessage(value){try{window.chrome?.webview?.postMessage(value)}catch{};try{window.parent?.postMessage({type:'museum-presentation-event',value},'*')}catch{}}
+function updateControls(){
+  if(!viewer)return;
+  counter.textContent=(viewer.index+1)+' / '+viewer.count;
+  buildCounter.textContent=viewer.animationTotal>0?(viewer.animationDone+' / '+viewer.animationTotal+' эффектов'):'';
+  prev.disabled=viewer.index===0&&viewer.animationDone===0;
+  next.disabled=viewer.index===viewer.count-1&&!viewer.hasPendingAnimation;
+}
+function colorLuminance(value){
+  if(typeof value!=='string')return null;
+  let match=value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if(match){
+    let hex=match[1];
+    if(hex.length===3)hex=hex.split('').map(ch=>ch+ch).join('');
+    return [0,2,4].reduce((sum,index)=>sum+[parseInt(hex.slice(index,index+2),16)*[0.2126,0.7152,0.0722][index/2]],0)/255;
+  }
+  match=value.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+  if(!match)return null;
+  return (Number(match[1])*0.2126+Number(match[2])*0.7152+Number(match[3])*0.0722)/255;
+}
+function fixSmartArtTextColors(slides){
+  const normalize=elements=>{
+    for(const element of elements||[]){
+      if(element.kind==='shape'&&element.text){
+        const fill=element.fill;
+        let lightBackground=!fill||fill.type==='none';
+        if(fill?.type==='solid')lightBackground=(colorLuminance(fill.color)??0)>0.72;
+        if(fill?.type==='gradient'&&fill.stops?.length){
+          lightBackground=fill.stops.every(stop=>(colorLuminance(stop.color)??0)>0.72);
+        }
+        if(lightBackground){
+          for(const paragraph of element.text.paragraphs||[]){
+            for(const run of paragraph.runs||[]){
+              if((colorLuminance(run.color)??0)>0.72){
+                run.color='#1f2937';
+                run.gradient=null;
+                run.gradientFill=null;
+              }
+            }
+          }
+        }
+      }
+      if(element.kind==='group')normalize(element.children);
+    }
+  };
+  const findSmartArt=elements=>{
+    for(const element of elements||[]){
+      if(element.kind!=='group')continue;
+      if(element.name==='SmartArt')normalize(element.children);
+      else findSmartArt(element.children);
+    }
+  };
+  for(const slide of slides||[])findSmartArt(slide.elements);
+}
+function applySmartArtTextOrientation(svgText,slide){
+  const doc=new DOMParser().parseFromString(svgText,'image/svg+xml');
+  const svg=doc.documentElement;
+  const rootNodes=Array.from(svg.children).filter(node=>node.localName!=='defs'&&node.localName!=='rect'&&node.localName!=='desc');
+  const unwrapLink=node=>node?.localName==='a'?node.firstElementChild:node;
+  const patchElements=(elements,nodes,inSmartArt=false)=>{
+    for(let i=0;i<(elements||[]).length;i++){
+      const element=elements[i];
+      const node=unwrapLink(nodes[i]);
+      if(!node)continue;
+      const isSmartArt=element.kind==='group'&&element.name==='SmartArt';
+      if(element.kind==='group'){
+        const content=node.firstElementChild;
+        if(content)patchElements(element.children,Array.from(content.children),inSmartArt||isSmartArt);
+        continue;
+      }
+      if(!inSmartArt||element.kind!=='shape'||!element.text)continue;
+      const angle=((element.rot||0)%360+360)%360;
+      if(Math.abs(angle-180)>0.01)continue;
+      for(const textBox of node.querySelectorAll('foreignObject')){
+        textBox.setAttribute('transform','rotate(180 '+(element.w/2)+' '+(element.h/2)+')');
+        textBox.setAttribute('data-smartart-upright','');
+      }
+    }
+  };
+  patchElements(slide.elements,rootNodes);
+  return new XMLSerializer().serializeToString(svg);
+}
+function setPresent(active){
+  presenting=active;
+  finishing=false;
+  document.body.classList.remove('screen-black','screen-white','presentation-finished');
+  document.body.classList.toggle('presenting',active);
+  present.textContent=active?'Выйти из демонстрации':'Демонстрация';
+  hostMessage(active?'presentation:active':'presentation:inactive');
+  updateControls();
+}
+function toggleScreen(color){
+  const wasActive=document.body.classList.contains('screen-'+color);
+  document.body.classList.remove('screen-black','screen-white');
+  if(!wasActive)document.body.classList.add('screen-'+color);
+}
+function finishPresentation(){
+  if(finishing||!presenting)return;
+  finishing=true;
+  document.body.classList.remove('screen-white');
+  document.body.classList.add('screen-black','presentation-finished');
+  prev.disabled=false;
+  next.disabled=false;
+}
+function move(delta){
+  if(!viewer)return;
+  if(finishing){setPresent(false);return}
+  delta>0?viewer.next():viewer.prev();
+}
+function attachPresentationEnd(){
+  const nextSlide=viewer.next.bind(viewer);
+  viewer.next=()=>{
+    if(viewer.index===viewer.count-1&&!viewer.hasPendingAnimation){
+      finishPresentation();
+      return;
+    }
+    return nextSlide();
+  };
+}
+function loadViewer(bytes){
+  if(viewer){viewer.destroy();viewer=null}
+  presentation=null;
+  const parsed=engine.parse(bytes);
+  Promise.resolve(parsed).then(result=>{
+    presentation=result;
+    if(!presentation.slides?.length)throw new Error('В презентации нет слайдов.');
+    fixSmartArtTextColors(presentation.slides);
+    viewer=new Viewer(slideHost,presentation,{animate:true,autoAdvance:true,skipHidden:true,media:'player'});
+    const originalSlideSvg=viewer.slideSvg.bind(viewer);
+    viewer.slideSvg=index=>applySmartArtTextOrientation(originalSlideSvg(index),presentation.slides[index]);
+    viewer.refresh();
+    attachPresentationEnd();
+    viewer.onChange=updateControls;
+    viewer.onAnimStep=updateControls;
+    viewer.onLinkClick=href=>{hostMessage('presentation:link:'+href);return true};
+    status.style.display='none';
+    [prev,next,present,restart].forEach(button=>button.disabled=false);
+    updateControls();
+  }).catch(error=>{
+    status.style.display='grid';
+    status.textContent='Не удалось открыть презентацию. '+(error?.message||String(error));
+    console.error(error);
+  });
+}
+
+prev.addEventListener('click',()=>move(-1));
+next.addEventListener('click',()=>move(1));
+present.addEventListener('click',()=>setPresent(!presenting));
+restart.addEventListener('click',()=>{
+  if(!viewer)return;
+  viewer.goTo(0,'backward');
+  setPresent(true);
+});
+
+stage.addEventListener('click',event=>{
+  if(finishing){setPresent(false);return}
+  if(!presenting||document.body.classList.contains('screen-black')||document.body.classList.contains('screen-white'))return;
+  const target=event.target instanceof Element?event.target:null;
+  if(target?.closest('a[href],[data-slide],[data-media-toggle],button'))return;
+  viewer?.next();
+});
+document.addEventListener('keydown',event=>{
+  if(!viewer)return;
+  if(event.key==='Escape'){
+    if(finishing){setPresent(false);return}
+    if(document.body.classList.contains('screen-black')||document.body.classList.contains('screen-white')){
+      document.body.classList.remove('screen-black','screen-white');return;
+    }
+    if(presenting){event.preventDefault();setPresent(false)}return;
+  }
+  if(event.target instanceof HTMLElement&&['INPUT','TEXTAREA'].includes(event.target.tagName))return;
+  if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(event.key)){
+    event.preventDefault();move(1);
+  }else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(event.key)){
+    event.preventDefault();move(-1);
+  }else if(event.key==='Home'){event.preventDefault();if(finishing){setPresent(false);return}viewer.goTo(0,'backward')}
+  else if(event.key==='End'){event.preventDefault();if(finishing){setPresent(false);return}viewer.goTo(viewer.count-1,'forward')}
+  else if(event.key==='f'||event.key==='F'){event.preventDefault();setPresent(!presenting)}
+  else if(event.key==='b'||event.key==='B'){event.preventDefault();if(!finishing)toggleScreen('black')}
+  else if(event.key==='w'||event.key==='W'){event.preventDefault();if(!finishing)toggleScreen('white')}
+
+});
+
+let engine=null,Viewer=null;
+window.addEventListener('message',async event=>{
+  const message=event.data;
+  if(!message||message.type!=='load')return;
+  try{
+    status.textContent='Подготовка просмотрщика…';
+    const modules=await Promise.all([
+      import('https://esm.sh/@web-ppt/core@0.8.0'),
+      import('https://esm.sh/@web-ppt/viewer-core@0.8.0?deps=@web-ppt/core@0.8.0')
+    ]);
+    engine=modules[0];Viewer=modules[1].Viewer;
+    status.textContent='Загрузка слайдов…';
+    const binary=atob(message.base64);
+    const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    loadViewer(bytes);
+  }catch(error){
+    status.style.display='grid';
+    status.textContent='Не удалось загрузить просмотрщик. '+(error?.message||String(error));
+    console.error(error);
+  }
+});
+</script>
+</body>
+</html>
