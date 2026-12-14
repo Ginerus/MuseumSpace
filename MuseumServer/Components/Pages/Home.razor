@@ -1360,6 +1360,7 @@ else
 
         Busy = true;
         Error = "";
+        SuccessMessage = "";
         try
         {
             await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/{endpoint}", Session.Token,
@@ -1408,6 +1409,7 @@ else
     {
         if (!await JS.InvokeAsync<bool>("confirm", $"Восстановить резервную копию {baseName}? Текущая база данных будет заменена.")) return;
         Busy = true;
+        SuccessMessage = "";
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Post, "Backup/restore", new { baseName, restoreMedia = true });
@@ -1496,6 +1498,7 @@ else
     private async Task SaveMuseumDescription()
     {
         Busy = true;
+        SuccessMessage = "";
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo", new { description = MuseumDescription });
@@ -1509,6 +1512,7 @@ else
     private async Task ChangePassword()
     {
         Busy = true;
+        SuccessMessage = "";
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo/password", new { oldPassword = OldPassword, newPassword = NewPassword });
@@ -1525,6 +1529,7 @@ else
     {
         if (BackupDay is < 0 or > 6 || BackupRetentionDays < 1) { Error = "Проверьте день недели и срок хранения."; return; }
         Busy = true;
+        SuccessMessage = "";
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Put, "Backup/settings", new
@@ -1638,6 +1643,7 @@ else
         Error = "";
         SuccessMessage = "";
         CatalogPage = 1;
+        if (page != "reports") SelectedReportKind = "";
         if (IsCatalogPage) await LoadCatalog();
         else if (page == "backups") await LoadBackups();
         else if (page == "settings") await LoadSettings();
