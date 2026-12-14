@@ -251,7 +251,10 @@ namespace MuseumServer.Controllers
 
         // GET: api/MediaFile/stream/{id}
         [HttpGet("stream/{id}")]
-        public async Task<IActionResult> Stream(int id, [FromQuery] string? size = null)
+        public async Task<IActionResult> Stream(
+            int id,
+            [FromQuery] string? size = null,
+            [FromQuery] bool download = false)
         {
             var media = await _service.GetEntityAsync(id);
 
@@ -324,7 +327,9 @@ namespace MuseumServer.Controllers
             Response.Headers["Pragma"] = "no-cache";
             Response.Headers["Expires"] = "0";
 
-            return PhysicalFile(path, contentType, enableRangeProcessing: true);
+            return download
+                ? PhysicalFile(path, contentType, Path.GetFileName(path), enableRangeProcessing: true)
+                : PhysicalFile(path, contentType, enableRangeProcessing: true);
         }
 
         private static bool IsPathWithinDirectory(string rootPath, string filePath)
