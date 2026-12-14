@@ -154,8 +154,8 @@ namespace MuseumServer.Controllers
             if (document == null || string.IsNullOrWhiteSpace(document.FilePath))
                 return NotFound(new { status = "error", message = "Document not found" });
 
-            if (!document.FileType.Equals("doc", StringComparison.OrdinalIgnoreCase) &&
-                !document.FileType.Equals("docx", StringComparison.OrdinalIgnoreCase))
+            var fileType = document.FileType.Trim().TrimStart('.').ToLowerInvariant();
+            if (fileType is not ("doc" or "docx"))
                 return BadRequest(new { status = "error", message = "Preview is available only for DOC and DOCX files" });
 
             var webRoot = Path.GetFullPath(_environment.WebRootPath);
@@ -182,7 +182,7 @@ namespace MuseumServer.Controllers
 
             using var wordDocument = new WordDocument(
                 fileStream,
-                document.FileType.Equals("doc", StringComparison.OrdinalIgnoreCase) ? FormatType.Doc : FormatType.Docx);
+                fileType == "doc" ? FormatType.Doc : FormatType.Docx);
             using var renderer = new DocIORenderer();
             using var pdfDocument = renderer.ConvertToPDF(wordDocument);
 
