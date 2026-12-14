@@ -41,3 +41,5 @@
 .restore-media-option{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:10px 12px;border:1px solid #e6ebf2;border-radius:9px;background:#fff;color:#65758a;font-size:11px}.restore-media-option input{accent-color:#5279a9}
 
 .report-preview-panel{margin-top:20px}.report-preview-panel .page-heading{align-items:center;margin-bottom:12px}
+
+.catalog-group-title{margin:22px 0 9px;padding:0 2px;color:#8291a5;font:700 10px 'DM Sans';letter-spacing:.1em;text-transform:uppercase}.catalog-group-title:first-child{margin-top:0}
