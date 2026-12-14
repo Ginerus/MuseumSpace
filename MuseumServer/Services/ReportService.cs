@@ -302,8 +302,7 @@ namespace MuseumServer.Services
                                         .Bold();
 
                                     text.Line(exhibit.Description)
-                                        .FontSize(10)
-                                        .AlignLeft();
+                                        .FontSize(10);
                                 });
                         }
                     });
