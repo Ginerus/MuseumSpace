@@ -176,7 +176,7 @@ If the API's local address cannot be detected automatically (for example, in an 
 }
 ```
 
-HLS playback and PowerPoint viewing load their browser libraries from external CDNs, so the browser needs internet access for those features. DOC/DOCX files are converted to PDF by the server for browser preview.
+HLS playback and PowerPoint viewing load their browser libraries from external CDNs, so the browser needs internet access for those features. DOC/DOCX files are converted to PDF by the server for browser preview; Linux deployments may also need the system `fontconfig` package for the rendering libraries.
 
 ## Repository layout
 
