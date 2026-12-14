@@ -73,7 +73,7 @@ window.museumSpacePlayHls = async (video, id, token) => {
         manifestLoadingMaxRetry: 3,
         fragLoadingMaxRetry: 4
     });
-    hls.loadSource(`/api/MediaFile/hls/${id}/master.m3u8`);
+    hls.loadSource(new URL(`api/MediaFile/hls/${id}/master.m3u8`, document.baseURI).toString());
     hls.attachMedia(video);
     hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
         if (status) status.textContent = "";
