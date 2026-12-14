@@ -39,3 +39,5 @@
 .detail-image:fullscreen{width:100vw;height:100vh;max-width:100vw;max-height:100vh;object-fit:contain;background:#101826;border-radius:0;margin:0;padding:16px}.video-preview:fullscreen{width:100vw;height:100vh;max-height:100vh;object-fit:contain;border-radius:0;margin:0}
 
 .restore-media-option{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:10px 12px;border:1px solid #e6ebf2;border-radius:9px;background:#fff;color:#65758a;font-size:11px}.restore-media-option input{accent-color:#5279a9}
+
+.report-preview-panel{margin-top:20px}.report-preview-panel .page-heading{align-items:center;margin-bottom:12px}
