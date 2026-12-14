@@ -34,3 +34,29 @@ window.museumSpaceLoadPresentation = (iframe, base64) => {
     if (iframe.contentDocument?.readyState === "complete") send();
     else iframe.addEventListener("load", send, { once: true });
 };
+
+window.museumSpaceHlsInstances = new WeakMap();
+window.museumSpacePlayHls = (video, id, token) => {
+    if (!window.Hls || !window.Hls.isSupported()) {
+        video.dataset.playbackError = "HLS playback is not supported in this browser.";
+        return false;
+    }
+    const hls = new window.Hls({
+        xhrSetup: xhr => xhr.setRequestHeader("token", token),
+        enableWorker: true
+    });
+    hls.loadSource(`/api/MediaFile/hls/${id}/master.m3u8`);
+    hls.attachMedia(video);
+    hls.on(window.Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal) video.dataset.playbackError = data.details || "Playback error";
+    });
+    window.museumSpaceHlsInstances.set(video, hls);
+    return true;
+};
+window.museumSpaceStopHls = video => {
+    const hls = window.museumSpaceHlsInstances.get(video);
+    if (hls) hls.destroy();
+    window.museumSpaceHlsInstances.delete(video);
+    video.removeAttribute("src");
+    video.load();
+};
