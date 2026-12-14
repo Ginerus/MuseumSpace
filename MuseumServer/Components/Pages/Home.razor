@@ -299,7 +299,7 @@ else
     private string SelectedImageDataUrl = "";
     private string SelectedDetailFileType = "";
     private string SelectedDocumentDataUrl = "";
-    private string? PendingPresentationBase64;
+    private string? PendingPresentationEndpoint;
     private ElementReference PresentationFrame;
     private ElementReference VideoFrame;
     private int PendingVideoId;
@@ -360,11 +360,11 @@ else
             catch { }
         }
 
-        if (!string.IsNullOrWhiteSpace(PendingPresentationBase64))
+        if (!string.IsNullOrWhiteSpace(PendingPresentationEndpoint))
         {
-            var base64 = PendingPresentationBase64;
-            PendingPresentationBase64 = null;
-            await JS.InvokeVoidAsync("museumSpaceLoadPresentation", PresentationFrame, base64);
+            var endpoint = PendingPresentationEndpoint;
+            PendingPresentationEndpoint = null;
+            await JS.InvokeVoidAsync("museumSpaceLoadPresentationFromApi", PresentationFrame, endpoint, Session.Token);
         }
 
         if (PendingVideoId > 0 && !string.IsNullOrWhiteSpace(Session.Token))
@@ -797,10 +797,11 @@ else
         SelectedDetailDescription = item.Description;
         SelectedDetailMaterials = "";
         SelectedDetailMeta = item.Subtitle;
+        await RevokeDetailObjectUrlsAsync();
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
         SelectedDocumentDataUrl = "";
-        PendingPresentationBase64 = null;
+        PendingPresentationEndpoint = null;
         PendingVideoId = 0;
         SelectedVideoProcessing = item.IsProcessing;
         Busy = true;
@@ -844,18 +845,22 @@ else
                     SelectedDetailMeta = "Формат: " + fileType;
                     if (fileType is "ppt" or "pptx")
                     {
-                        var presentationBytes = await Api.GetFileAsync($"Document/stream/{item.Id}");
-                        PendingPresentationBase64 = Convert.ToBase64String(presentationBytes);
+                        PendingPresentationEndpoint = $"api/Document/stream/{item.Id}";
                     }
                     else if (fileType == "pdf")
                     {
-                        var pdfBytes = await Api.GetFileAsync($"Document/stream/{item.Id}");
-                        SelectedDocumentDataUrl = "data:application/pdf;base64," + Convert.ToBase64String(pdfBytes);
+                        SelectedDocumentDataUrl = await JS.InvokeAsync<string>(
+                            "museumSpaceFetchObjectUrl", $"api/Document/stream/{item.Id}", Session.Token, "application/pdf");
+                    }
+                    else if (fileType is "doc" or "docx")
+                    {
+                        SelectedDocumentDataUrl = await JS.InvokeAsync<string>(
+                            "museumSpaceFetchObjectUrl", $"api/Document/preview/{item.Id}", Session.Token, "application/pdf");
                     }
                     else if (fileType is "txt" or "md")
                     {
-                        var textBytes = await Api.GetFileAsync($"Document/stream/{item.Id}");
-                        SelectedDetailDescription = System.Text.Encoding.UTF8.GetString(textBytes);
+                        SelectedDetailDescription = await JS.InvokeAsync<string>(
+                            "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
                     }
                 }
                 if (CurrentPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
@@ -863,12 +868,16 @@ else
                 if (CurrentPage == "videos" && !SelectedVideoProcessing) PendingVideoId = item.Id;
             }
 
-            if (CurrentPage == "exhibits" || CurrentPage == "images")
+            if (CurrentPage is "exhibits" or "images" or "departments")
             {
-                var endpoint = CurrentPage == "exhibits" ? $"Exhibit/thumbnail/{item.Id}" : $"MediaFile/stream/{item.Id}?size=thumb";
-                var bytes = await Api.GetFileAsync(endpoint);
-                var mime = GetImageMime(bytes);
-                SelectedImageDataUrl = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+                var endpoint = CurrentPage switch
+                {
+                    "exhibits" => $"api/Exhibit/thumbnail/{item.Id}",
+                    "departments" => $"api/Department/image/{item.Id}",
+                    _ => $"api/MediaFile/stream/{item.Id}?size=thumb"
+                };
+                SelectedImageDataUrl = await JS.InvokeAsync<string>(
+                    "museumSpaceFetchObjectUrl", endpoint, Session.Token, "image/*");
             }
         }
         catch (Exception ex) { Error = ex.Message; }
@@ -879,13 +888,14 @@ else
     {
         if (SelectedDetailType == "videos")
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
+        await RevokeDetailObjectUrlsAsync();
         PendingVideoId = 0;
         SelectedDetailId = 0;
         DepartmentContents.Clear();
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
         SelectedDocumentDataUrl = "";
-        PendingPresentationBase64 = null;
+        PendingPresentationEndpoint = null;
         SelectedVideoProcessing = false;
         SelectedDetailDescription = "";
         SelectedDetailMaterials = "";
@@ -896,6 +906,7 @@ else
         if (bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50) return "image/png";
         if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) return "image/jpeg";
         if (bytes.Length >= 6 && bytes[0] == 0x47 && bytes[1] == 0x49) return "image/gif";
+        if (bytes.Length >= 12 && bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[8] == 0x57 && bytes[9] == 0x45) return "image/webp";
         return "application/octet-stream";
     }
 
@@ -903,8 +914,7 @@ else
     {
         try
         {
-            var bytes = await Api.GetFileAsync($"MediaFile/stream/{id}?size=video");
-            await JS.InvokeVoidAsync("museumSpaceDownload", $"media_{id}", "application/octet-stream", Convert.ToBase64String(bytes));
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/MediaFile/stream/{id}?size=video", Session.Token, $"media_{id}");
         }
         catch (Exception ex) { Error = ex.Message; }
     }
@@ -913,8 +923,7 @@ else
     {
         try
         {
-            var bytes = await Api.GetFileAsync($"Exhibit/report/{id}");
-            await JS.InvokeVoidAsync("museumSpaceDownload", $"exhibit_{id}_report.pdf", "application/pdf", Convert.ToBase64String(bytes));
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/Exhibit/report/{id}", Session.Token, $"exhibit_{id}_report.pdf");
         }
         catch (Exception ex) { Error = ex.Message; }
     }
@@ -924,10 +933,13 @@ else
         try
         {
             using var details = await Api.GetJsonAsync($"Document/{id}");
-            var fileType = ReadString(details.RootElement.GetProperty("data"), "fileType").Trim().TrimStart('.');
-            var bytes = await Api.GetFileAsync($"Document/stream/{id}");
+            var data = details.RootElement.GetProperty("data");
+            var fileType = ReadString(data, "fileType").Trim().TrimStart('.').ToLowerInvariant();
+            var title = ReadString(data, "title");
             var extension = string.IsNullOrWhiteSpace(fileType) ? "" : "." + fileType;
-            await JS.InvokeVoidAsync("museumSpaceDownload", $"document_{id}{extension}", "application/octet-stream", Convert.ToBase64String(bytes));
+            var safeTitle = string.Join("_", (string.IsNullOrWhiteSpace(title) ? $"document_{id}" : title)
+                .Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/Document/stream/{id}", Session.Token, safeTitle + extension);
         }
         catch (Exception ex) { Error = ex.Message; }
     }
@@ -967,8 +979,8 @@ else
         Error = "";
         try
         {
-            var bytes = await Api.SendForBytesAsync(HttpMethod.Post, endpoint, payload);
-            await JS.InvokeVoidAsync("museumSpaceDownload", $"museumspace_{kind}_{DateTime.Now:yyyyMMdd_HHmm}.pdf", "application/pdf", Convert.ToBase64String(bytes));
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/{endpoint}", Session.Token,
+                $"museumspace_{kind}_{DateTime.Now:yyyyMMdd_HHmm}.pdf", "application/pdf", "POST", payload);
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
@@ -1038,9 +1050,9 @@ else
         try
         {
             var endpoint = media ? $"Backup/download/media/{Uri.EscapeDataString(baseName)}" : $"Backup/download/database/{Uri.EscapeDataString(baseName)}";
-            var bytes = await Api.GetFileAsync(endpoint);
             var ext = media ? ".zip" : ".bak";
-            await JS.InvokeVoidAsync("museumSpaceDownload", baseName + (media ? "_media" : "_database") + ext, "application/octet-stream", Convert.ToBase64String(bytes));
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", "api/" + endpoint, Session.Token,
+                baseName + (media ? "_media" : "_database") + ext);
         }
         catch (Exception ex) { Error = ex.Message; }
     }
@@ -1067,8 +1079,8 @@ else
     {
         try
         {
-            var bytes = await Api.GetFileAsync("System/guide");
-            await JS.InvokeVoidAsync("museumSpaceDownload", "MuseumSpace_UserGuide.pdf", "application/pdf", Convert.ToBase64String(bytes));
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", "api/System/guide", Session.Token,
+                "MuseumSpace_UserGuide.pdf", "application/pdf");
         }
         catch (Exception ex) { Error = ex.Message; }
     }
@@ -1135,6 +1147,14 @@ else
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
+    }
+
+    private async Task RevokeDetailObjectUrlsAsync()
+    {
+        if (SelectedImageDataUrl.StartsWith("blob:", StringComparison.Ordinal))
+            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", SelectedImageDataUrl);
+        if (SelectedDocumentDataUrl.StartsWith("blob:", StringComparison.Ordinal))
+            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", SelectedDocumentDataUrl);
     }
 
     private async Task HandleLoginKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Login(); }
