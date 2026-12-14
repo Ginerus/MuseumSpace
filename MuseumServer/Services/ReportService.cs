@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 using MuseumServer.Data;
 using MuseumServer.DTOs;
 using MuseumServer.Models;
@@ -17,16 +16,13 @@ namespace MuseumServer.Services
     {
         private readonly MuseumContext _context;
         private readonly IWebHostEnvironment _env;
-        private readonly ILogger<ReportService> _logger;
 
         public ReportService(
             MuseumContext context,
-            IWebHostEnvironment env,
-            ILogger<ReportService> logger)
+            IWebHostEnvironment env)
         {
             _context = context;
             _env = env;
-            _logger = logger;
         }
 
         // ==================== COUNT METHODS ====================
@@ -192,36 +188,6 @@ namespace MuseumServer.Services
             if (exhibit == null)
                 return null;
 
-            // Записываем исходное значение описания, полученное из базы данных, в отдельный файл.
-            var description = exhibit.Description;
-            var descriptionCharacters = description == null
-                ? "<null>"
-                : string.Join(" ", description.Select((character, index) =>
-                    $"{index}:U+{(int)character:X4}"));
-
-            var diagnosticsDirectory = Path.Combine(_env.ContentRootPath, "Logs");
-            var diagnosticsFile = Path.Combine(diagnosticsDirectory, "exhibit-pdf-diagnostics.log");
-
-            var diagnosticsEntry =
-                $"Дата: {DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}{Environment.NewLine}" +
-                $"Экспонат ID: {exhibit.ExhibitId}{Environment.NewLine}" +
-                $"Длина Description: {description?.Length.ToString() ?? "<null>"}{Environment.NewLine}" +
-                $"DescriptionJson: {JsonSerializer.Serialize(description)}{Environment.NewLine}" +
-                $"DescriptionCharacters: {descriptionCharacters}{Environment.NewLine}" +
-                $"{new string('-', 100)}{Environment.NewLine}";
-
-            try
-            {
-                Directory.CreateDirectory(diagnosticsDirectory);
-                await File.AppendAllTextAsync(diagnosticsFile, diagnosticsEntry, System.Text.Encoding.UTF8);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex,
-                    "Не удалось записать диагностику PDF в файл {DiagnosticsFile}",
-                    diagnosticsFile);
-            }
-
             byte[]? imageBytes = null;
 
             if (!string.IsNullOrWhiteSpace(exhibit.ImagePath))
@@ -325,10 +291,17 @@ namespace MuseumServer.Services
                         if (!string.IsNullOrWhiteSpace(exhibit.Description))
                         {
                             col.Item().PaddingTop(2)
+                                .Border(1)
+                                .BorderColor(QuestPDF.Helpers.Colors.Red.Medium)
+                                .Padding(4)
                                 .Text("Описание")
                                 .FontSize(13).Bold();
 
-                            col.Item().Text(exhibit.Description)
+                            col.Item()
+                                .Border(1)
+                                .BorderColor(QuestPDF.Helpers.Colors.Blue.Medium)
+                                .Padding(4)
+                                .Text(exhibit.Description)
                                 .LineHeight(16);
                         }
                     });
