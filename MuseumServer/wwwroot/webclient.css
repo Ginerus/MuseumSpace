@@ -199,3 +199,4 @@ body{font-family:Arial,sans-serif}
 @media(max-width:760px){.detail-card{grid-template-columns:minmax(0,1fr);padding:14px}.detail-header,.detail-image,.detail-meta,.department-content,.detail-description,.detail-materials,.markdown-preview,.presentation-frame,.document-preview,.video-preview,.video-status,.detail-card .form-actions{grid-column:1;grid-row:auto}.detail-image{max-height:50vh}}
 
 body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
+.login-museum-logo{display:block;object-fit:contain}
