@@ -1137,9 +1137,9 @@ else
             {
                 var imageEndpoint = requestedPage switch
                 {
-                    "exhibits" => $"api/Exhibit/thumbnail/{item.Id}",
+                    "exhibits" => $"api/Exhibit/image/{item.Id}",
                     "departments" => $"api/Department/image/{item.Id}",
-                    _ => $"api/MediaFile/stream/{item.Id}?size=thumb"
+                    _ => $"api/MediaFile/stream/{item.Id}"
                 };
                 var imageUrl = await JS.InvokeAsync<string>(
                     "museumSpaceFetchObjectUrl", imageEndpoint, Session.Token, "image/*");
