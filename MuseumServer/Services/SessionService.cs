@@ -72,11 +72,20 @@ namespace MuseumServer.Services
         {
             using var db = _dbFactory.CreateDbContext();
             var session = db.Sessions.FirstOrDefault(s => s.Token == token);
-            if (session != null)
+            if (session == null)
+                return null;
+
+            var now = DateTime.UtcNow;
+            if (now - session.LastAccess > _sessionLifetime)
             {
-                session.LastAccess = DateTime.UtcNow; // обновляем последнее обращение
+                // Просроченная сессия не должна оживать от обращения к API.
+                db.Sessions.Remove(session);
                 db.SaveChanges();
+                return null;
             }
+
+            session.LastAccess = now;
+            db.SaveChanges();
             return session;
         }
 
