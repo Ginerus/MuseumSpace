@@ -21,28 +21,26 @@ namespace MuseumServer.Controllers
         [HttpGet("suggestions")]
         public async Task<IActionResult> GetSuggestions([FromHeader] string token)
         {
-            var articlesTask = _context.Documents.AsNoTracking()
+            var articles = await _context.Documents.AsNoTracking()
                 .Select(d => d.Title)
                 .ToListAsync();
 
-            var exhibitsTask = _context.Exhibits.AsNoTracking()
+            var exhibits = await _context.Exhibits.AsNoTracking()
                 .Select(e => e.Name)
                 .ToListAsync();
 
-            var departmentsTask = _context.Departments.AsNoTracking()
+            var departments = await _context.Departments.AsNoTracking()
                 .Select(d => d.Name)
                 .ToListAsync();
 
-            var mediaTask = _context.MediaFiles.AsNoTracking()
+            var media = await _context.MediaFiles.AsNoTracking()
                 .Select(m => m.Title)
                 .ToListAsync();
 
-            await Task.WhenAll(articlesTask, exhibitsTask, departmentsTask, mediaTask);
-
-            var titles = articlesTask.Result
-                .Concat(exhibitsTask.Result)
-                .Concat(departmentsTask.Result)
-                .Concat(mediaTask.Result)
+            var titles = articles
+                .Concat(exhibits)
+                .Concat(departments)
+                .Concat(media)
                 .Where(title => !string.IsNullOrWhiteSpace(title))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(title => title, StringComparer.OrdinalIgnoreCase)
