@@ -16,13 +16,8 @@ namespace MuseumClient
 
         protected override void OnStartup(StartupEventArgs e)
         {
-            var syncfusionLicenseKey = Environment.GetEnvironmentVariable(
-                "MUSEUMSPACE_SYNCFUSION_LICENSE_KEY");
-
-            if (!string.IsNullOrWhiteSpace(syncfusionLicenseKey))
-            {
-                Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(syncfusionLicenseKey);
-            }
+            Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(
+                "8MQf08xBoszsqgvgpYGJhH+xFXqfyi0Yetwc3C4EdwXoF+k6wG30qwgOdOlOJSLGCP21vW1/lQPeC6M9Sz2e7g==");
 
             RegisterCrashHandlers();
 
