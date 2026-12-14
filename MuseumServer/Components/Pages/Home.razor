@@ -781,8 +781,10 @@ else
         CreateError = "";
         try
         {
-            var resource = CurrentPage == "exhibits" ? "Exhibit" : "Department";
-            using var json = await Api.GetJsonAsync($"{resource}/{id}");
+            var endpoint = CurrentPage == "exhibits"
+                ? $"Exhibit/{id}"
+                : $"Department/{id}/summary";
+            using var json = await Api.GetJsonAsync(endpoint);
             var data = json.RootElement.GetProperty("data");
             if (CurrentPage == "departments" && data.TryGetProperty("department", out var department))
                 data = department;
