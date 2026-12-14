@@ -60,7 +60,6 @@ const present=document.getElementById('present');
 const restart=document.getElementById('restart');
 const stage=document.getElementById('stage');
 let presentation=null,viewer=null,presenting=false,finishing=false;
-let smartArtTextObserver=null;
 
 function hostMessage(value){try{window.chrome?.webview?.postMessage(value)}catch{}}
 function updateControls(){
@@ -116,29 +115,33 @@ function fixSmartArtTextColors(slides){
   };
   for(const slide of slides||[])findSmartArt(slide.elements);
 }
-function collectSmartArtTextShapes(elements,result=[]){
-  for(const element of elements||[]){
-    if(element.kind==='group'&&element.name==='SmartArt'){
-      for(const child of element.children||[]){
-        if(child.kind==='shape'&&child.text&&child.id!==undefined&&Math.abs(Math.abs(child.rot||0)-180)<0.01){
-          result.push({id:child.id,width:child.w,height:child.h});
-        }
+function applySmartArtTextOrientation(svgText,slide){
+  const doc=new DOMParser().parseFromString(svgText,'image/svg+xml');
+  const svg=doc.documentElement;
+  const rootNodes=Array.from(svg.children).filter(node=>node.localName!=='defs'&&node.localName!=='rect'&&node.localName!=='desc');
+  const unwrapLink=node=>node?.localName==='a'?node.firstElementChild:node;
+  const patchElements=(elements,nodes,inSmartArt=false)=>{
+    for(let i=0;i<(elements||[]).length;i++){
+      const element=elements[i];
+      const node=unwrapLink(nodes[i]);
+      if(!node)continue;
+      const isSmartArt=element.kind==='group'&&element.name==='SmartArt';
+      if(element.kind==='group'){
+        const content=node.firstElementChild;
+        if(content)patchElements(element.children,Array.from(content.children),inSmartArt||isSmartArt);
+        continue;
       }
-    }else if(element.kind==='group'){
-      collectSmartArtTextShapes(element.children,result);
+      if(!inSmartArt||element.kind!=='shape'||!element.text)continue;
+      const angle=((element.rot||0)%360+360)%360;
+      if(Math.abs(angle-180)>0.01)continue;
+      for(const textBox of node.querySelectorAll('foreignObject')){
+        textBox.setAttribute('transform','rotate(180 '+(element.w/2)+' '+(element.h/2)+')');
+        textBox.setAttribute('data-smartart-upright','');
+      }
     }
-  }
-  return result;
-}
-function applySmartArtTextOrientation(shapes){
-  for(const shape of shapes){
-    const node=slideHost.querySelector('g[data-el="'+shape.id+'"]');
-    if(!node)continue;
-    for(const textBox of node.querySelectorAll('foreignObject')){
-      textBox.setAttribute('transform','rotate(180 '+(shape.width/2)+' '+(shape.height/2)+')');
-      textBox.setAttribute('data-smartart-upright','');
-    }
-  }
+  };
+  patchElements(slide.elements,rootNodes);
+  return new XMLSerializer().serializeToString(svg);
 }
 function setPresent(active){
   presenting=active;
@@ -185,12 +188,10 @@ function loadViewer(bytes){
     presentation=result;
     if(!presentation.slides?.length)throw new Error('В презентации нет слайдов.');
     fixSmartArtTextColors(presentation.slides);
-    const smartArtTextShapes=presentation.slides.flatMap(slide=>collectSmartArtTextShapes(slide.elements));
     viewer=new Viewer(slideHost,presentation,{animate:true,autoAdvance:true,skipHidden:true,media:'player'});
-    applySmartArtTextOrientation(smartArtTextShapes);
-    smartArtTextObserver?.disconnect();
-    smartArtTextObserver=new MutationObserver(()=>applySmartArtTextOrientation(smartArtTextShapes));
-    smartArtTextObserver.observe(slideHost,{childList:true,subtree:true});
+    const originalSlideSvg=viewer.slideSvg.bind(viewer);
+    viewer.slideSvg=index=>applySmartArtTextOrientation(originalSlideSvg(index),presentation.slides[index]);
+    viewer.refresh();
     attachPresentationEnd();
     viewer.onChange=updateControls;
     viewer.onAnimStep=updateControls;
