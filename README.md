@@ -82,7 +82,7 @@
 | | Клиент | Сервер |
 |---|---|---|
 | ОС | Windows 10/11 | Windows или Linux x64 |
-| Среда | .NET 8 Desktop Runtime, WebView2 Runtime | .NET 8 Runtime (ASP.NET Core) |
+| Среда | .NET 8 Desktop Runtime, WebView2 Runtime | Не требуется: серверные архивы публикуются self-contained вместе со средой .NET 8 |
 | БД | — | Microsoft SQL Server (любая редакция) |
 
 Установщик клиента при необходимости сам установит .NET 8 Desktop Runtime.
