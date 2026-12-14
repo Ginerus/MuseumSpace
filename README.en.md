@@ -114,7 +114,7 @@ On the login screen click the gear icon and set the server address (local and/or
 { "Server": { "LocalUrl": "http://localhost:5028", "RemoteUrl": "https://your-host.example" } }
 ```
 
-Then sign in as guest or admin. **Change the admin password right away** under Settings → Change password.
+The default administrator password is `qwerty`. Then sign in as guest or admin. **Change the admin password right away** under Settings → Change password.
 
 ## Auto-update
 
