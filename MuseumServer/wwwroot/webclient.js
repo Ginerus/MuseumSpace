@@ -14,6 +14,33 @@ window.museumSpaceSession = {
     }
 };
 
+window.museumSpaceLogin = async (userType, password) => {
+    const response = await fetch(new URL("api/Session/register", document.baseURI), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userType, password }),
+        credentials: "same-origin"
+    });
+
+    let result = null;
+    try { result = await response.json(); } catch { }
+    if (!response.ok) {
+        return {
+            success: false,
+            message: result?.message || `HTTP ${response.status}`,
+            token: null,
+            userType: null
+        };
+    }
+
+    return {
+        success: true,
+        message: "",
+        token: result?.token || null,
+        userType: result?.userType || userType
+    };
+};
+
 window.museumSpaceLoadPresentation = (iframe, base64) => {
     const send = () => iframe.contentWindow?.postMessage({ type: "load", base64 }, "*");
     if (iframe.contentDocument?.readyState === "complete") send();
@@ -88,7 +115,8 @@ window.museumSpaceStopHls = video => {
 window.museumSpaceFetchResponse = async (endpoint, token, options = {}) => {
     const headers = new Headers(options.headers || {});
     if (token) headers.set("token", token);
-    const response = await fetch(endpoint.startsWith("/") ? endpoint : "/" + endpoint.replace(/^\/+/, ""), {
+    const requestUrl = new URL(endpoint.replace(/^\\/+/, ""), document.baseURI);
+    const response = await fetch(requestUrl, {
         method: options.method || "GET",
         headers,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
