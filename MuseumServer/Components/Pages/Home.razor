@@ -75,7 +75,7 @@ else
         <main class="main-area">
             <header class="topbar">
                 <div><span class="breadcrumb">Museum Space</span><span class="breadcrumb-sep">/</span><strong>@PageTitleText</strong></div>
-                <div class="topbar-status"><span class="status-dot"></span> Подключено к серверу</div>
+                <div class="topbar-status @(ServerConnected ? (DatabaseConnected ? "online" : "warning") : "offline")"><span class="status-dot"></span> @(ServerConnected ? (DatabaseConnected ? "Подключено к серверу" : "Сервер доступен · БД недоступна") : "Нет связи с сервером")</div>
             </header>
             <section class="page-content">
                 @if (!string.IsNullOrWhiteSpace(SuccessMessage)) { <div class="alert success">@SuccessMessage</div> }
@@ -538,6 +538,18 @@ else
 
     private async Task LoadDashboard()
     {
+        ServerConnected = false;
+        DatabaseConnected = false;
+        try
+        {
+            using var version = await Api.GetJsonAsync("System/version");
+            ServerConnected = true;
+            if (version.RootElement.TryGetProperty("data", out var versionData) &&
+                versionData.TryGetProperty("version", out var versionValue))
+                Version = versionValue.GetString() ?? Version;
+        }
+        catch { }
+
         var endpoints = new[] { ("Отделы", "Department/count", "структурных подразделений"), ("Статьи", "Document/count", "документов"), ("Экспонаты", "Exhibit/count", "предметов коллекции"), ("Медиафайлы", "MediaFile/count", "изображений и видео") };
         var stats = new List<StatItem>();
         foreach (var endpoint in endpoints)
@@ -545,6 +557,7 @@ else
             try
             {
                 using var json = await Api.GetJsonAsync(endpoint.Item2);
+                DatabaseConnected = true;
                 var count = json.RootElement.TryGetProperty("count", out var value) ? value.GetInt32().ToString("N0") : "—";
                 stats.Add(new StatItem(endpoint.Item1, count, endpoint.Item3));
             }
@@ -554,13 +567,8 @@ else
         try
         {
             using var museum = await Api.GetJsonAsync("MuseumInfo");
+            ServerConnected = true;
             MuseumDescription = museum.RootElement.GetProperty("data").GetProperty("description").GetString() ?? "";
-        }
-        catch { }
-        try
-        {
-            using var json = await Api.GetJsonAsync("System/version");
-            if (json.RootElement.TryGetProperty("data", out var data) && data.TryGetProperty("version", out var value)) Version = value.GetString() ?? Version;
         }
         catch { }
     }
