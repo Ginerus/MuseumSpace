@@ -470,7 +470,8 @@ else
                 var subtitle = ReadString(x, "departmentName", "department", "fileType", "mediaType");
                 var description = ReadString(x, "description", "materials");
                 var kind = CurrentPage switch { "articles" => "СТАТЬЯ", "exhibits" => "ЭКСПОНАТ", "departments" => "ОТДЕЛ", "images" => "ИЗОБРАЖЕНИЕ", "videos" => "ВИДЕО", _ => "" };
-                return new CatalogItem(id, title, subtitle, description, kind);
+                var isProcessing = x.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
+                return new CatalogItem(id, title, subtitle, description, kind, isProcessing);
             }).ToList();
 
             if (CurrentPage == "departments")
@@ -663,7 +664,7 @@ else
         SelectedDocumentDataUrl = "";
         PendingPresentationBase64 = null;
         PendingVideoId = 0;
-        SelectedVideoProcessing = false;
+        SelectedVideoProcessing = item.IsProcessing;
         Busy = true;
         try
         {
@@ -711,7 +712,6 @@ else
                 }
                 if (CurrentPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
                 if (CurrentPage is "images" or "videos") SelectedDetailMeta = mediaType == "video" ? "Видеоматериал" : "Изображение";
-                SelectedVideoProcessing = data.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
                 if (CurrentPage == "videos" && !SelectedVideoProcessing) PendingVideoId = item.Id;
             }
 
@@ -1008,7 +1008,7 @@ else
 
     private sealed record SavedSession(string Token, string UserType);
     private sealed record StatItem(string Label, string Value, string Note);
-    private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind);
+    private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing);
     private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive);
     private sealed record LogItem(DateTime Timestamp, string UserType, string Action, string EntityType, string EntityName);
     private sealed record SearchItem(string Type, int Id, string Title, string Subtitle);
