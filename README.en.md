@@ -176,7 +176,7 @@ If the API's local address cannot be detected automatically (for example, in an 
 }
 ```
 
-HLS playback and PowerPoint viewing load their browser libraries from external CDNs, so the browser needs internet access for those features. DOC/DOCX files are converted to PDF by the server for browser preview; Linux deployments may also need the system `fontconfig` package for the rendering libraries.
+HLS playback and PowerPoint viewing load their browser libraries from external CDNs, so the browser needs internet access for those features. DOC/DOCX files are converted to PDF by the server for browser preview; Linux deployments may also need the system `fontconfig` package for the rendering libraries. DOC/DOCX conversion also requires a Syncfusion license key. Set the server environment variable `SYNCFUSION_LICENSE_KEY`; do not commit the key to the repository. Without it, the preview endpoint returns a configuration error.
 
 ## Repository layout
 
