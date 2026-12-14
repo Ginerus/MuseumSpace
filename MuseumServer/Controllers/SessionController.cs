@@ -90,8 +90,8 @@ namespace MuseumServer.Controllers
             return false;
         }
 
-        [HttpGet("validate/{token}")]
-        public IActionResult Validate(string token)
+        [HttpGet("validate")]
+        public IActionResult Validate([FromHeader] string token)
         {
             var session = _sessionService.GetSession(token);
             if (session == null)
