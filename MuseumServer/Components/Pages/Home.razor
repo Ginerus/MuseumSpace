@@ -418,8 +418,14 @@ else
     private string ReportPdfUrl = "";
     private string ReportPdfName = "";
     private string ReportLimitText = "";
-    private bool ReportCompact = true;
-    private bool ReportIncludeImages;
+    private bool ExhibitsCompact = true;
+    private bool DocumentsCompact = true;
+    private bool ImagesCompact = true;
+    private bool VideosCompact = true;
+    private bool ExhibitsIncludeImages;
+    private bool ImagesIncludeImages = true;
+    private bool CombinedCompact = true;
+    private int? ReportTotalCount;
     private bool CombinedIncludeExhibits = true;
     private bool CombinedIncludeDocuments = true;
     private bool CombinedIncludeImagesSection = true;
