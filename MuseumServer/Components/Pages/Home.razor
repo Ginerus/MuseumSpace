@@ -1009,13 +1009,15 @@ else
         var requestedPage = CurrentPage;
         if (SelectedDetailType == "videos")
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
+        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+        await RevokeDetailObjectUrlsAsync();
+        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
         SelectedDetailId = item.Id;
         SelectedDetailType = requestedPage;
         SelectedDetailTitle = item.Title;
         SelectedDetailDescription = item.Description;
         SelectedDetailMaterials = "";
         SelectedDetailMeta = item.Subtitle;
-        await RevokeDetailObjectUrlsAsync();
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
         SelectedIsMarkdown = false;
@@ -1152,12 +1154,14 @@ else
 
     private async Task CloseDetail()
     {
-        Interlocked.Increment(ref _detailLoadVersion);
-        Busy = false;
+        var requestId = Interlocked.Increment(ref _detailLoadVersion);
         if (SelectedDetailType == "videos")
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
+        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
         CancelVideoPolling();
         await RevokeDetailObjectUrlsAsync();
+        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+        Busy = false;
         PendingVideoId = 0;
         SelectedDetailId = 0;
         SelectedImageDataUrl = "";
