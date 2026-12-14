@@ -615,6 +615,7 @@ else
 
     private async Task Search()
     {
+        var requestId = Interlocked.Increment(ref _searchRequestVersion);
         var requestedQuery = Query.Trim();
         if (requestedQuery.Length < 2)
         {
@@ -624,7 +625,6 @@ else
             return;
         }
 
-        var requestId = Interlocked.Increment(ref _searchRequestVersion);
         var requestedType = SearchTypeFilter;
         Busy = true;
         Error = "";
