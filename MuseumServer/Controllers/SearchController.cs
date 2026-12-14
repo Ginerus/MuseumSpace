@@ -17,6 +17,40 @@ namespace MuseumServer.Controllers
             _context = context;
         }
 
+        // GET: api/search/suggestions
+        [HttpGet("suggestions")]
+        public async Task<IActionResult> GetSuggestions([FromHeader] string token)
+        {
+            var articlesTask = _context.Documents.AsNoTracking()
+                .Select(d => d.Title)
+                .ToListAsync();
+
+            var exhibitsTask = _context.Exhibits.AsNoTracking()
+                .Select(e => e.Name)
+                .ToListAsync();
+
+            var departmentsTask = _context.Departments.AsNoTracking()
+                .Select(d => d.Name)
+                .ToListAsync();
+
+            var mediaTask = _context.MediaFiles.AsNoTracking()
+                .Select(m => m.Title)
+                .ToListAsync();
+
+            await Task.WhenAll(articlesTask, exhibitsTask, departmentsTask, mediaTask);
+
+            var titles = articlesTask.Result
+                .Concat(exhibitsTask.Result)
+                .Concat(departmentsTask.Result)
+                .Concat(mediaTask.Result)
+                .Where(title => !string.IsNullOrWhiteSpace(title))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(title => title, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return Ok(new { status = "ok", data = titles });
+        }
+
         // GET: api/search?q=...
         [HttpGet]
         public async Task<IActionResult> Search(
