@@ -78,6 +78,7 @@ else
                 <div class="topbar-status"><span class="status-dot"></span> Подключено к серверу</div>
             </header>
             <section class="page-content">
+                @if (!string.IsNullOrWhiteSpace(SuccessMessage)) { <div class="alert success">@SuccessMessage</div> }
                 @if (CurrentPage == "overview")
                 {
                     <div class="page-heading"><div><div class="eyebrow">ОБЩАЯ ИНФОРМАЦИЯ</div><h1>Обзор музея</h1><p class="muted">Сводная информация о содержимом музейной системы.</p></div></div>
@@ -309,6 +310,7 @@ else
     private string UserType = "guest";
     private string Password = "";
     private string Error = "";
+    private string SuccessMessage = "";
     private string Query = "";
     private string SearchTypeFilter = "";
     private bool Busy;
@@ -470,10 +472,22 @@ else
         if (Busy) return;
         Busy = true;
         Error = "";
+        SuccessMessage = "";
         try
         {
             var result = await Api.LoginAsync(UserType, UserType == "admin" ? Password : " ");
-            if (!result.Success) { Error = result.Message switch { "ADMIN_AUTH_FAIL" => "Неверный пароль администратора.", "TOO_MANY_LOGIN_ATTEMPTS" => "Слишком много попыток. Попробуйте через 15 минут.", _ => result.Message }; return; }
+            if (!result.Success)
+            {
+                Error = result.Message switch
+                {
+                    "ADMIN_AUTH_FAIL" => "Неверный пароль администратора.",
+                    "TOO_MANY_LOGIN_ATTEMPTS" => "Слишком много попыток. Попробуйте через 15 минут.",
+                    "DATABASE_UNAVAILABLE" => "База данных временно недоступна. Попробуйте позже.",
+                    "INVALID_USER_TYPE" => "Выбран неизвестный тип пользователя.",
+                    _ => result.Message
+                };
+                return;
+            }
             Password = "";
             await JS.InvokeVoidAsync("museumSpaceSession.set", Session.Token, Session.UserType);
             CurrentPage = "overview";
@@ -1192,7 +1206,8 @@ else
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Post, "Backup/restore", new { baseName, restoreMedia = true });
             await LoadBackups();
-            Error = "Восстановление завершено. Возможно, потребуется повторный вход.";
+            Error = "";
+            SuccessMessage = "Восстановление завершено. Возможно, потребуется повторный вход.";
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
@@ -1276,7 +1291,8 @@ else
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo", new { description = MuseumDescription });
-            Error = "Описание музея сохранено.";
+            Error = "";
+            SuccessMessage = "Описание музея сохранено.";
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
@@ -1290,7 +1306,8 @@ else
             using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo/password", new { oldPassword = OldPassword, newPassword = NewPassword });
             OldPassword = "";
             NewPassword = "";
-            Error = "Пароль администратора изменён.";
+            Error = "";
+            SuccessMessage = "Пароль администратора изменён.";
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
@@ -1309,7 +1326,8 @@ else
                 backupDifferentialTime = BackupDifferentialTime.ToString("HH:mm") + ":00",
                 backupRetentionDays = BackupRetentionDays
             });
-            Error = "Расписание резервного копирования сохранено.";
+            Error = "";
+            SuccessMessage = "Расписание резервного копирования сохранено.";
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
@@ -1398,13 +1416,23 @@ else
         if (SelectedDetailId > 0) await CloseDetail();
         CurrentPage = page;
         Error = "";
+        SuccessMessage = "";
         CatalogPage = 1;
         if (IsCatalogPage) await LoadCatalog();
         else if (page == "backups") await LoadBackups();
         else if (page == "settings") await LoadSettings();
         else if (page == "logs") await LoadLogs();
     }
-    private async Task Logout() { await JS.InvokeVoidAsync("museumSpaceSession.clear"); Session.SignOut(); SearchResults.Clear(); CurrentPage = "overview"; }
+    private async Task Logout()
+    {
+        if (SelectedDetailId > 0) await CloseDetail();
+        await JS.InvokeVoidAsync("museumSpaceSession.clear");
+        Session.SignOut();
+        SearchResults.Clear();
+        SuccessMessage = "";
+        Error = "";
+        CurrentPage = "overview";
+    }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
     private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
     private void OnSessionChanged() => InvokeAsync(StateHasChanged);
