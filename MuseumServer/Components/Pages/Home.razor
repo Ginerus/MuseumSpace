@@ -120,6 +120,10 @@ else
                                 {
                                     <div class="field"><label>Отдел</label><select @bind="NewDepartmentId"><option value="">@(CurrentPage == "articles" ? "Без привязки к отделу" : "Выберите отдел")</option>@foreach (var department in DepartmentOptions) { <option value="@department.Id">@department.Name</option> }</select></div>
                                 }
+                                @if (CurrentPage == "articles")
+                                {
+                                    <div class="field"><label>ID связанного экспоната (необязательно)</label><input type="number" min="1" @bind="NewExhibitId" placeholder="ID экспоната" /></div>
+                                }
                                 @if (CurrentPage is "exhibits" or "departments" or "images" or "videos")
                                 {
                                     <div class="field wide"><label>Описание</label><textarea @bind="NewDescription" rows="3"></textarea></div>
