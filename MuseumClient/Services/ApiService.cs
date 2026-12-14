@@ -52,7 +52,7 @@ namespace MuseumClient.Services
         {
             ApplyHeaders();
 
-            using var response = await _client.GetAsync(BuildUrl(endpoint));
+            using using var response = await _client.GetAsync(BuildUrl(endpoint));
 
             response.EnsureSuccessStatusCode();
 
@@ -110,7 +110,7 @@ namespace MuseumClient.Services
         {
             ApplyHeaders();
 
-            using var response = await _client.DeleteAsync(BuildUrl(endpoint));
+            using using var response = await _client.DeleteAsync(BuildUrl(endpoint));
 
             response.EnsureSuccessStatusCode();
 
