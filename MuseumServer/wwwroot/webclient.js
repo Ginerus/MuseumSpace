@@ -37,28 +37,41 @@ window.museumSpaceLoadPresentation = (iframe, base64) => {
 
 window.museumSpaceHlsInstances = new WeakMap();
 window.museumSpacePlayHls = (video, id, token) => {
-    if (!window.Hls || !window.Hls.isSupported()) {
-        video.dataset.playbackError = "HLS playback is not supported in this browser.";
-        return false;
-    }
+    if (!video || !window.Hls || !window.Hls.isSupported()) return false;
+    window.museumSpaceStopHls(video);
+    const status = document.getElementById("video-playback-status");
+    if (status) status.textContent = "Подключение к видеопотоку…";
     const hls = new window.Hls({
         xhrSetup: xhr => xhr.setRequestHeader("token", token),
-        enableWorker: true
+        enableWorker: true,
+        backBufferLength: 30,
+        maxBufferLength: 30
     });
     hls.loadSource(`/api/MediaFile/hls/${id}/master.m3u8`);
     hls.attachMedia(video);
+    hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+        if (status) status.textContent = "";
+    });
     hls.on(window.Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) video.dataset.playbackError = data.details || "Playback error";
+        if (!data.fatal) return;
+        if (status) status.textContent = "Ошибка воспроизведения: " + (data.details || data.type || "неизвестная ошибка");
+        if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+        else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+        else hls.destroy();
     });
     window.museumSpaceHlsInstances.set(video, hls);
     return true;
 };
 window.museumSpaceStopHls = video => {
+    if (!video) return;
     const hls = window.museumSpaceHlsInstances.get(video);
     if (hls) hls.destroy();
     window.museumSpaceHlsInstances.delete(video);
+    video.pause();
     video.removeAttribute("src");
     video.load();
+    const status = document.getElementById("video-playback-status");
+    if (status) status.textContent = "";
 };
 
 window.museumSpaceFetchResponse = async (endpoint, token, options = {}) => {
@@ -111,6 +124,10 @@ window.museumSpaceRevokeObjectUrl = url => {
     if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
 };
 window.museumSpaceLoadPresentationFromApi = async (iframe, endpoint, token) => {
+    if (!iframe) throw new Error("Не найдено окно просмотра презентации.");
+    if (iframe.contentDocument?.readyState !== "complete") {
+        await new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+    }
     const response = await window.museumSpaceFetchResponse(endpoint, token);
     const buffer = await response.arrayBuffer();
     let binary = "";
