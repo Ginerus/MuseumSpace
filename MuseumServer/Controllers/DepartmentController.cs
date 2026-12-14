@@ -44,6 +44,35 @@ namespace MuseumServer.Controllers
             return Ok(new { status = "ok", data = depts });
         }
 
+        // Лёгкая сводка отдела без загрузки всех связанных записей.
+        [HttpGet("{id}/summary")]
+        [SessionAuthorize]
+        public async Task<IActionResult> GetSummary([FromHeader] string token, int id)
+        {
+            var department = await _service.GetByIdAsync(id);
+            if (department == null)
+                return NotFound(new { status = "error", message = "Department not found" });
+
+            var counts = await _service.GetContentCountsAsync(id);
+            return Ok(new
+            {
+                status = "ok",
+                data = new
+                {
+                    department = new
+                    {
+                        departmentId = department.DepartmentId,
+                        name = department.Name,
+                        description = department.Description
+                    },
+                    exhibitCount = counts.Exhibits,
+                    documentCount = counts.Documents,
+                    imageCount = counts.Images,
+                    videoCount = counts.Videos
+                }
+            });
+        }
+
         // GET: api/department/{id}
         [HttpGet("{id}")]
         [SessionAuthorize]
