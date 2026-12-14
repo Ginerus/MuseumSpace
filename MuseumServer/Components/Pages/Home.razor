@@ -103,10 +103,39 @@ else
                     }
                     else if (HasSearched) { <div class="empty-state">Ничего не найдено.</div> }
                 }
+                else if (IsCatalogPage)
+                {
+                    <div class="page-heading"><div><div class="eyebrow">КОЛЛЕКЦИИ МУЗЕЯ</div><h1>@PageTitleText</h1><p class="muted">Записи загружаются непосредственно из MuseumServer.</p></div></div>
+                    <div class="catalog-toolbar"><span>Записей: <strong>@TotalCount</strong></span><button class="secondary-button" @onclick="() => LoadCatalog()">Обновить</button></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    @if (Busy) { <div class="empty-state">Загрузка данных...</div> }
+                    else if (CatalogItems.Count == 0) { <div class="empty-state">В этом разделе пока нет записей.</div> }
+                    else
+                    {
+                        <div class="catalog-list">
+                            @foreach (var item in CatalogItems)
+                            {
+                                <article class="catalog-row">
+                                    <div class="catalog-kind">@item.Kind</div>
+                                    <div class="catalog-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div>
+                                    <div class="catalog-description">@item.Description</div>
+                                    @if (Session.IsAdmin && item.Id > 0)
+                                    {
+                                        <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">Удалить</button>
+                                    }
+                                </article>
+                            }
+                        </div>
+                    }
+                    @if (TotalPages > 1)
+                    {
+                        <div class="pagination"><button class="secondary-button" disabled="@(CatalogPage <= 1 || Busy)" @onclick="() => ChangeCatalogPage(-1)">Назад</button><span>Страница @CatalogPage из @TotalPages</span><button class="secondary-button" disabled="@(CatalogPage >= TotalPages || Busy)" @onclick="() => ChangeCatalogPage(1)">Далее</button></div>
+                    }
+                }
                 else
                 {
-                    <div class="page-heading"><div><div class="eyebrow">MUSEUM SPACE</div><h1>@PageTitleText</h1><p class="muted">Раздел веб-клиента. Подключение операций этого раздела выполняется следующим этапом.</p></div></div>
-                    <article class="panel"><h2>Раздел подготовлен</h2><p>Веб-интерфейс подключён к существующему серверу. Следующим этапом сюда переносится функциональность соответствующего раздела WPF-клиента.</p></article>
+                    <div class="page-heading"><div><div class="eyebrow">MUSEUM SPACE</div><h1>@PageTitleText</h1><p class="muted">Этот раздел будет подключён к существующим операциям WPF-клиента в следующих этапах переноса.</p></div></div>
+                    <article class="panel"><h2>Раздел в разработке</h2><p>Навигация уже подготовлена. Функции отчётов, резервного копирования и настройки будут перенесены отдельно, без изменения серверной бизнес-логики.</p></article>
                 }
             </section>
         </main>
@@ -120,6 +149,11 @@ else
     private string Query = "";
     private bool Busy;
     private bool HasSearched;
+    private int CatalogPage = 1;
+    private int TotalPages = 1;
+    private int TotalCount;
+    private List<CatalogItem> CatalogItems = new();
+    private bool IsCatalogPage => CurrentPage is "articles" or "exhibits" or "departments" or "images" or "videos";
     private string CurrentPage = "overview";
     private string Version = "1.1";
     private List<StatItem> Stats = new();
@@ -175,7 +209,7 @@ else
         try
         {
             using var json = await Api.GetJsonAsync("System/version");
-            if (json.RootElement.TryGetProperty("version", out var value)) Version = value.GetString() ?? Version;
+            if (json.RootElement.TryGetProperty("data", out var data) && data.TryGetProperty("version", out var value)) Version = value.GetString() ?? Version;
         }
         catch { }
     }
@@ -199,9 +233,97 @@ else
         finally { Busy = false; }
     }
 
+    private async Task LoadCatalog()
+    {
+        if (!IsCatalogPage || !Session.IsAuthenticated) return;
+        Busy = true;
+        Error = "";
+        try
+        {
+            string endpoint;
+            if (CurrentPage == "departments")
+                endpoint = "Department";
+            else
+            {
+                var resource = CurrentPage switch { "articles" => "Document", "exhibits" => "Exhibit", _ => "MediaFile" };
+                endpoint = $"{resource}?page={CatalogPage}&pageSize=20";
+                if (CurrentPage == "images") endpoint += "&mediaType=image";
+                if (CurrentPage == "videos") endpoint += "&mediaType=video";
+            }
+
+            using var json = await Api.GetJsonAsync(endpoint);
+            var root = json.RootElement;
+            var data = root.GetProperty("data");
+            CatalogItems = data.EnumerateArray().Select(x =>
+            {
+                var id = ReadInt(x, "documentId", "exhibitId", "departmentId", "mediaFileId");
+                var title = ReadString(x, "title", "name");
+                var subtitle = ReadString(x, "departmentName", "department", "fileType", "mediaType");
+                var description = ReadString(x, "description", "materials");
+                var kind = CurrentPage switch { "articles" => "СТАТЬЯ", "exhibits" => "ЭКСПОНАТ", "departments" => "ОТДЕЛ", "images" => "ИЗОБРАЖЕНИЕ", "videos" => "ВИДЕО", _ => "" };
+                return new CatalogItem(id, title, subtitle, description, kind);
+            }).ToList();
+
+            if (CurrentPage == "departments")
+            {
+                TotalCount = CatalogItems.Count;
+                TotalPages = 1;
+            }
+            else
+            {
+                TotalCount = root.TryGetProperty("totalCount", out var count) ? count.GetInt32() : CatalogItems.Count;
+                TotalPages = root.TryGetProperty("totalPages", out var pages) ? Math.Max(1, pages.GetInt32()) : 1;
+            }
+        }
+        catch (Exception ex) { Error = ex.Message; CatalogItems.Clear(); }
+        finally { Busy = false; }
+    }
+
+    private async Task ChangeCatalogPage(int delta)
+    {
+        CatalogPage = Math.Clamp(CatalogPage + delta, 1, TotalPages);
+        await LoadCatalog();
+    }
+
+    private async Task DeleteCatalogItem(int id)
+    {
+        if (!Session.IsAdmin) return;
+        var resource = CurrentPage switch { "articles" => "Document", "exhibits" => "Exhibit", "departments" => "Department", _ => "MediaFile" };
+        if (CurrentPage == "departments")
+        {
+            Error = "Удаление отдела доступно только после проверки, что в нём нет связанных материалов.";
+            return;
+        }
+
+        try
+        {
+            using var response = await Api.SendJsonAsync(HttpMethod.Delete, $"{resource}/{id}");
+            await LoadCatalog();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private static int ReadInt(JsonElement element, params string[] names)
+    {
+        foreach (var name in names)
+            if (element.TryGetProperty(name, out var value) && value.TryGetInt32(out var result)) return result;
+        return 0;
+    }
+
+    private static string ReadString(JsonElement element, params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (!element.TryGetProperty(name, out var value)) continue;
+            if (value.ValueKind == JsonValueKind.String) return value.GetString() ?? "";
+            if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("name", out var nested)) return nested.GetString() ?? "";
+        }
+        return "";
+    }
+
     private async Task HandleLoginKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Login(); }
     private async Task HandleSearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Search(); }
-    private void SelectPage(string page) { CurrentPage = page; Error = ""; }
+    private async Task SelectPage(string page) { CurrentPage = page; Error = ""; CatalogPage = 1; if (IsCatalogPage) await LoadCatalog(); }
     private void Logout() { Session.SignOut(); SearchResults.Clear(); CurrentPage = "overview"; }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
     private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
@@ -209,5 +331,6 @@ else
     public void Dispose() => Session.Changed -= OnSessionChanged;
 
     private sealed record StatItem(string Label, string Value, string Note);
+    private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind);
     private sealed record SearchItem(string Type, int Id, string Title, string Subtitle);
 }
