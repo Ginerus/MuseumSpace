@@ -343,6 +343,7 @@ else
     private bool HasSearched;
     private int CatalogPage = 1;
     private int _catalogLoadVersion;
+    private int _detailLoadVersion;
     private int TotalPages = 1;
     private int TotalCount;
     private List<CatalogItem> CatalogItems = new();
@@ -987,10 +988,12 @@ else
 
     private async Task OpenCatalogItem(CatalogItem item)
     {
+        var requestId = Interlocked.Increment(ref _detailLoadVersion);
+        var requestedPage = requestedPage;
         if (SelectedDetailType == "videos")
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
         SelectedDetailId = item.Id;
-        SelectedDetailType = CurrentPage;
+        SelectedDetailType = requestedPage;
         SelectedDetailTitle = item.Title;
         SelectedDetailDescription = item.Description;
         SelectedDetailMaterials = "";
@@ -1009,7 +1012,7 @@ else
         Busy = true;
         try
         {
-            var endpoint = CurrentPage switch
+            var endpoint = requestedPage switch
             {
                 "articles" => $"Document/{item.Id}",
                 "exhibits" => $"Exhibit/{item.Id}",
@@ -1017,8 +1020,9 @@ else
                 _ => $"MediaFile/{item.Id}"
             };
             using var json = await Api.GetJsonAsync(endpoint);
+            if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
             var data = json.RootElement.GetProperty("data");
-            if (CurrentPage == "departments" && data.TryGetProperty("department", out var department))
+            if (requestedPage == "departments" && data.TryGetProperty("department", out var department))
             {
                 SelectedDetailDescription = ReadString(department, "description");
                 DepartmentExhibitCount = ReadInt(data, "exhibitCount");
@@ -1036,7 +1040,7 @@ else
                 SelectedDetailFileType = fileType;
                 var mediaType = ReadString(data, "mediaType");
                 var permanent = data.TryGetProperty("isPermanent", out var permanentValue) && permanentValue.GetBoolean();
-                if (CurrentPage == "articles" && !string.IsNullOrWhiteSpace(fileType))
+                if (requestedPage == "articles" && !string.IsNullOrWhiteSpace(fileType))
                 {
                     SelectedDetailMeta = "Формат: " + fileType;
                     if (fileType is "ppt" or "pptx")
@@ -1045,18 +1049,31 @@ else
                     }
                     else if (fileType == "pdf")
                     {
-                        SelectedDocumentDataUrl = await JS.InvokeAsync<string>(
+                        var objectUrl = await JS.InvokeAsync<string>(
                             "museumSpaceFetchObjectUrl", $"api/Document/stream/{item.Id}", Session.Token, "application/pdf");
+                        if (requestId != Volatile.Read(ref _detailLoadVersion))
+                        {
+                            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", objectUrl);
+                            return;
+                        }
+                        SelectedDocumentDataUrl = objectUrl;
                     }
                     else if (fileType is "doc" or "docx")
                     {
-                        SelectedDocumentDataUrl = await JS.InvokeAsync<string>(
+                        var objectUrl = await JS.InvokeAsync<string>(
                             "museumSpaceFetchObjectUrl", $"api/Document/preview/{item.Id}", Session.Token, "application/pdf");
+                        if (requestId != Volatile.Read(ref _detailLoadVersion))
+                        {
+                            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", objectUrl);
+                            return;
+                        }
+                        SelectedDocumentDataUrl = objectUrl;
                     }
                     else if (fileType == "md")
                     {
                         var markdown = await JS.InvokeAsync<string>(
                             "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
+                        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
                         var pipeline = new Markdig.MarkdownPipelineBuilder()
                             .DisableHtml()
                             .UsePipeTables()
@@ -1070,13 +1087,15 @@ else
                     }
                     else if (fileType == "txt")
                     {
-                        SelectedDetailDescription = await JS.InvokeAsync<string>(
+                        var textContent = await JS.InvokeAsync<string>(
                             "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
+                        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+                        SelectedDetailDescription = textContent;
                     }
                 }
-                if (CurrentPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
-                if (CurrentPage is "images" or "videos") SelectedDetailMeta = mediaType == "video" ? "Видеоматериал" : "Изображение";
-                if (CurrentPage == "videos")
+                if (requestedPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
+                if (requestedPage is "images" or "videos") SelectedDetailMeta = mediaType == "video" ? "Видеоматериал" : "Изображение";
+                if (requestedPage == "videos")
                 {
                     SelectedVideoProcessing = data.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
                     if (SelectedVideoProcessing) StartVideoPolling(item.Id);
@@ -1084,24 +1103,39 @@ else
                 }
             }
 
-            if (CurrentPage is "exhibits" or "images" or "departments")
+            if (requestedPage is "exhibits" or "images" or "departments")
             {
-                var imageEndpoint = CurrentPage switch
+                var imageEndpoint = requestedPage switch
                 {
                     "exhibits" => $"api/Exhibit/thumbnail/{item.Id}",
                     "departments" => $"api/Department/image/{item.Id}",
                     _ => $"api/MediaFile/stream/{item.Id}?size=thumb"
                 };
-                SelectedImageDataUrl = await JS.InvokeAsync<string>(
+                var imageUrl = await JS.InvokeAsync<string>(
                     "museumSpaceFetchObjectUrl", imageEndpoint, Session.Token, "image/*");
+                if (requestId != Volatile.Read(ref _detailLoadVersion))
+                {
+                    await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", imageUrl);
+                    return;
+                }
+                SelectedImageDataUrl = imageUrl;
             }
         }
-        catch (Exception ex) { Error = ex.Message; }
-        finally { Busy = false; }
+        catch (Exception ex)
+        {
+            if (requestId == Volatile.Read(ref _detailLoadVersion))
+                Error = ex.Message;
+        }
+        finally
+        {
+            if (requestId == Volatile.Read(ref _detailLoadVersion))
+                Busy = false;
+        }
     }
 
     private async Task CloseDetail()
     {
+        Interlocked.Increment(ref _detailLoadVersion);
         if (SelectedDetailType == "videos")
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
         CancelVideoPolling();
