@@ -87,7 +87,7 @@ namespace MuseumServer.Services
 
             var ext = Path.GetExtension(request.File.FileName)?.ToLowerInvariant();
 
-            var allowedExtensions = new[] { ".pdf", ".doc", ".docx", ".txt", ".md" };
+            var allowedExtensions = new[] { ".pdf", ".doc", ".docx", ".txt", ".md", ".ppt", ".pptx" };
 
             if (ext == null || !allowedExtensions.Contains(ext))
                 throw new ArgumentException("Unsupported file type");
