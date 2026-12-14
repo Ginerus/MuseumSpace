@@ -291,6 +291,7 @@ namespace MuseumServer.Services
                         if (!string.IsNullOrWhiteSpace(exhibit.Description))
                         {
                             col.Item().PaddingTop(2)
+                                .ShrinkVertical()
                                 .Border(1)
                                 .BorderColor(QuestPDF.Helpers.Colors.Red.Medium)
                                 .Padding(4)
@@ -298,13 +299,13 @@ namespace MuseumServer.Services
                                 .FontSize(13).Bold();
 
                             col.Item()
+                                .ShrinkVertical()
                                 .Border(1)
                                 .BorderColor(QuestPDF.Helpers.Colors.Blue.Medium)
                                 .Padding(4)
-                                .AlignTop()
-                                .AlignLeft()
                                 .Text(exhibit.Description)
-                                .LineHeight(16);
+                                .LineHeight(16)
+                                .AlignLeft();
                         }
                     });
 
