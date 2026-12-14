@@ -113,7 +113,7 @@ else
                     @if (ShowCreateForm && Session.IsAdmin)
                     {
                         <article class="panel create-panel">
-                            <h2>Новая запись: @PageTitleText.ToLowerInvariant()</h2>
+                            <h2>@(IsEditing ? "Редактирование записи" : "Новая запись: " + PageTitleText.ToLowerInvariant())</h2>
                             <div class="create-grid">
                                 <div class="field"><label>Название</label><input @bind="NewTitle" placeholder="Название записи" /></div>
                                 @if (CurrentPage != "departments")
@@ -149,6 +149,7 @@ else
                                     <div class="catalog-description">@item.Description</div>
                                     @if (Session.IsAdmin && item.Id > 0)
                                     {
+                                        @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" @onclick="() => EditCatalogItem(item.Id)">Изменить</button> }
                                         <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">Удалить</button>
                                     }
                                 </article>
@@ -226,6 +227,8 @@ else
     private int TotalCount;
     private List<CatalogItem> CatalogItems = new();
     private bool ShowCreateForm;
+    private bool IsEditing;
+    private int EditingId;
     private string CreateError = "";
     private string NewTitle = "";
     private string NewDescription = "";
@@ -425,6 +428,8 @@ else
     private void OpenCreateForm()
     {
         ShowCreateForm = true;
+        IsEditing = false;
+        EditingId = 0;
         CreateError = "";
         NewTitle = "";
         NewDescription = "";
@@ -434,7 +439,34 @@ else
         SelectedFile = null;
     }
 
-    private void CloseCreateForm() => ShowCreateForm = false;
+    private void CloseCreateForm() { ShowCreateForm = false; IsEditing = false; EditingId = 0; }
+
+    private async Task EditCatalogItem(int id)
+    {
+        if (!Session.IsAdmin || CurrentPage is not ("exhibits" or "departments")) return;
+        Busy = true;
+        CreateError = "";
+        try
+        {
+            var resource = CurrentPage == "exhibits" ? "Exhibit" : "Department";
+            using var json = await Api.GetJsonAsync($"{resource}/{id}");
+            var data = json.RootElement.GetProperty("data");
+            if (CurrentPage == "departments" && data.TryGetProperty("department", out var department))
+                data = department;
+
+            NewTitle = ReadString(data, "name");
+            NewDescription = ReadString(data, "description");
+            NewMaterials = ReadString(data, "materials");
+            NewIsPermanent = !data.TryGetProperty("isPermanent", out var permanent) || permanent.GetBoolean();
+            NewDepartmentId = data.TryGetProperty("departmentId", out var departmentId) ? departmentId.GetInt32().ToString() : "";
+            SelectedFile = null;
+            EditingId = id;
+            IsEditing = true;
+            ShowCreateForm = true;
+        }
+        catch (Exception ex) { CreateError = ex.Message; }
+        finally { Busy = false; }
+    }
 
     private void OnFileSelected(InputFileChangeEventArgs args)
     {
@@ -490,7 +522,7 @@ else
                 return;
         }
 
-        if (CurrentPage != "departments" && SelectedFile == null)
+        if (!IsEditing && CurrentPage != "departments" && SelectedFile == null)
         {
             CreateError = "Выберите файл для загрузки.";
             return;
@@ -506,8 +538,12 @@ else
         CreateError = "";
         try
         {
-            using var result = await Api.SendFormAsync(HttpMethod.Post, endpoint, fields, SelectedFile, fileField);
+            var method = IsEditing ? HttpMethod.Put : HttpMethod.Post;
+            if (IsEditing) endpoint += "/" + EditingId;
+            using var result = await Api.SendFormAsync(method, endpoint, fields, SelectedFile, fileField);
             ShowCreateForm = false;
+            IsEditing = false;
+            EditingId = 0;
             await LoadCatalog();
         }
         catch (Exception ex) { CreateError = ex.Message; }
