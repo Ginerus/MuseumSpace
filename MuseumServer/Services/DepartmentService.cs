@@ -32,6 +32,20 @@ namespace MuseumServer.Services
                 .ToListAsync();
         }
 
+        public async Task<List<DepartmentInfo>> GetPageAsync(int page, int pageSize)
+        {
+            return await _context.Departments
+                .OrderBy(d => d.DepartmentId)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(d => new DepartmentInfo
+                {
+                    DepartmentId = d.DepartmentId,
+                    Name = d.Name
+                })
+                .ToListAsync();
+        }
+
         public async Task<(int Exhibits, int Documents, int Images, int Videos)> GetContentCountsAsync(int departmentId)
         {
             var exhibits = await _context.Exhibits.CountAsync(x => x.DepartmentId == departmentId);
