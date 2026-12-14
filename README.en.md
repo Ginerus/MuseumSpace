@@ -73,7 +73,7 @@ The wizard installer lives in a separate repo: [Ginerus/MuseumSpaceInstaller](ht
 | | Client | Server |
 |---|---|---|
 | OS | Windows 10/11 | Windows or Linux x64 |
-| Runtime | .NET 8 Desktop Runtime, WebView2 Runtime | .NET 8 (ASP.NET Core) |
+| Runtime | .NET 8 Desktop Runtime, WebView2 Runtime | Not required: server archives are published self-contained with the .NET 8 runtime |
 | Database | — | Microsoft SQL Server (any edition) |
 
 The client installer installs the .NET 8 Desktop Runtime if it is missing.
