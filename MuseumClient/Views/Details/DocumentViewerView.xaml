@@ -20,7 +20,8 @@
                 Padding="15"
                 Margin="20,20,20,10"
                 BorderBrush="#E5E7EB"
-                BorderThickness="2">
+                BorderThickness="2"
+                Visibility="{Binding ShowHeader, Converter={StaticResource BoolToVisibilityConverter}}">
 
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -115,7 +116,7 @@
                 </ScrollViewer>
 
                 <!-- PDF -->
-                <Border Visibility="{Binding IsHtml, Converter={StaticResource BoolToVisibilityConverter}}"
+                <Border Visibility="{Binding IsWebViewVisible, Converter={StaticResource BoolToVisibilityConverter}}"
                         Background="White"
                         Padding="10"
                         Margin="10"
