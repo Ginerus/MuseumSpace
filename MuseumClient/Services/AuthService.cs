@@ -39,11 +39,7 @@ namespace MuseumClient.Services
         {
             _serverConfig = config;
 
-            var handler = new HttpClientHandler
-            {
-                ServerCertificateCustomValidationCallback =
-                    HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-            };
+            var handler = new HttpClientHandler();
 
             _client = new HttpClient(handler)
             {
@@ -64,18 +60,14 @@ namespace MuseumClient.Services
             try
             {
                 // Отдельный клиент с коротким таймаутом для проверки локалки
-                using var localHandler = new HttpClientHandler
-                {
-                    ServerCertificateCustomValidationCallback =
-                        HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-                };
+                using var localHandler = new HttpClientHandler();
                 using var localClient = new HttpClient(localHandler)
                 {
                     Timeout = TimeSpan.FromSeconds(3)  // ← короткий таймаут, чтобы не висеть
                 };
 
                 var localTestUrl = $"{_serverConfig.LocalUrl}/api/health";
-                var response = await localClient.GetAsync(localTestUrl);
+                using var response = await localClient.GetAsync(localTestUrl);
 
                 System.Diagnostics.Debug.WriteLine("LOCAL TEST: " + localTestUrl);
 
@@ -107,10 +99,9 @@ namespace MuseumClient.Services
 
             try
             {
-                var response = await _client.PostAsJsonAsync(url, payload);
+                using var response = await _client.PostAsJsonAsync(url, payload);
 
                 var body = await response.Content.ReadAsStringAsync();
-                System.Diagnostics.Debug.WriteLine("RESPONSE: " + body);
 
                 if (!response.IsSuccessStatusCode)
                 {
