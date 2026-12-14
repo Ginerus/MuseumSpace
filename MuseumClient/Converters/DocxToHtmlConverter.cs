@@ -1,5 +1,5 @@
-﻿using DocumentFormat.OpenXml.Packaging;
-using DocumentFormat.OpenXml.Wordprocessing;
+﻿using System;
+using System.IO;
 using System.Text;
 
 namespace MuseumClient.Services
@@ -8,37 +8,61 @@ namespace MuseumClient.Services
     {
         public static string Convert(string filePath)
         {
-            using var doc = WordprocessingDocument.Open(filePath, false);
+            return ConvertDocxToHtml(filePath);
+        }
 
-            var body = doc.MainDocumentPart?.Document.Body;
-            if (body == null)
-                return "<p>Пустой документ</p>";
+        public static string ConvertLegacyDoc(string filePath)
+        {
+            var convertedDocxPath = Path.Combine(
+                Path.GetTempPath(),
+                $"MuseumSpace_{Guid.NewGuid():N}.docx");
 
-            var sb = new StringBuilder();
-
-            sb.Append("<html><body style='font-family:Segoe UI; padding:20px;'>");
-
-            foreach (var element in body.Elements())
+            try
             {
-                if (element is Paragraph p)
+                using (var reader = new DocSharp.Binary.StructuredStorage.Reader.StructuredStorageReader(filePath))
                 {
-                    sb.Append("<p style='margin-bottom:10px;'>");
+                    var document = new DocSharp.Binary.DocFileFormat.WordDocument(reader);
 
-                    foreach (var run in p.Elements<Run>())
+                    using (var docx = DocSharp.Binary.OpenXmlLib.WordprocessingML.WordprocessingDocument.Create(
+                        convertedDocxPath,
+                        DocSharp.Binary.OpenXmlLib.WordprocessingDocumentType.Document))
                     {
-                        foreach (var text in run.Elements<Text>())
-                        {
-                            sb.Append(System.Net.WebUtility.HtmlEncode(text.Text));
-                        }
+                        DocSharp.Binary.WordprocessingMLMapping.Converter.Convert(document, docx);
                     }
-
-                    sb.Append("</p>");
                 }
+
+                return ConvertDocxToHtml(convertedDocxPath);
             }
+            finally
+            {
+                if (File.Exists(convertedDocxPath))
+                    File.Delete(convertedDocxPath);
+            }
+        }
 
-            sb.Append("</body></html>");
+        private static string ConvertDocxToHtml(string filePath)
+        {
+            var htmlPath = Path.Combine(
+                Path.GetTempPath(),
+                $"MuseumSpace_{Guid.NewGuid():N}.html");
 
-            return sb.ToString();
+            try
+            {
+                var converter = new DocSharp.Docx.DocxToHtmlConverter
+                {
+                    HeaderFooterExportOptions = DocSharp.Docx.HeaderFooterExportOptions.FirstHeaderLastFooterPerSection,
+                    FootnoteEndnoteExportOptions = DocSharp.Docx.FootnoteEndnoteExportOptions.EndOfDocument,
+                    OriginalFolderPath = Path.GetDirectoryName(filePath)
+                };
+
+                converter.Convert(filePath, htmlPath);
+                return File.ReadAllText(htmlPath, Encoding.UTF8);
+            }
+            finally
+            {
+                if (File.Exists(htmlPath))
+                    File.Delete(htmlPath);
+            }
         }
     }
 }
