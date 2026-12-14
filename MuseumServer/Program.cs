@@ -55,6 +55,7 @@ namespace MuseumServer
             // Встроенный веб-клиент Blazor Server
             builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
+            builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<WebSession>();
             builder.Services.AddHttpClient<WebApiClient>();
             builder.Services.AddEndpointsApiExplorer();
