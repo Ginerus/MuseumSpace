@@ -1168,7 +1168,8 @@ else
                 }
             }
 
-            if (requestedPage is "exhibits" or "images" or "departments" or "videos")
+            if ((requestedPage is "exhibits" or "images" or "departments" or "videos") &&
+                !(requestedPage == "videos" && SelectedVideoProcessing))
             {
                 var imageEndpoint = requestedPage switch
                 {
