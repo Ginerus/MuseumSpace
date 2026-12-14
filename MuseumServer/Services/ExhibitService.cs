@@ -120,6 +120,7 @@ namespace MuseumServer.Services
                 catch
                 {
                     await _fileService.DeleteFileAsync("exhibits/images", newImagePath);
+                    await _fileService.DeleteFileAsync("exhibits/thumbnails", newImagePath);
                     throw;
                 }
 
