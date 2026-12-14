@@ -178,15 +178,14 @@ namespace MuseumClient.ViewModels.Details
                 }
 
                 var auth = AuthService.Instance();
-                var token = Uri.EscapeDataString(auth.CurrentToken ?? "");
                 var baseUrl = $"{auth.BaseUrl}/api/MediaFile/stream/{_id}";
 
                 // Ссылка на поток отдаётся последней: к этому моменту заголовок уже известен,
                 // и плеер получает всё одним сообщением.
-                PosterUrl = $"{baseUrl}?size=thumb&token={token}";
+                PosterUrl = $"{baseUrl}?size=thumb";
                 HlsToken = auth.CurrentToken ?? "";
                 HlsUrl = $"{auth.BaseUrl}/api/MediaFile/hls/{_id}/master.m3u8";
-                StreamUrl = $"{baseUrl}?size=video&token={token}";
+                StreamUrl = $"{baseUrl}?size=video";
             }
             catch (Exception ex)
             {
