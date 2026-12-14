@@ -23,3 +23,5 @@
 .catalog-thumbnail{width:54px;height:54px;flex-shrink:0;object-fit:cover;border-radius:9px;background:#eef2f7;border:1px solid #e8edf3}.catalog-row{align-items:center}.catalog-main{min-width:120px}@media(max-width:620px){.catalog-thumbnail{width:42px;height:42px}.catalog-kind{width:66px}.catalog-row .secondary-button{padding:0 8px}}
 
 .video-status{min-height:18px;margin:6px 0 12px;color:#a35a4d;font-size:11px;line-height:1.5}.video-preview:focus-visible{outline:2px solid #7893bd;outline-offset:3px}
+
+.report-options{margin-top:18px}.report-options-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.report-options-heading h2{margin-top:7px}.report-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 18px;padding:8px 0}@media(max-width:620px){.report-check-grid{grid-template-columns:1fr}}
