@@ -84,7 +84,12 @@ else
                     <div class="stats-grid">
                         @foreach (var stat in Stats)
                         {
-                            <article class="stat-card"><div class="stat-label">@stat.Label</div><div class="stat-value">@stat.Value</div><div class="stat-note">@stat.Note</div></article>
+                            <article class="stat-card">
+                                <div class="stat-accent @StatAccentClass(stat.Label)"></div>
+                                <div class="stat-icon">@StatIcon(stat.Label)</div>
+                                <div class="stat-value">@stat.Value</div>
+                                <div class="stat-label">@StatDisplayLabel(stat.Label)</div>
+                            </article>
                         }
                     </div>
                     <article class="panel welcome-panel"><div class="welcome-icon">✦</div><div><h2>Добро пожаловать в Museum Space</h2><p>@(string.IsNullOrWhiteSpace(MuseumDescription) ? "Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска." : MuseumDescription)</p></div></article>
@@ -1875,6 +1880,21 @@ else
         CurrentPage = "overview";
     }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
+    private static string StatIcon(string label) => label switch
+    {
+        "Отделы" => "🏢",
+        "Статьи" => "📄",
+        "Экспонаты" => "🏺",
+        _ => "🖼"
+    };
+    private static string StatAccentClass(string label) => label switch
+    {
+        "Отделы" => "blue",
+        "Статьи" => "green",
+        "Экспонаты" => "amber",
+        _ => "purple"
+    };
+    private static string StatDisplayLabel(string label) => label == "Медиафайлы" ? "Медиафайлов" : label;
     private static string FormatSize(long bytes)
     {
         string[] units = { "Б", "КБ", "МБ", "ГБ", "ТБ" };
