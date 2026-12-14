@@ -94,36 +94,36 @@ namespace MuseumServer.Services
             var existing = await _context.Exhibits.FindAsync(id);
             if (existing == null) return null;
 
+            string? oldImagePath = null;
+            string? newImagePath = null;
+
             if (request.Image != null && request.Image.Length > 0)
             {
-                // удалить старые файлы
-                if (!string.IsNullOrEmpty(existing.ImagePath))
+                oldImagePath = existing.ImagePath;
+                newImagePath = await _fileService.SaveFileAsync(request.Image, "exhibits/images");
+
+                try
                 {
-                    await _fileService.DeleteFileAsync("exhibits/images", existing.ImagePath);
-                    await _fileService.DeleteFileAsync("exhibits/thumbnails", existing.ImagePath);
+                    var thumbFullPath = Path.Combine(
+                        Directory.GetCurrentDirectory(),
+                        "wwwroot",
+                        "exhibits",
+                        "thumbnails",
+                        newImagePath);
+
+                    await _imageProcessor.SaveAsThumbnailAsync(
+                        request.Image,
+                        thumbFullPath,
+                        width: 300,
+                        height: 300);
+                }
+                catch
+                {
+                    await _fileService.DeleteFileAsync("exhibits/images", newImagePath);
+                    throw;
                 }
 
-                // сохранить оригинал
-                var fileName = await _fileService.SaveFileAsync(request.Image, "exhibits/images");
-
-                // путь для thumbnail
-                var thumbFullPath = Path.Combine(
-                    Directory.GetCurrentDirectory(),
-                    "wwwroot",
-                    "exhibits",
-                    "thumbnails",
-                    fileName
-                );
-
-                // создать thumbnail
-                await _imageProcessor.SaveAsThumbnailAsync(
-                    request.Image,
-                    thumbFullPath,
-                    width: 300,
-                    height: 300
-                );
-
-                existing.ImagePath = fileName;
+                existing.ImagePath = newImagePath;
             }
 
             // обновление остальных полей
@@ -133,7 +133,25 @@ namespace MuseumServer.Services
             existing.IsPermanent = request.IsPermanent;
             existing.DepartmentId = request.DepartmentId;
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch
+            {
+                if (newImagePath != null)
+                {
+                    await _fileService.DeleteFileAsync("exhibits/images", newImagePath);
+                    await _fileService.DeleteFileAsync("exhibits/thumbnails", newImagePath);
+                }
+                throw;
+            }
+
+            if (oldImagePath != null)
+            {
+                await _fileService.DeleteFileAsync("exhibits/images", oldImagePath);
+                await _fileService.DeleteFileAsync("exhibits/thumbnails", oldImagePath);
+            }
 
             return existing;
         }
@@ -143,15 +161,15 @@ namespace MuseumServer.Services
             var exhibit = await _context.Exhibits.FindAsync(id);
             if (exhibit == null) return false;
 
-            // Удаление файлов
+            // Сначала удаляем запись. При ошибке БД файлы остаются нетронутыми.
+            _context.Exhibits.Remove(exhibit);
+            await _context.SaveChangesAsync();
+
             if (!string.IsNullOrEmpty(exhibit.ImagePath))
             {
                 await _fileService.DeleteFileAsync("exhibits/images", exhibit.ImagePath);
                 await _fileService.DeleteFileAsync("exhibits/thumbnails", exhibit.ImagePath);
             }
-
-            _context.Exhibits.Remove(exhibit);
-            await _context.SaveChangesAsync();
 
             return true;
         }
