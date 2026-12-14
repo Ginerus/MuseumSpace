@@ -91,10 +91,12 @@
 
 1. Скачайте архив сервера из [релиза `server-v*`](https://github.com/Ginerus/MuseumSpace/releases?q=server-v) (`MuseumServer-win-x86.zip` или `MuseumServer-linux-x64.zip`) и файл `Server.sql`.
 2. Выполните `Server.sql` в SQL Server — будет создана база `MuseumDB` с таблицами и начальной записью о музее.
-3. Укажите строку подключения в `appsettings.json`:
+3. Укажите строку подключения в `appsettings.json`, заменив шаблонные значения `YOUR_SQL_SERVER`, `YOUR_USER` и `YOUR_PASSWORD`:
    ```json
-   "ConnectionStrings": {
-     "MuseumDb": "Data Source=ВАШ_СЕРВЕР;Initial Catalog=MuseumDB;Integrated Security=True;Trust Server Certificate=True"
+   {
+     "ConnectionStrings": {
+       "MuseumDb": "Server=YOUR_SQL_SERVER;Database=MuseumDB;User Id=YOUR_USER;Password=YOUR_PASSWORD;TrustServerCertificate=True;Encrypt=True"
+     }
    }
    ```
 4. Запустите, указав адрес прослушивания:
@@ -135,14 +137,19 @@
 
 ### Выпуск новой версии
 
-Версия берётся из тега. Измените `<Version>` в `MuseumClient.csproj`, закоммитьте и создайте тег:
+Клиент и сервер публикуются независимо друг от друга по тегам. Workflow автоматически собирают архивы и создают GitHub Release. Например, для версии `1.2.0`:
 
 ```bash
-git tag client-v1.0.5
-git push origin client-v1.0.5
+# Клиент: win-x64 и win-x86, архивы и манифесты
+git tag client-v1.2.0
+git push origin client-v1.2.0
+
+# Сервер: Windows x86 и Linux x64, плюс Server.sql
+git tag server-v1.2.0
+git push origin server-v1.2.0
 ```
 
-Workflow [`release-client.yml`](.github/workflows/release-client.yml) соберёт клиент и апдейтер для `win-x64` и `win-x86`, сформирует архивы и манифесты и опубликует релиз.
+Workflow [`release-client.yml`](.github/workflows/release-client.yml) собирает клиент и апдейтер для `win-x64` и `win-x86`. Workflow [`release-server.yml`](.github/workflows/release-server.yml) публикует сервер для `win-x86` и `linux-x64` вместе со скриптом `Server.sql`. Каждый релиз собирается из коммита, на который указывает его тег.
 
 ## Сборка из исходников
 
@@ -171,15 +178,15 @@ MuseumSpace/
 ├── MuseumUpdater/       # утилита обновления
 ├── Shared/              # UpdateManifest.cs
 ├── tools/               # build-release.ps1
-├── .github/workflows/   # release-client.yml, release-server.yml
+├── .github/workflows/   # release-client.yml, release-server.yml, release-server.yml
 ├── Server.sql           # схема и начальные данные БД
 └── MuseumClientServerApp.sln
 ```
 
 ## Стек
 
-**Клиент:** WPF, MVVM, HandyControl, MahApps.Metro.IconPacks, Microsoft.Xaml.Behaviors, WebView2, Markdig, DocumentFormat.OpenXml.
-**Сервер:** ASP.NET Core 8, Entity Framework Core (SQL Server), BCrypt.Net, QuestPDF, SixLabors.ImageSharp, Swashbuckle, ffmpeg.
+**Клиент:** WPF, MVVM, HandyControl, MahApps.Metro.IconPacks, Microsoft.Xaml.Behaviors, WebView2, Markdig, Syncfusion DocIO / DocToPDFConverter.
+**Сервер:** ASP.NET Core 8, Entity Framework Core (SQL Server), BCrypt.Net, QuestPDF, SkiaSharp, Swashbuckle, ffmpeg.
 
 ## API
 
@@ -192,7 +199,8 @@ MuseumSpace/
 | `Document`, `MediaFile` | CRUD, счётчики, потоковая отдача |
 | `MuseumInfo` | Описание музея, смена пароля |
 | `Backup` | Настройки, полные и дифференциальные копии, восстановление, скачивание |
-| `Report` | PDF-отчёты |
+| `Search` | Глобальный поиск и подсказки (`GET /api/Search`, `GET /api/Search/suggestions`) |
+| `Report` | PDF-отчёты; карточка отдельного экспоната (`GET /api/Exhibit/report/{id}`) |
 | `Log`, `System`, `Health` | Журнал, версия и руководство, проверка работоспособности |
 
 Операции изменения данных требуют роли `admin`. Максимальный размер загрузки — 500 МБ.
