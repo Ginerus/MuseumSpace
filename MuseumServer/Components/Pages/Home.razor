@@ -118,7 +118,7 @@ else
                                 <div class="field"><label>Название</label><input @bind="NewTitle" placeholder="Название записи" /></div>
                                 @if (CurrentPage != "departments")
                                 {
-                                    <div class="field"><label>Идентификатор отдела</label><input type="number" min="1" @bind="NewDepartmentId" placeholder="ID отдела" /></div>
+                                    <div class="field"><label>Отдел</label><select @bind="NewDepartmentId"><option value="">@(CurrentPage == "articles" ? "Без привязки к отделу" : "Выберите отдел")</option>@foreach (var department in DepartmentOptions) { <option value="@department.Id">@department.Name</option> }</select></div>
                                 }
                                 @if (CurrentPage is "exhibits" or "departments" or "images" or "videos")
                                 {
@@ -260,6 +260,8 @@ else
     private string NewDepartmentId = "";
     private bool NewIsPermanent = true;
     private IBrowserFile? SelectedFile;
+    private List<DepartmentOption> DepartmentOptions = new();
+    private string NewExhibitId = "";
     private bool IsCatalogPage => CurrentPage is "articles" or "exhibits" or "departments" or "images" or "videos";
     private string CurrentPage = "overview";
     private string Version = "1.1";
@@ -489,8 +491,9 @@ else
         finally { Busy = false; }
     }
 
-    private void OpenCreateForm()
+    private async Task OpenCreateForm()
     {
+        await LoadDepartmentOptions();
         ShowCreateForm = true;
         IsEditing = false;
         EditingId = 0;
@@ -499,6 +502,7 @@ else
         NewDescription = "";
         NewMaterials = "";
         NewDepartmentId = "";
+        NewExhibitId = "";
         NewIsPermanent = true;
         SelectedFile = null;
     }
@@ -524,12 +528,26 @@ else
             NewIsPermanent = !data.TryGetProperty("isPermanent", out var permanent) || permanent.GetBoolean();
             NewDepartmentId = data.TryGetProperty("departmentId", out var departmentId) ? departmentId.GetInt32().ToString() : "";
             SelectedFile = null;
+            await LoadDepartmentOptions();
             EditingId = id;
             IsEditing = true;
             ShowCreateForm = true;
         }
         catch (Exception ex) { CreateError = ex.Message; }
         finally { Busy = false; }
+    }
+
+    private async Task LoadDepartmentOptions()
+    {
+        try
+        {
+            using var json = await Api.GetJsonAsync("Department");
+            DepartmentOptions = json.RootElement.GetProperty("data").EnumerateArray()
+                .Select(x => new DepartmentOption(ReadInt(x, "departmentId"), ReadString(x, "name")))
+                .Where(x => x.Id > 0)
+                .ToList();
+        }
+        catch { DepartmentOptions.Clear(); }
     }
 
     private void OnFileSelected(InputFileChangeEventArgs args)
@@ -556,6 +574,7 @@ else
                 fileField = "File";
                 fields["Title"] = NewTitle.Trim();
                 if (int.TryParse(NewDepartmentId, out var articleDepartment)) fields["DepartmentId"] = articleDepartment.ToString();
+                if (int.TryParse(NewExhibitId, out var linkedExhibit)) fields["ExhibitId"] = linkedExhibit.ToString();
                 break;
             case "exhibits":
                 endpoint = "Exhibit";
@@ -1009,6 +1028,7 @@ else
     private sealed record SavedSession(string Token, string UserType);
     private sealed record StatItem(string Label, string Value, string Note);
     private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing);
+    private sealed record DepartmentOption(int Id, string Name);
     private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive);
     private sealed record LogItem(DateTime Timestamp, string UserType, string Action, string EntityType, string EntityName);
     private sealed record SearchItem(string Type, int Id, string Title, string Subtitle);
