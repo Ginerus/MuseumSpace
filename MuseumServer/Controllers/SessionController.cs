@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using MuseumServer.Services;
 using System.Data.Common;
 using System.Threading.RateLimiting;
-using System.Net;
 
 namespace MuseumServer.Controllers
 {
@@ -42,17 +41,7 @@ namespace MuseumServer.Controllers
 
             if (request.UserType == "admin")
             {
-                var remoteIp = HttpContext.Connection.RemoteIpAddress;
-                var ipAddress = remoteIp?.ToString() ?? "unknown";
-                if (remoteIp != null && IPAddress.IsLoopback(remoteIp))
-                {
-                    if (Request.Headers.TryGetValue("X-MuseumSpace-WebClient-IP", out var forwardedIp) &&
-                        IPAddress.TryParse(forwardedIp.ToString(), out var parsedIp))
-                        ipAddress = parsedIp.ToString();
-                    else if (Request.Headers.TryGetValue("X-MuseumSpace-WebClient-Key", out var clientKey) &&
-                             !string.IsNullOrWhiteSpace(clientKey.ToString()))
-                        ipAddress = "webclient:" + clientKey.ToString();
-                }
+                var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
                 using var lease = await AdminLoginLimiter.AcquireAsync(
                     ipAddress,
                     cancellationToken: HttpContext.RequestAborted);
