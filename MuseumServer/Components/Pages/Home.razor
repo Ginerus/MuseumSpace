@@ -230,8 +230,8 @@ else
     private string OldPassword = "";
     private string NewPassword = "";
     private int BackupDay;
-    private string BackupFullTime = "03:00";
-    private string BackupDifferentialTime = "03:00";
+    private TimeOnly BackupFullTime = new(3, 0);
+    private TimeOnly BackupDifferentialTime = new(3, 0);
     private int BackupRetentionDays = 30;
 
     private string PageTitleText => CurrentPage switch
@@ -654,8 +654,8 @@ else
             using var backup = await Api.GetJsonAsync("Backup/settings");
             var data = backup.RootElement.GetProperty("data");
             BackupDay = data.GetProperty("backupFullDayOfWeek").GetInt32();
-            BackupFullTime = data.GetProperty("backupFullTime").GetString()?[..5] ?? "03:00";
-            BackupDifferentialTime = data.GetProperty("backupDifferentialTime").GetString()?[..5] ?? "03:00";
+            BackupFullTime = TimeOnly.TryParse(data.GetProperty("backupFullTime").GetString(), out var fullTime) ? fullTime : new TimeOnly(3, 0);
+            BackupDifferentialTime = TimeOnly.TryParse(data.GetProperty("backupDifferentialTime").GetString(), out var differentialTime) ? differentialTime : new TimeOnly(3, 0);
             BackupRetentionDays = data.GetProperty("backupRetentionDays").GetInt32();
         }
         catch (Exception ex) { Error = ex.Message; }
@@ -697,8 +697,8 @@ else
             using var result = await Api.SendJsonAsync(HttpMethod.Put, "Backup/settings", new
             {
                 backupFullDayOfWeek = BackupDay,
-                backupFullTime = BackupFullTime + ":00",
-                backupDifferentialTime = BackupDifferentialTime + ":00",
+                backupFullTime = BackupFullTime.ToString("HH:mm") + ":00",
+                backupDifferentialTime = BackupDifferentialTime.ToString("HH:mm") + ":00",
                 backupRetentionDays = BackupRetentionDays
             });
             Error = "Расписание резервного копирования сохранено.";
