@@ -25,3 +25,5 @@
 .video-status{min-height:18px;margin:6px 0 12px;color:#a35a4d;font-size:11px;line-height:1.5}.video-preview:focus-visible{outline:2px solid #7893bd;outline-offset:3px}
 
 .report-options{margin-top:18px}.report-options-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.report-options-heading h2{margin-top:7px}.report-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 18px;padding:8px 0}@media(max-width:620px){.report-check-grid{grid-template-columns:1fr}}
+
+.alert.success{color:#267451;background:#edf8f2;border:1px solid #d3eddf}
