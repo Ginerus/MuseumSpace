@@ -110,7 +110,16 @@ else
                 else if (IsCatalogPage)
                 {
                     <div class="page-heading"><div><div class="eyebrow">КОЛЛЕКЦИИ МУЗЕЯ</div><h1>@PageTitleText</h1><p class="muted">Записи загружаются непосредственно из MuseumServer.</p></div></div>
-                    <div class="catalog-toolbar"><span>@(CatalogDepartmentFilter.HasValue ? $"Отдел: {CatalogDepartmentFilterName} · " : "")Записей: <strong>@TotalCount</strong></span><div class="toolbar-actions">@if (CatalogDepartmentFilter.HasValue) { <button class="secondary-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }@if (Session.IsAdmin) { <button class="primary-button compact" @onclick="OpenCreateForm">Добавить</button> }<button class="secondary-button" @onclick="() => LoadCatalog()">Обновить</button></div></div>
+                    <div class="catalog-toolbar">
+                        <span>@(CatalogDepartmentFilter.HasValue ? $"Отдел: {CatalogDepartmentFilterName} · " : "")Записей: <strong>@TotalCount</strong></span>
+                        <div class="toolbar-actions catalog-toolbar-actions">
+                            <input class="catalog-search" list="museum-search-suggestions" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />
+                            <button class="secondary-button" @onclick="SearchCatalog" disabled="@string.IsNullOrWhiteSpace(CatalogQuery)">Найти</button>
+                            @if (CatalogDepartmentFilter.HasValue) { <button class="secondary-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }
+                            @if (Session.IsAdmin) { <button class="primary-button compact" @onclick="OpenCreateForm">Добавить</button> }
+                            <button class="secondary-button" @onclick="() => LoadCatalog()">Обновить</button>
+                        </div>
+                    </div>
                     @if (ShowCreateForm && Session.IsAdmin)
                     {
                         <article class="panel create-panel">
@@ -167,8 +176,8 @@ else
                     }
                     @if (SelectedDetailId > 0)
                     {
-                        <div class="detail-backdrop">
-                            <article class="detail-card">
+                        <div class="detail-backdrop" @onclick="CloseDetail">
+                            <article class="detail-card" @onclick:stopPropagation="true">
                                 <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail">×</button></div>
                                 @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img @ref="DetailImageFrame" class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
@@ -328,6 +337,7 @@ else
     private string SuccessMessage = "";
     private string Query = "";
     private string SearchTypeFilter = "";
+    private string CatalogQuery = "";
     private bool Busy;
     private bool HasSearched;
     private int CatalogPage = 1;
@@ -580,6 +590,24 @@ else
         await SelectPage(page);
         Query = item.Title;
         await OpenCatalogItem(new CatalogItem(item.Id, item.Title, item.Subtitle, "", TypeLabel(item.Type), false));
+    }
+
+    private async Task SearchCatalog()
+    {
+        if (string.IsNullOrWhiteSpace(CatalogQuery)) return;
+        Query = CatalogQuery.Trim();
+        SearchTypeFilter = CurrentPage switch
+        {
+            "articles" => "article", "exhibits" => "exhibit", "departments" => "department",
+            "images" => "image", "videos" => "video", _ => ""
+        };
+        await SelectPage("search");
+        await Search();
+    }
+
+    private async Task HandleCatalogSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SearchCatalog();
     }
 
     private async Task Search()
