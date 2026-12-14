@@ -1,6 +1,6 @@
 ﻿using System;
 using System.IO;
-using System.Text;
+using DocumentFormat.OpenXml.Packaging;
 
 namespace MuseumClient.Services
 {
@@ -42,27 +42,19 @@ namespace MuseumClient.Services
 
         private static string ConvertDocxToHtml(string filePath)
         {
-            var htmlPath = Path.Combine(
-                Path.GetTempPath(),
-                $"MuseumSpace_{Guid.NewGuid():N}.html");
-
-            try
+            var converter = new DocSharp.Docx.DocxToHtmlConverter
             {
-                var converter = new DocSharp.Docx.DocxToHtmlConverter
-                {
-                    HeaderFooterExportOptions = DocSharp.Docx.HeaderFooterExportOptions.FirstHeaderLastFooterPerSection,
-                    FootnoteEndnoteExportOptions = DocSharp.Docx.FootnoteEndnoteExportOptions.EndOfDocument,
-                    OriginalFolderPath = Path.GetDirectoryName(filePath)
-                };
+                HeaderFooterExportOptions = DocSharp.Docx.HeaderFooterExportOptions.FirstHeaderLastFooterPerSection,
+                FootnoteEndnoteExportOptions = DocSharp.Docx.FootnoteEndnoteExportOptions.EndOfDocument,
+                OriginalFolderPath = Path.GetDirectoryName(filePath)
+            };
 
-                converter.Convert(filePath, htmlPath);
-                return File.ReadAllText(htmlPath, Encoding.UTF8);
-            }
-            finally
-            {
-                if (File.Exists(htmlPath))
-                    File.Delete(htmlPath);
-            }
+            using var document = WordprocessingDocument.Open(filePath, false);
+            using var writer = new StringWriter();
+
+            converter.Convert(document, writer);
+
+            return writer.ToString();
         }
     }
 }
