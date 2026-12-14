@@ -131,7 +131,7 @@ namespace MuseumClient.ViewModels.Details
         public bool IsPdf => FileType?.ToLower() == "pdf";
         public bool IsText => FileType?.ToLower() == "txt";
         public bool IsPresentation => FileType?.ToLower() is "ppt" or "pptx";
-        public bool IsHtml => FileType?.ToLower() is "pdf" or "docx" or "md";
+        public bool IsHtml => FileType?.ToLower() is "pdf" or "doc" or "docx" or "md";
         public bool IsWebViewVisible => IsHtml || IsPresentation;
 
         private string _title = "";
@@ -303,18 +303,23 @@ namespace MuseumClient.ViewModels.Details
 
                         break;
                     }
+                case "doc":
                 case "docx":
                     {
-                        var path = Path.Combine(Path.GetTempPath(), $"{TempBaseName}.docx");
+                        var extension = FileType.Equals("doc", StringComparison.OrdinalIgnoreCase)
+                            ? ".doc"
+                            : ".docx";
+                        var path = Path.Combine(Path.GetTempPath(), $"{TempBaseName}{extension}");
                         File.WriteAllBytes(path, _rawFile!);
 
-                        var html = DocxToHtmlConverter.Convert(path);
+                        var html = extension == ".doc"
+                            ? DocxToHtmlConverter.ConvertLegacyDoc(path)
+                            : DocxToHtmlConverter.Convert(path);
 
                         var htmlPath = Path.Combine(Path.GetTempPath(), $"{TempBaseName}.html");
                         File.WriteAllText(htmlPath, html, Encoding.UTF8);
 
                         HtmlPath = new Uri(htmlPath).AbsoluteUri;
-                        OnPropertyChanged(nameof(HtmlPath));
                         break;
                     }
                 case "ppt":
