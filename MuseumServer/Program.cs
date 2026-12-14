@@ -56,7 +56,7 @@ namespace MuseumServer
             builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
             builder.Services.AddScoped<WebSession>();
-            builder.Services.AddScoped<WebApiClient>();
+            builder.Services.AddHttpClient<WebApiClient>();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
 
