@@ -584,7 +584,10 @@ else
         SuccessMessage = "";
         try
         {
-            var result = await Api.LoginAsync(UserType, UserType == "admin" ? Password : " ");
+            var result = await JS.InvokeAsync<LoginResult>(
+                "museumSpaceLogin",
+                UserType,
+                UserType == "admin" ? Password : " ");
             if (!result.Success)
             {
                 Error = result.Message switch
@@ -597,6 +600,12 @@ else
                 };
                 return;
             }
+            if (string.IsNullOrWhiteSpace(result.Token))
+            {
+                Error = "Сервер не вернул токен сессии.";
+                return;
+            }
+            Session.SignIn(result.Token, result.UserType ?? UserType);
             Password = "";
             await JS.InvokeVoidAsync("museumSpaceSession.set", Session.Token, Session.UserType);
             CurrentPage = "overview";
@@ -1879,6 +1888,7 @@ else
         CancelVideoPolling();
     }
 
+    private sealed record LoginResult(bool Success, string Message, string? Token, string? UserType);
     private sealed record SavedSession(string Token, string UserType);
     private sealed record StatItem(string Label, string Value, string Note);
     private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing, string DepartmentName = "", string Thumbnail = "");
