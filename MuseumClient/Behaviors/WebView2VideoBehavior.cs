@@ -81,10 +81,36 @@ namespace MuseumClient.Behaviors
             core.Settings.IsZoomControlEnabled = false;
             core.Settings.IsSwipeNavigationEnabled = false;
 
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += OnWebResourceRequested;
             core.WebMessageReceived += OnWebMessageReceived;
             core.ContainsFullScreenElementChanged += OnFullScreenChanged;
             core.ProcessFailed += OnProcessFailed;
             core.NewWindowRequested += OnNewWindowRequested;
+        }
+
+        private void OnWebResourceRequested(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+        {
+            try
+            {
+                var requestUri = new Uri(e.Request.Uri);
+                var serverUri = new Uri(AuthService.Instance().BaseUrl);
+
+                if (!string.Equals(requestUri.Scheme, serverUri.Scheme, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(requestUri.Host, serverUri.Host, StringComparison.OrdinalIgnoreCase) ||
+                    requestUri.Port != serverUri.Port)
+                {
+                    return;
+                }
+
+                var token = AuthService.Instance().CurrentToken;
+                if (!string.IsNullOrWhiteSpace(token))
+                    e.Request.Headers.SetHeader("token", token);
+            }
+            catch (UriFormatException)
+            {
+                // Не относящиеся к API запросы не требуют заголовка сессии.
+            }
         }
 
         // ---------- Сообщения от плеера ----------
@@ -276,6 +302,7 @@ namespace MuseumClient.Behaviors
                 var core = AssociatedObject.CoreWebView2;
                 if (core != null)
                 {
+                    core.WebResourceRequested -= OnWebResourceRequested;
                     core.WebMessageReceived -= OnWebMessageReceived;
                     core.ContainsFullScreenElementChanged -= OnFullScreenChanged;
                     core.ProcessFailed -= OnProcessFailed;
