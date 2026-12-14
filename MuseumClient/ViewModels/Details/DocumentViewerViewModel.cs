@@ -131,7 +131,7 @@ namespace MuseumClient.ViewModels.Details
         public bool IsPdf => FileType?.ToLower() == "pdf";
         public bool IsText => FileType?.ToLower() == "txt";
         public bool IsPresentation => FileType?.ToLower() is "ppt" or "pptx";
-        public bool IsHtml => FileType?.ToLower() is "pdf" or "docx" or "md";
+        public bool IsHtml => FileType?.ToLower() is "pdf" or "doc" or "docx" or "md";
         public bool IsWebViewVisible => IsHtml || IsPresentation;
 
         private string _title = "";
@@ -228,9 +228,10 @@ namespace MuseumClient.ViewModels.Details
 
                 Status = "";
             }
-            catch
+            catch (Exception ex)
             {
-                Status = "Ошибка загрузки документа";
+                LogLoadException(ex);
+                Status = $"Ошибка загрузки документа: {ex.Message}";
             }
             finally
             {
@@ -303,18 +304,44 @@ namespace MuseumClient.ViewModels.Details
 
                         break;
                     }
+                case "doc":
                 case "docx":
                     {
-                        var path = Path.Combine(Path.GetTempPath(), $"{TempBaseName}.docx");
-                        File.WriteAllBytes(path, _rawFile!);
+                        var extension = FileType.Equals("doc", StringComparison.OrdinalIgnoreCase)
+                            ? ".doc"
+                            : ".docx";
 
-                        var html = DocxToHtmlConverter.Convert(path);
+                        var uniqueName = $"{TempBaseName}_{Guid.NewGuid():N}";
+                        var inputPath = Path.Combine(Path.GetTempPath(), $"{uniqueName}{extension}");
+                        var previewPath = Path.Combine(Path.GetTempPath(), $"{uniqueName}_preview.pdf");
 
-                        var htmlPath = Path.Combine(Path.GetTempPath(), $"{TempBaseName}.html");
-                        File.WriteAllText(htmlPath, html, Encoding.UTF8);
+                        File.WriteAllBytes(inputPath, bytes);
 
-                        HtmlPath = new Uri(htmlPath).AbsoluteUri;
-                        OnPropertyChanged(nameof(HtmlPath));
+                        try
+                        {
+                            Status = "Преобразование документа в PDF...";
+
+                            await Task.Run(() =>
+                                WordToPdfConverter.Convert(inputPath, previewPath));
+
+                            if (!File.Exists(previewPath) || new FileInfo(previewPath).Length == 0)
+                                throw new InvalidDataException("Конвертер не создал PDF-файл.");
+
+                            LocalPdfPath = previewPath;
+                        }
+                        catch
+                        {
+                            if (File.Exists(previewPath))
+                                File.Delete(previewPath);
+
+                            throw;
+                        }
+                        finally
+                        {
+                            if (File.Exists(inputPath))
+                                File.Delete(inputPath);
+                        }
+
                         break;
                     }
                 case "ppt":
@@ -324,6 +351,31 @@ namespace MuseumClient.ViewModels.Details
                 default:
                     Text = "Формат откроется через внешнее приложение";
                     break;
+            }
+        }
+
+        private static void LogLoadException(Exception exception)
+        {
+            try
+            {
+                var logDirectory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "MuseumSpace",
+                    "Logs");
+
+                Directory.CreateDirectory(logDirectory);
+
+                var logPath = Path.Combine(logDirectory, "document-viewer.log");
+                var entry =
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}]{Environment.NewLine}" +
+                    $"{exception}{Environment.NewLine}" +
+                    $"{new string('-', 80)}{Environment.NewLine}";
+
+                File.AppendAllText(logPath, entry, Encoding.UTF8);
+            }
+            catch
+            {
+                // Ошибка записи журнала не должна скрывать исходную ошибку загрузки.
             }
         }
 

@@ -16,6 +16,11 @@ namespace MuseumClient
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+            Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(
+                "Ngo9BigBOggjHTQxAR8/V1JBaF1cXGFCfFN0Q35YfUNydUVGY1ZUTHxdQVZhSXxVd0diXX9ddXxXRWddV0F9XEc=");
+
             RegisterCrashHandlers();
 
             // Режим сохранения настроек от администратора
