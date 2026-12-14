@@ -1,14 +1,18 @@
-﻿using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting;
 
 namespace MuseumServer.Services
 {
     public class BackupSchedulerService : BackgroundService
     {
         private readonly BackupService _backupService;
+        private readonly ILogger<BackupSchedulerService> _logger;
 
-        public BackupSchedulerService(BackupService backupService)
+        public BackupSchedulerService(
+            BackupService backupService,
+            ILogger<BackupSchedulerService> logger)
         {
             _backupService = backupService;
+            _logger = logger;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -19,16 +23,20 @@ namespace MuseumServer.Services
                 {
                     await _backupService.RunScheduledTickAsync(stoppingToken);
                 }
-                catch
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
-                    // scheduler не должен ронять приложение
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Ошибка выполнения планового резервного копирования. Следующая проверка будет выполнена по расписанию.");
                 }
 
                 try
                 {
                     await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
                 }
-                catch (TaskCanceledException)
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
                     break;
                 }
