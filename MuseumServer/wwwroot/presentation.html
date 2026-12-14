@@ -245,7 +245,7 @@ document.addEventListener('keydown',event=>{
 });
 
 let engine=null,Viewer=null;
-window.addEventListener('message',async event=>{
+const handlePresentationMessage=async event=>{
   const message=event.data;
   if(!message||message.type!=='load')return;
   try{
@@ -265,7 +265,9 @@ window.addEventListener('message',async event=>{
     status.textContent='Не удалось загрузить просмотрщик. '+(error?.message||String(error));
     console.error(error);
   }
-});
+};
+window.addEventListener('message',handlePresentationMessage);
+window.chrome?.webview?.addEventListener('message',handlePresentationMessage);
 </script>
 </body>
 </html>
