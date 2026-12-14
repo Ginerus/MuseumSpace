@@ -1075,8 +1075,16 @@ else
         foreach (var name in names)
         {
             if (!element.TryGetProperty(name, out var value)) continue;
-            if (value.ValueKind == JsonValueKind.String) return value.GetString() ?? "";
-            if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("name", out var nested)) return nested.GetString() ?? "";
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                var text = value.GetString();
+                if (!string.IsNullOrWhiteSpace(text)) return text;
+            }
+            if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("name", out var nested))
+            {
+                var text = nested.GetString();
+                if (!string.IsNullOrWhiteSpace(text)) return text;
+            }
         }
         return "";
     }
