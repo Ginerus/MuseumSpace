@@ -52,7 +52,7 @@ namespace MuseumClient.Services
         {
             ApplyHeaders();
 
-            using using var response = await _client.GetAsync(BuildUrl(endpoint));
+            using var response = await _client.GetAsync(BuildUrl(endpoint));
 
             response.EnsureSuccessStatusCode();
 
@@ -63,7 +63,7 @@ namespace MuseumClient.Services
         {
             ApplyHeaders();
 
-            var response = await _client.GetAsync(BuildUrl(endpoint));
+            using var response = await _client.GetAsync(BuildUrl(endpoint));
 
             response.EnsureSuccessStatusCode();
 
@@ -88,7 +88,7 @@ namespace MuseumClient.Services
         {
             ApplyHeaders();
 
-            using using var response = await _client.PostAsJsonAsync(BuildUrl(endpoint), payload);
+            using var response = await _client.PostAsJsonAsync(BuildUrl(endpoint), payload);
 
             response.EnsureSuccessStatusCode();
 
@@ -99,7 +99,7 @@ namespace MuseumClient.Services
         {
             ApplyHeaders();
 
-            using using var response = await _client.PutAsJsonAsync(BuildUrl(endpoint), payload);
+            using var response = await _client.PutAsJsonAsync(BuildUrl(endpoint), payload);
 
             response.EnsureSuccessStatusCode();
 
@@ -110,7 +110,7 @@ namespace MuseumClient.Services
         {
             ApplyHeaders();
 
-            using using var response = await _client.DeleteAsync(BuildUrl(endpoint));
+            using var response = await _client.DeleteAsync(BuildUrl(endpoint));
 
             response.EnsureSuccessStatusCode();
 
@@ -122,7 +122,7 @@ namespace MuseumClient.Services
         {
             ApplyHeaders();
 
-            var response = await _client.DeleteAsync(BuildUrl(endpoint));
+            using var response = await _client.DeleteAsync(BuildUrl(endpoint));
 
             return response.IsSuccessStatusCode;
         }
@@ -151,7 +151,7 @@ namespace MuseumClient.Services
         public async Task<(bool Success, T? Data)> PutAsyncSafe<T>(string endpoint, object payload)
         {
             ApplyHeaders();
-            var response = await _client.PutAsJsonAsync(BuildUrl(endpoint), payload);
+            using var response = await _client.PutAsJsonAsync(BuildUrl(endpoint), payload);
             var data = await response.Content.ReadFromJsonAsync<T>();
             return (response.IsSuccessStatusCode, data);
         }
@@ -159,7 +159,7 @@ namespace MuseumClient.Services
         public async Task<(bool Success, T? Data)> PostAsyncSafe<T>(string endpoint, object payload)
         {
             ApplyHeaders();
-            var response = await _client.PostAsJsonAsync(BuildUrl(endpoint), payload);
+            using var response = await _client.PostAsJsonAsync(BuildUrl(endpoint), payload);
             var data = await response.Content.ReadFromJsonAsync<T>();
             return (response.IsSuccessStatusCode, data);
         }
@@ -167,7 +167,7 @@ namespace MuseumClient.Services
         public async Task<byte[]> PostBytesAsync(string endpoint, object payload)
         {
             ApplyHeaders();
-            var response = await _client.PostAsJsonAsync(BuildUrl(endpoint), payload);
+            using var response = await _client.PostAsJsonAsync(BuildUrl(endpoint), payload);
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsByteArrayAsync();
         }
