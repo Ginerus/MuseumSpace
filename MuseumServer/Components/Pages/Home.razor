@@ -113,6 +113,7 @@ else
                     <div class="catalog-toolbar">
                         <span>@(CatalogDepartmentFilter.HasValue ? $"Отдел: {CatalogDepartmentFilterName} · " : "")Записей: <strong>@TotalCount</strong></span>
                         <div class="toolbar-actions catalog-toolbar-actions">
+                            <datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist>
                             <input class="catalog-search" list="museum-search-suggestions" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />
                             <button class="secondary-button" @onclick="SearchCatalog" disabled="@string.IsNullOrWhiteSpace(CatalogQuery)">Найти</button>
                             @if (CatalogDepartmentFilter.HasValue) { <button class="secondary-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }
