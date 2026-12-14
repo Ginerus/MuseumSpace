@@ -38,7 +38,7 @@
 
         <!-- Фото экспоната -->
 
-        <Border x:Name="ImageContainer" Grid.Column="0" Margin="20" Background="#F3F4F6" CornerRadius="16" BorderBrush="#E5E7EB" BorderThickness="2">
+        <Border x:Name="ImageContainer" Grid.Column="0">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Background" Value="#F3F4F6"/>
