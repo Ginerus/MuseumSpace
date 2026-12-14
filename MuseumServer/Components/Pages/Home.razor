@@ -92,13 +92,14 @@ else
                 else if (CurrentPage == "search")
                 {
                     <div class="page-heading"><div><div class="eyebrow">ПОИСК ПО СИСТЕМЕ</div><h1>Поиск</h1><p class="muted">Статьи, экспонаты, отделы, изображения и видео.</p></div></div>
-                    <div class="search-panel"><input placeholder="Введите название или ключевые слова..." @bind="Query" @bind:event="oninput" @onkeydown="HandleSearchKey" /><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button></div>
+                    <div class="search-panel"><input list="museum-search-suggestions" placeholder="Введите название или ключевые слова..." @bind="Query" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleSearchKey" /><datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                     @if (SearchResults.Count > 0)
                     {
                         <div class="results-list">
                             @foreach (var item in SearchResults)
                             {
-                                <article class="result-row"><div class="result-type">@TypeLabel(item.Type)</div><div class="result-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div><span class="result-id">#@item.Id</span></article>
+                                <button class="result-row result-button" @onclick="() => OpenSearchResult(item)"><div class="result-type">@TypeLabel(item.Type)</div><div class="result-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div><span class="result-id">#@item.Id</span></button>
                             }
                         </div>
                     }
@@ -223,6 +224,7 @@ else
     private string Version = "1.1";
     private List<StatItem> Stats = new();
     private List<SearchItem> SearchResults = new();
+    private List<string> Suggestions = new();
     private List<BackupItem> Backups = new();
     private string MuseumDescription = "";
     private string OldPassword = "";
@@ -301,6 +303,37 @@ else
             if (json.RootElement.TryGetProperty("data", out var data) && data.TryGetProperty("version", out var value)) Version = value.GetString() ?? Version;
         }
         catch { }
+    }
+
+    private async Task LoadSuggestions()
+    {
+        if (Suggestions.Count > 0 || !Session.IsAuthenticated) return;
+        try
+        {
+            using var json = await Api.GetJsonAsync("Search/suggestions");
+            Suggestions = json.RootElement.GetProperty("data").EnumerateArray()
+                .Where(x => x.ValueKind == JsonValueKind.String)
+                .Select(x => x.GetString() ?? "")
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Take(200)
+                .ToList();
+        }
+        catch { }
+    }
+
+    private async Task OpenSearchResult(SearchItem item)
+    {
+        var page = item.Type switch
+        {
+            "article" => "articles",
+            "exhibit" => "exhibits",
+            "department" => "departments",
+            "image" => "images",
+            "video" => "videos",
+            _ => "search"
+        };
+        await SelectPage(page);
+        Query = item.Title;
     }
 
     private async Task Search()
@@ -469,6 +502,7 @@ else
     private async Task DeleteCatalogItem(int id)
     {
         if (!Session.IsAdmin) return;
+        if (!await JS.InvokeAsync<bool>("confirm", "Удалить выбранную запись? Это действие нельзя отменить.")) return;
         var resource = CurrentPage switch { "articles" => "Document", "exhibits" => "Exhibit", "departments" => "Department", _ => "MediaFile" };
         try
         {
