@@ -5,6 +5,7 @@ using MuseumServer.DTOs;
 using MuseumServer.Models;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
+using SkiaSharp;
 using DocModel = MuseumServer.Models.Document;
 // Псевдонимы для разрешения конфликта имён
 using PdfDocument = QuestPDF.Fluent.Document;
@@ -193,7 +194,18 @@ namespace MuseumServer.Services
                     Path.Combine("exhibits", "images", exhibit.ImagePath));
 
                 if (imagePath != null && File.Exists(imagePath))
-                    imageBytes = await File.ReadAllBytesAsync(imagePath);
+                {
+                    using var source = SKBitmap.Decode(imagePath);
+
+                    if (source != null)
+                    {
+                        using var image = SKImage.FromBitmap(source);
+                        using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+
+                        if (encoded != null)
+                            imageBytes = encoded.ToArray();
+                    }
+                }
             }
 
             var generatedAt = DateTime.Now;
