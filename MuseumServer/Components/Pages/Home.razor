@@ -989,7 +989,7 @@ else
     private async Task OpenCatalogItem(CatalogItem item)
     {
         var requestId = Interlocked.Increment(ref _detailLoadVersion);
-        var requestedPage = requestedPage;
+        var requestedPage = CurrentPage;
         if (SelectedDetailType == "videos")
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
         SelectedDetailId = item.Id;
