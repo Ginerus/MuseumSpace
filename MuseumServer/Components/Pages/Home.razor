@@ -1421,20 +1421,21 @@ else
     private void StartVideoPolling(int id)
     {
         CancelVideoPolling();
-        _videoPollingCts = new CancellationTokenSource();
-        _ = PollVideoProcessingAsync(id, _videoPollingCts.Token);
+        var source = new CancellationTokenSource();
+        _videoPollingCts = source;
+        _ = PollVideoProcessingAsync(id, source);
     }
 
     private void CancelVideoPolling()
     {
-        if (_videoPollingCts == null) return;
-        _videoPollingCts.Cancel();
-        _videoPollingCts.Dispose();
+        var source = _videoPollingCts;
         _videoPollingCts = null;
+        source?.Cancel();
     }
 
-    private async Task PollVideoProcessingAsync(int id, CancellationToken cancellationToken)
+    private async Task PollVideoProcessingAsync(int id, CancellationTokenSource source)
     {
+        var cancellationToken = source.Token;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
         try
         {
@@ -1465,6 +1466,12 @@ else
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(_videoPollingCts, source))
+                _videoPollingCts = null;
+            source.Dispose();
+        }
     }
 
     private async Task RefreshVideoProcessingStatus()
