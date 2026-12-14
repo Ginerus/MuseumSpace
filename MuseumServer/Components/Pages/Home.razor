@@ -75,7 +75,7 @@ else
         </aside>
 
         <main class="main-area">
-            <section class="page-content">
+            <section class="page-content page-content-@CurrentPage">
                 @if (!string.IsNullOrWhiteSpace(SuccessMessage)) { <div class="alert success">@SuccessMessage</div> }
                 @if (CurrentPage == "overview")
                 {
@@ -96,8 +96,8 @@ else
                 }
                 else if (CurrentPage == "search")
                 {
-                    <div class="page-heading"><div><div class="eyebrow">ПОИСК ПО СИСТЕМЕ</div><h1>Поиск</h1><p class="muted">Статьи, экспонаты, отделы, изображения и видео.</p></div></div>
-                    <div class="search-panel"><input list="museum-search-suggestions" placeholder="Введите не менее двух символов..." @bind="Query" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleSearchKey" /><datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist><select class="search-filter" @bind="SearchTypeFilter"><option value="">Все разделы</option><option value="article">Статьи</option><option value="exhibit">Экспонаты</option><option value="department">Отделы</option><option value="image">Изображения</option><option value="video">Видео</option></select><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button></div>
+                    <div class="page-heading"><div><h1>Поиск по музею</h1></div></div>
+                    <div class="search-panel"><input list="museum-search-suggestions" placeholder="Введите не менее двух символов..." @bind="Query" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleSearchKey" /><datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                     @if (SearchResults.Count > 0)
                     {
