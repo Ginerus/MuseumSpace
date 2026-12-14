@@ -21,7 +21,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
     <PackageReference Include="Syncfusion.DocIORenderer.Net.Core" Version="34.2.9" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.0.1" />
-    <PackageReference Include="Markdig" Version="1.2.0" />
+    <PackageReference Include="Markdig" Version="1.6.5" />
   </ItemGroup>
 
   <ItemGroup>
