@@ -10,34 +10,41 @@
 @if (!Session.IsAuthenticated)
 {
     <main class="login-screen">
-        <section class="login-card">
-            <div class="brand-mark">M</div>
-            <div class="eyebrow">MUSEUM MANAGEMENT SYSTEM</div>
-            <h1>Museum Space</h1>
-            <p class="muted">Войдите, чтобы продолжить работу с системой.</p>
-
-            <div class="field">
-                <label for="role">Тип пользователя</label>
-                <select id="role" @bind="UserType">
-                    <option value="guest">Гость</option>
-                    <option value="admin">Администратор</option>
-                </select>
+        <section class="login-brand-panel">
+            <div class="login-brand-content">
+                <div class="login-museum-logo">🏛</div>
+                <h1>Добро пожаловать</h1>
+                <h2>Музей "Память времён"</h2>
+                <p>Система управления экспонатами</p>
             </div>
-            @if (UserType == "admin")
-            {
+        </section>
+        <section class="login-form-panel">
+            <div class="login-form">
+                <h2>Вход в музей</h2>
                 <div class="field">
-                    <label for="password">Пароль администратора</label>
-                    <input id="password" type="password" @bind="Password" @bind:event="oninput" @onkeydown="HandleLoginKey" placeholder="Введите пароль" />
+                    <label for="role">Тип пользователя</label>
+                    <select id="role" @bind="UserType">
+                        <option value="guest">Гость</option>
+                        <option value="admin">Администратор</option>
+                    </select>
                 </div>
-            }
-            @if (!string.IsNullOrWhiteSpace(Error))
-            {
-                <div class="alert error">@Error</div>
-            }
-            <button class="primary-button full" @onclick="Login" disabled="@Busy">
-                @(Busy ? "Подключение..." : "Войти")
-            </button>
-            <div class="login-foot">Веб-клиент · @Version</div>
+                @if (UserType == "admin")
+                {
+                    <div class="field">
+                        <label for="password">Пароль администратора</label>
+                        <input id="password" type="password" @bind="Password" @bind:event="oninput" @onkeydown="HandleLoginKey" placeholder="Введите пароль" />
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Error))
+                {
+                    <div class="alert error">@Error</div>
+                }
+                <button class="primary-button login-submit" @onclick="Login" disabled="@Busy">
+                    @(Busy ? "Подключение..." : "Войти")
+                </button>
+                @if (Busy) { <div class="login-loading"></div> }
+                <div class="login-foot">Веб-клиент · @Version</div>
+            </div>
         </section>
     </main>
 }
@@ -45,38 +52,36 @@ else
 {
     <div class="workspace">
         <aside class="sidebar">
-            <div class="sidebar-brand">
-                <div class="brand-mark small">M</div>
-                <div><strong>Museum Space</strong><span>Панель управления</span></div>
+            <div class="sidebar-museum-card">
+                <div class="sidebar-museum-icon">🏛</div>
+                <strong>Память времён</strong>
+                <span>Школьный музей</span>
             </div>
-            <div class="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-            <button class='@NavClass("overview")' @onclick='() => SelectPage("overview")'><span>⌂</span> Обзор</button>
-            <button class='@NavClass("search")' @onclick='() => SelectPage("search")'><span>⌕</span> Поиск</button>
-            <div class="nav-caption">КОЛЛЕКЦИИ</div>
-            <button class='@NavClass("articles")' @onclick='() => SelectPage("articles")'><span>▤</span> Статьи</button>
-            <button class='@NavClass("exhibits")' @onclick='() => SelectPage("exhibits")'><span>◇</span> Экспонаты</button>
-            <button class='@NavClass("departments")' @onclick='() => SelectPage("departments")'><span>▦</span> Отделы</button>
-            <button class='@NavClass("images")' @onclick='() => SelectPage("images")'><span>▧</span> Изображения</button>
-            <button class='@NavClass("videos")' @onclick='() => SelectPage("videos")'><span>▷</span> Видео</button>
-            <div class="nav-caption">АДМИНИСТРИРОВАНИЕ</div>
-            @if (Session.IsAdmin)
-            {
-                <button class='@NavClass("reports")' @onclick='() => SelectPage("reports")'><span>▥</span> Отчёты</button>
-                <button class='@NavClass("backups")' @onclick='() => SelectPage("backups")'><span>⤓</span> Резервные копии</button>
-                <button class='@NavClass("logs")' @onclick='() => SelectPage("logs")'><span>☷</span> Журнал действий</button>
-                <button class='@NavClass("settings")' @onclick='() => SelectPage("settings")'><span>⚙</span> Настройки</button>
-            }
+            <div class="sidebar-role">@(Session.IsAdmin ? "Администратор" : "Гость")</div>
+            <nav class="sidebar-navigation">
+                <button class='@NavClass("search")' @onclick='() => SelectPage("search")'><span>🔎</span> Поиск по музею</button>
+                <button class='@NavClass("overview")' @onclick='() => SelectPage("overview")'><span>🏠</span> О музее</button>
+                <button class='@NavClass("articles")' @onclick='() => SelectPage("articles")'><span>📰</span> Статьи</button>
+                <button class='@NavClass("exhibits")' @onclick='() => SelectPage("exhibits")'><span>🏺</span> Экспонаты</button>
+                <button class='@NavClass("departments")' @onclick='() => SelectPage("departments")'><span>🏢</span> Отделы</button>
+                <button class='@NavClass("images")' @onclick='() => SelectPage("images")'><span>🖼</span> Иллюстрации</button>
+                <button class='@NavClass("videos")' @onclick='() => SelectPage("videos")'><span>🎥</span> Видео</button>
+                @if (Session.IsAdmin)
+                {
+                    <button class='@NavClass("settings")' @onclick='() => SelectPage("settings")'><span>⚙</span> Настройки</button>
+                    <div class="nav-caption">АДМИНИСТРИРОВАНИЕ</div>
+                    <button class='@NavClass("reports")' @onclick='() => SelectPage("reports")'><span>📊</span> Отчёты</button>
+                    <button class='@NavClass("backups")' @onclick='() => SelectPage("backups")'><span>💾</span> Резервные копии</button>
+                    <button class='@NavClass("logs")' @onclick='() => SelectPage("logs")'><span>📜</span> Журнал действий</button>
+                }
+            </nav>
             <div class="sidebar-bottom">
-                <div class="user-chip"><div class="avatar">@((Session.IsAdmin ? "A" : "G"))</div><div><strong>@(Session.IsAdmin ? "Администратор" : "Гость")</strong><span>Активная сессия</span></div></div>
-                <button class="logout-button" @onclick="Logout">Выйти из системы</button>
+                <div class="sidebar-status @(ServerConnected ? (DatabaseConnected ? "online" : "warning") : "offline")"><span class="status-dot"></span> @(ServerConnected ? (DatabaseConnected ? "Подключено к серверу" : "Сервер доступен · БД недоступна") : "Нет связи с сервером")</div>
+                <button class="logout-button" @onclick="Logout">Выйти</button>
             </div>
         </aside>
 
         <main class="main-area">
-            <header class="topbar">
-                <div><span class="breadcrumb">Museum Space</span><span class="breadcrumb-sep">/</span><strong>@PageTitleText</strong></div>
-                <div class="topbar-status @(ServerConnected ? (DatabaseConnected ? "online" : "warning") : "offline")"><span class="status-dot"></span> @(ServerConnected ? (DatabaseConnected ? "Подключено к серверу" : "Сервер доступен · БД недоступна") : "Нет связи с сервером")</div>
-            </header>
             <section class="page-content">
                 @if (!string.IsNullOrWhiteSpace(SuccessMessage)) { <div class="alert success">@SuccessMessage</div> }
                 @if (CurrentPage == "overview")
@@ -109,18 +114,18 @@ else
                 }
                 else if (IsCatalogPage)
                 {
-                    <div class="page-heading"><div><div class="eyebrow">КОЛЛЕКЦИИ МУЗЕЯ</div><h1>@PageTitleText</h1><p class="muted">Записи загружаются непосредственно из MuseumServer.</p></div></div>
-                    <div class="catalog-toolbar">
-                        <span>@(CatalogDepartmentFilter.HasValue ? $"Отдел: {CatalogDepartmentFilterName} · " : "")Записей: <strong>@TotalCount</strong></span>
-                        <div class="toolbar-actions catalog-toolbar-actions">
+                    <div class="catalog-header">
+                        <h1>@PageTitleText</h1>
+                        <div class="catalog-header-controls">
                             <datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist>
                             <input class="catalog-search" list="museum-search-suggestions" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />
-                            <button class="secondary-button" @onclick="SearchCatalog" disabled="@string.IsNullOrWhiteSpace(CatalogQuery)">Найти</button>
-                            @if (CatalogDepartmentFilter.HasValue) { <button class="secondary-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }
-                            @if (Session.IsAdmin) { <button class="primary-button compact" @onclick="OpenCreateForm">Добавить</button> }
-                            <button class="secondary-button" @onclick="() => LoadCatalog()">Обновить</button>
+                            <button class="catalog-search-button" @onclick="SearchCatalog" disabled="@string.IsNullOrWhiteSpace(CatalogQuery)">Найти</button>
+                            @if (CatalogDepartmentFilter.HasValue) { <button class="catalog-plain-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }
+                            @if (Session.IsAdmin) { <button class="catalog-add-button" @onclick="OpenCreateForm">Добавить @(CurrentPage == "articles" ? "статью" : CurrentPage == "exhibits" ? "экспонат" : CurrentPage == "departments" ? "отдел" : CurrentPage == "images" ? "изображение" : "видео")</button> }
+                            <button class="catalog-plain-button" @onclick="() => LoadCatalog()">Обновить</button>
                         </div>
                     </div>
+                    <div class="catalog-count">@(CatalogDepartmentFilter.HasValue ? $"Отдел: {CatalogDepartmentFilterName} · " : "")Записей: <strong>@TotalCount</strong></div>
                     @if (ShowCreateForm && Session.IsAdmin)
                     {
                         <article class="panel create-panel">
@@ -166,21 +171,31 @@ else
                         @foreach (var group in CatalogGroups)
                         {
                             @if (!string.IsNullOrWhiteSpace(group.Name)) { <h3 class="catalog-group-title">@group.Name</h3> }
-                            <div class="catalog-list">
+                            <div class="catalog-list catalog-list-@CurrentPage">
                                 @foreach (var item in group.Items)
                                 {
                                     <article class="catalog-row">
-                                        <div class="catalog-kind">@item.Kind</div>
-                                        @if (!string.IsNullOrWhiteSpace(item.Thumbnail)) { <img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /> }
-                                        <div class="catalog-main"><button class="catalog-title" @onclick="() => OpenCatalogItem(item)">@item.Title</button><span>@item.Subtitle</span></div>
-                                        <div class="catalog-description">@item.Description</div>
-                                        @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
-                                        @if (CurrentPage == "articles") { <button class="secondary-button" @onclick="() => DownloadDocument(item.Id)">Скачать</button> }
-                                        @if (Session.IsAdmin && item.Id > 0)
-                                        {
-                                            @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" @onclick="() => EditCatalogItem(item.Id)">Изменить</button> }
-                                            <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">Удалить</button>
-                                        }
+                                        <button class="catalog-card-open" @onclick="() => OpenCatalogItem(item)">
+                                            @if (!string.IsNullOrWhiteSpace(item.Thumbnail))
+                                            {
+                                                <div class="catalog-card-image"><img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /></div>
+                                            }
+                                            else if (CurrentPage == "articles")
+                                            {
+                                                <div class="catalog-card-file">@item.Kind</div>
+                                            }
+                                            <div class="catalog-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div>
+                                            @if (!string.IsNullOrWhiteSpace(item.Description)) { <div class="catalog-description">@item.Description</div> }
+                                        </button>
+                                        <div class="catalog-card-actions">
+                                            @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
+                                            @if (CurrentPage == "articles") { <button class="secondary-button" @onclick="() => DownloadDocument(item.Id)">Скачать</button> }
+                                            @if (Session.IsAdmin && item.Id > 0)
+                                            {
+                                                @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" @onclick="() => EditCatalogItem(item.Id)">Изменить</button> }
+                                                <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">Удалить</button>
+                                            }
+                                        </div>
                                     </article>
                                 }
                             </div>
