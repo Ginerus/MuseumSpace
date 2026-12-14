@@ -237,7 +237,7 @@ namespace MuseumServer.Controllers
                     var line = lines[i].Trim();
                     if (line.Length > 0 && !line.StartsWith("#", StringComparison.Ordinal))
                     {
-                        lines[i] = $"/api/MediaFile/hls/{id}/{Uri.EscapeDataString(line)}";
+                        lines[i] = $"{Request.PathBase}/api/MediaFile/hls/{id}/{Uri.EscapeDataString(line)}";
                     }
                 }
 
