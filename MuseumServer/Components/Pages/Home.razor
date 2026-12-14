@@ -302,8 +302,17 @@ else
             if (saved != null && !string.IsNullOrWhiteSpace(saved.Token))
             {
                 Session.SignIn(saved.Token, saved.UserType);
-                await LoadDashboard();
-                StateHasChanged();
+                try
+                {
+                    using var validation = await Api.GetJsonAsync("Session/validate");
+                    await LoadDashboard();
+                    StateHasChanged();
+                }
+                catch
+                {
+                    Session.SignOut();
+                    await JS.InvokeVoidAsync("museumSpaceSession.clear");
+                }
             }
         }
         catch { }
