@@ -1,24 +1,3 @@
-window.museumSpaceDownload = (fileName, contentType, base64) => {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    const blob = new Blob([bytes], { type: contentType || "application/octet-stream" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    const disposition = response.headers.get("Content-Disposition") || "";
-    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i);
-    const plainName = disposition.match(/filename="?([^";]+)"?/i);
-    const serverFileName = encodedName
-        ? decodeURIComponent(encodedName[1])
-        : plainName ? plainName[1] : "";
-    link.download = fileName || serverFileName || "download";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-};
-
 window.museumSpaceSession = {
     get: () => {
         const token = sessionStorage.getItem("museumSpaceToken");
@@ -142,6 +121,18 @@ window.museumSpaceFetchText = async (endpoint, token) => {
     const response = await window.museumSpaceFetchResponse(endpoint, token);
     return await response.text();
 };
+window.museumSpaceGetDownloadFileName = response => {
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    if (encodedName) {
+        try { return decodeURIComponent(encodedName[1].trim().replace(/^"|"$/g, "")); }
+        catch { }
+    }
+
+    const plainName = disposition.match(/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i);
+    return plainName ? (plainName[1] || plainName[2] || "").trim() : "";
+};
+
 window.museumSpaceDownloadApi = async (endpoint, token, fileName, contentType, method = "GET", payload) => {
     const headers = {};
     if (method === "POST") headers["Content-Type"] = "application/json";
@@ -152,7 +143,7 @@ window.museumSpaceDownloadApi = async (endpoint, token, fileName, contentType, m
     const url = URL.createObjectURL(finalBlob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = fileName || "download";
+    link.download = fileName || window.museumSpaceGetDownloadFileName(response) || "download";
     document.body.appendChild(link);
     link.click();
     link.remove();
