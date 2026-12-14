@@ -19,17 +19,21 @@ namespace MuseumServer.Controllers
         private readonly IFileService _fileService;
         private readonly LoggingService _logging;
         private readonly IWebHostEnvironment _environment;
+        private readonly bool _syncfusionLicenseConfigured;
 
         public DocumentController(
             DocumentService service,
             IFileService fileService,
             LoggingService logging,
-            IWebHostEnvironment environment)
+            IWebHostEnvironment environment,
+            IConfiguration configuration)
         {
             _service = service;
             _fileService = fileService;
             _logging = logging;
             _environment = environment;
+            _syncfusionLicenseConfigured = !string.IsNullOrWhiteSpace(
+                configuration["Syncfusion:LicenseKey"] ?? Environment.GetEnvironmentVariable("SYNCFUSION_LICENSE_KEY"));
         }
 
         // GET: api/document
@@ -153,6 +157,13 @@ namespace MuseumServer.Controllers
             var document = await _service.GetDocumentEntityAsync(id);
             if (document == null || string.IsNullOrWhiteSpace(document.FilePath))
                 return NotFound(new { status = "error", message = "Document not found" });
+
+            if (!_syncfusionLicenseConfigured)
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    status = "error",
+                    message = "DOC/DOCX preview requires a Syncfusion license key. Configure SYNCFUSION_LICENSE_KEY on the server."
+                });
 
             var fileType = document.FileType.Trim().TrimStart('.').ToLowerInvariant();
             if (fileType is not ("doc" or "docx"))
