@@ -17,7 +17,7 @@ namespace MuseumClient
         protected override void OnStartup(StartupEventArgs e)
         {
             Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(
-                "8MQf08xBoszsqgvgpYGJhH+xFXqfyi0Yetwc3C4EdwXoF+k6wG30qwgOdOlOJSLGCP21vW1/lQPeC6M9Sz2e7g==");
+                "Ngo9BigBOggjHTQxAR8/V1JBaF1cXGFCfFN0Q35YfUNydUVGY1ZUTHxdQVZhSXxVdXdiXX9ddXxXRWddV0F9XEc=");
 
             RegisterCrashHandlers();
 
