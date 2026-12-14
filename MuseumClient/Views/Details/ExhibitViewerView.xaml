@@ -1,39 +1,96 @@
 ﻿<UserControl x:Class="MuseumClient.Views.Details.ExhibitViewerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True">
 
-    <Grid Background="White">
+    <UserControl.Resources>
+        <Style x:Key="ToolButton" TargetType="Button">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="MinWidth" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template"><Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="19">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#33FFFFFF"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value></Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="MainLayout" Background="White" SizeChanged="MainLayout_SizeChanged">
 
         <Grid.ColumnDefinitions>
-            <!-- фото занимает ~40% ширины, но не меньше 260 и не больше 620 -->
-            <ColumnDefinition Width="2*" MinWidth="260" MaxWidth="620"/>
+            <ColumnDefinition Width="2*" MaxWidth="620"/>
             <ColumnDefinition Width="0"/>
-            <ColumnDefinition Width="3*" MinWidth="320"/>
+            <ColumnDefinition Width="3*"/>
         </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="0"/>
+        </Grid.RowDefinitions>
 
         <!-- Фото экспоната -->
 
-        <Border Grid.Column="0"
-                Margin="20"
-                Background="White"
-                CornerRadius="16"
-                BorderBrush="#E5E7EB"
-                BorderThickness="2">
-
-            <Grid>
-
-                <Image Source="{Binding Image}"
-                       Stretch="Uniform"
-                       Margin="10"/>
-
+        <Border x:Name="ImageContainer" Grid.Row="0" Grid.Column="0" SizeChanged="ImageContainer_SizeChanged">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="#F3F4F6"/>
+                    <Setter Property="CornerRadius" Value="16"/>
+                    <Setter Property="BorderBrush" Value="#E5E7EB"/>
+                    <Setter Property="BorderThickness" Value="2"/>
+                    <Setter Property="Margin" Value="20"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsCinemaMode}" Value="True">
+                            <Setter Property="Background" Value="Black"/>
+                            <Setter Property="CornerRadius" Value="0"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="Margin" Value="0"/>
+                            <Setter Property="Grid.ColumnSpan" Value="3"/>
+                            <Setter Property="Grid.RowSpan" Value="2"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid ClipToBounds="True">
+                <Image x:Name="ExhibitImage" Source="{Binding Image}" Stretch="Uniform" Margin="10" RenderTransformOrigin="0.5,0.5" MouseWheel="ExhibitImage_MouseWheel">
+                    <Image.RenderTransform><ScaleTransform x:Name="ImageScale" ScaleX="1" ScaleY="1"/></Image.RenderTransform>
+                </Image>
+                <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="6,4" Background="#CC111827" CornerRadius="24">
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Style="{StaticResource ToolButton}" Content="−" ToolTip="Уменьшить" Click="ZoomOut_Click"/>
+                        <TextBlock x:Name="ZoomText" Text="100%" Width="58" Foreground="White" FontSize="14" TextAlignment="Center" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource ToolButton}" Content="+" ToolTip="Увеличить" Click="ZoomIn_Click"/>
+                        <Rectangle Width="1" Margin="6,8" Fill="#44FFFFFF"/>
+                        <Button Style="{StaticResource ToolButton}" Content="По размеру" FontSize="13" ToolTip="Сбросить масштаб" Click="Fit_Click"/>
+                        <Button Style="{StaticResource ToolButton}" Content="1:1" FontSize="13" ToolTip="Реальный размер" Click="ActualSize_Click"/>
+                        <Rectangle Width="1" Margin="6,8" Fill="#44FFFFFF"/>
+                        <Button Style="{StaticResource ToolButton}" Content="⛶" FontSize="20" ToolTip="Во весь экран (F). Выход — Esc" Command="{Binding ToggleCinemaCommand}"/>
+                    </WrapPanel>
+                </Border>
             </Grid>
-
         </Border>
 
         <!-- Правая колонка -->
 
-        <ScrollViewer Grid.Column="2"
-                      VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="DetailsContainer" Grid.Row="0" Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer.Style>
+                <Style TargetType="ScrollViewer">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsCinemaMode}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ScrollViewer.Style>
 
             <StackPanel Margin="20">
 
@@ -46,19 +103,9 @@
                         BorderBrush="#E5E7EB"
                         BorderThickness="2">
 
-                    <Grid>
-
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                    <StackPanel>
 
                         <StackPanel>
-
                             <TextBlock Text="{Binding Name}"
                                        FontSize="24"
                                        FontWeight="Bold"
@@ -69,58 +116,55 @@
                                        Margin="0,4,0,0"
                                        FontSize="13"
                                        Foreground="#6B7280"/>
-
                         </StackPanel>
 
-                        <!-- Редактировать -->
+                        <WrapPanel Margin="0,10,0,0">
 
-                        <Button Grid.Column="1"
-                                Content="Редактировать"
-                                MinWidth="130"
-                                Height="36"
-                                Background="#F59E0B"
-                                Foreground="White"
-                                BorderThickness="0"
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                FontFamily="Segoe UI"
-                                Cursor="Hand"
-                                Visibility="{Binding CanEdit,
+                            <Button Content="Редактировать"
+                                    MinWidth="130"
+                                    Height="36"
+                                    Margin="0,0,8,8"
+                                    Background="#F59E0B"
+                                    Foreground="White"
+                                    BorderThickness="0"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    FontFamily="Segoe UI"
+                                    Cursor="Hand"
+                                    Visibility="{Binding CanEdit,
                                                         Converter={StaticResource BoolToVisibilityConverter}}"/>
 
-                        <!-- Сохранить -->
+                            <Button Content="Сохранить"
+                                    MinWidth="120"
+                                    Height="36"
+                                    Margin="0,0,8,8"
+                                    Background="#4A90E2"
+                                    Foreground="White"
+                                    BorderThickness="0"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    FontFamily="Segoe UI"
+                                    Cursor="Hand"
+                                    Visibility="{Binding CanEdit,
+                                                        Converter={StaticResource BoolToVisibilityConverter}}"/>
 
-                        <Button Grid.Column="3"
-                                Content="Сохранить"
-                                MinWidth="120"
-                                Height="36"
-                                Background="#4A90E2"
-                                Foreground="White"
-                                BorderThickness="0"
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                FontFamily="Segoe UI"
-                                Cursor="Hand"
-                                Visibility="{Binding CanEdit,
-                                                     Converter={StaticResource BoolToVisibilityConverter}}"/>
+                            <Button Content="Удалить"
+                                    MinWidth="120"
+                                    Height="36"
+                                    Margin="0,0,8,8"
+                                    Background="#D9534F"
+                                    Foreground="White"
+                                    BorderThickness="0"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    FontFamily="Segoe UI"
+                                    Cursor="Hand"
+                                    Visibility="{Binding CanEdit,
+                                                        Converter={StaticResource BoolToVisibilityConverter}}"/>
 
-                        <!-- Удалить -->
+                        </WrapPanel>
 
-                        <Button Grid.Column="5"
-                                Content="Удалить"
-                                MinWidth="120"
-                                Height="36"
-                                Background="#D9534F"
-                                Foreground="White"
-                                BorderThickness="0"
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                FontFamily="Segoe UI"
-                                Cursor="Hand"
-                                Visibility="{Binding CanEdit,
-                             Converter={StaticResource BoolToVisibilityConverter}}"/>
-
-                    </Grid>
+                    </StackPanel>
 
                 </Border>
 
@@ -210,6 +254,7 @@
         <!-- OVERLAY ЗАГРУЗКИ -->
 
         <Grid Panel.ZIndex="999"
+              Grid.RowSpan="2"
               Grid.ColumnSpan="3"
               Background="#66000000"
               Visibility="{Binding IsLoading,
