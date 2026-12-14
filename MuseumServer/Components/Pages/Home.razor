@@ -169,7 +169,7 @@ else
                         <div class="detail-backdrop">
                             <article class="detail-card">
                                 <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail">×</button></div>
-                                @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
+                                @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img @ref="DetailImageFrame" class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
                                 @if (SelectedDetailType == "departments")
                                 {
@@ -211,6 +211,9 @@ else
                                     @if (SelectedDetailType == "exhibits") { <button class="primary-button" @onclick="() => DownloadExhibitReport(SelectedDetailId)">Скачать PDF-карточку</button> }
                                     @if (SelectedDetailType == "articles") { <button class="primary-button" @onclick="() => DownloadDocument(SelectedDetailId)">Скачать документ</button> }
                                     @if (SelectedDetailType == "videos") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать видео</button> }
+                                    @if (SelectedDetailType == "images") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать изображение</button> }
+                                    @if (SelectedDetailType is "images" or "exhibits" && !string.IsNullOrWhiteSpace(SelectedImageDataUrl)) { <button class="secondary-button" @onclick="ToggleDetailFullscreen">На весь экран</button> }
+                                    @if (SelectedDetailType == "videos" && !SelectedVideoProcessing) { <button class="secondary-button" @onclick="ToggleDetailFullscreen">На весь экран</button> }
                                     <button class="secondary-button" @onclick="CloseDetail">Закрыть</button>
                                 </div>
                             </article>
@@ -369,6 +372,7 @@ else
     private string? PendingPresentationEndpoint;
     private ElementReference PresentationFrame;
     private ElementReference VideoFrame;
+    private ElementReference DetailImageFrame;
     private int PendingVideoId;
     private bool SelectedVideoProcessing;
     private string SelectedVideoError = "";
@@ -1048,6 +1052,18 @@ else
         if (bytes.Length >= 6 && bytes[0] == 0x47 && bytes[1] == 0x49) return "image/gif";
         if (bytes.Length >= 12 && bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[8] == 0x57 && bytes[9] == 0x45) return "image/webp";
         return "application/octet-stream";
+    }
+
+    private async Task ToggleDetailFullscreen()
+    {
+        try
+        {
+            if (SelectedDetailType == "videos")
+                await JS.InvokeVoidAsync("museumSpaceFullscreen", VideoFrame);
+            else
+                await JS.InvokeVoidAsync("museumSpaceFullscreen", DetailImageFrame);
+        }
+        catch (Exception ex) { Error = "Не удалось открыть полноэкранный режим: " + ex.Message; }
     }
 
     private async Task DownloadMediaFile(int id)
