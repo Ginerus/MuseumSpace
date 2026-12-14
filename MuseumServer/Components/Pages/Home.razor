@@ -205,7 +205,8 @@ else
                                     <div class="alert">Видео обрабатывается сервером. Статус обновляется автоматически.</div>
                                     <button class="secondary-button" @onclick="RefreshVideoProcessingStatus">Проверить ещё раз</button>
                                 }
-                                @if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { <p class="detail-description">@SelectedDetailDescription</p> }
+                                @if (SelectedIsMarkdown && !string.IsNullOrWhiteSpace(SelectedMarkdownHtml.Value)) { <div class="markdown-preview">@SelectedMarkdownHtml</div> }
+                                else if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { <p class="detail-description">@SelectedDetailDescription</p> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
                                 <div class="form-actions">
                                     @if (SelectedDetailType == "exhibits") { <button class="primary-button" @onclick="() => DownloadExhibitReport(SelectedDetailId)">Скачать PDF-карточку</button> }
@@ -368,6 +369,8 @@ else
     private string SelectedDetailMeta = "";
     private string SelectedImageDataUrl = "";
     private string SelectedDetailFileType = "";
+    private bool SelectedIsMarkdown;
+    private MarkupString SelectedMarkdownHtml;
     private string SelectedDocumentDataUrl = "";
     private string? PendingPresentationEndpoint;
     private ElementReference PresentationFrame;
@@ -945,6 +948,8 @@ else
         await RevokeDetailObjectUrlsAsync();
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
+        SelectedIsMarkdown = false;
+        SelectedMarkdownHtml = new MarkupString("");
         SelectedDocumentDataUrl = "";
         PendingPresentationEndpoint = null;
         PendingVideoId = 0;
@@ -1000,7 +1005,15 @@ else
                         SelectedDocumentDataUrl = await JS.InvokeAsync<string>(
                             "museumSpaceFetchObjectUrl", $"api/Document/preview/{item.Id}", Session.Token, "application/pdf");
                     }
-                    else if (fileType is "txt" or "md")
+                    else if (fileType == "md")
+                    {
+                        var markdown = await JS.InvokeAsync<string>(
+                            "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
+                        var pipeline = new Markdig.MarkdownPipelineBuilder().DisableHtml().UseAdvancedExtensions().Build();
+                        SelectedMarkdownHtml = new MarkupString(Markdig.Markdown.ToHtml(markdown, pipeline));
+                        SelectedIsMarkdown = true;
+                    }
+                    else if (fileType == "txt")
                     {
                         SelectedDetailDescription = await JS.InvokeAsync<string>(
                             "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
@@ -1037,6 +1050,8 @@ else
         SelectedDetailId = 0;
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
+        SelectedIsMarkdown = false;
+        SelectedMarkdownHtml = new MarkupString("");
         SelectedDocumentDataUrl = "";
         PendingPresentationEndpoint = null;
         SelectedVideoProcessing = false;
