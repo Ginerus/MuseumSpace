@@ -8,7 +8,7 @@ namespace MuseumServer
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
@@ -63,34 +63,46 @@ namespace MuseumServer
 
             var app = builder.Build();
 
-            // Ожидание доступности базы данных
-            using (var scope = app.Services.CreateScope())
+            // Ожидаем БД до запуска API. Ожидание прерывается при штатной остановке сервера.
+            var dbFactory = app.Services.GetRequiredService<IDbContextFactory<MuseumContext>>();
+            var startupLogger = app.Services.GetRequiredService<ILogger<Program>>();
+            var stoppingToken = app.Lifetime.ApplicationStopping;
+
+            while (!stoppingToken.IsCancellationRequested)
             {
-                var dbFactory = scope.ServiceProvider
-                    .GetRequiredService<IDbContextFactory<MuseumContext>>();
-
-                Console.WriteLine("Ожидание доступности базы данных...");
-
-                while (true)
+                try
                 {
-                    try
-                    {
-                        using var db = dbFactory.CreateDbContext();
+                    await using var db = await dbFactory.CreateDbContextAsync(stoppingToken);
 
-                        if (db.Database.CanConnect())
-                        {
-                            Console.WriteLine("Подключение к базе данных успешно.");
-                            break;
-                        }
-                    }
-                    catch
+                    if (await db.Database.CanConnectAsync(stoppingToken))
                     {
-                        // Игнорируем ошибки и ждём следующую попытку
+                        startupLogger.LogInformation("Подключение к базе данных успешно.");
+                        break;
                     }
 
-                    Thread.Sleep(TimeSpan.FromSeconds(30));
+                    startupLogger.LogWarning("База данных пока недоступна. Повторная проверка через 30 секунд.");
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    startupLogger.LogWarning(ex, "Не удалось подключиться к базе данных. Повторная попытка через 30 секунд.");
+                }
+
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
                 }
             }
+
+            if (stoppingToken.IsCancellationRequested)
+                return;
 
             app.UseSwagger();
             app.UseSwaggerUI();
@@ -99,7 +111,7 @@ namespace MuseumServer
 
             app.MapControllers();
 
-            app.Run();
+            await app.RunAsync();
         }
     }
 }
