@@ -1661,7 +1661,16 @@ else
             Error = "";
             SuccessMessage = "Пароль администратора изменён.";
         }
-        catch (Exception ex) { Error = ex.Message; }
+        catch (Exception ex)
+        {
+            Error = ex.Message.Contains("OLD_PASSWORD_INVALID", StringComparison.OrdinalIgnoreCase)
+                ? "Текущий пароль указан неверно."
+                : ex.Message.Contains("NEW_PASSWORD_TOO_SHORT", StringComparison.OrdinalIgnoreCase)
+                    ? "Новый пароль должен быть не короче 6 символов."
+                    : ex.Message.Contains("NEW_PASSWORD_EMPTY", StringComparison.OrdinalIgnoreCase)
+                        ? "Новый пароль не может быть пустым."
+                        : ex.Message;
+        }
         finally { Busy = false; }
     }
 
