@@ -100,34 +100,6 @@ public sealed class WebApiClient
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
     }
 
-    public async Task<(bool Success, string Message)> LoginAsync(string userType, string password, CancellationToken cancellationToken = default)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "api/Session/register")
-        {
-            Content = JsonContent.Create(new { userType, password }, options: JsonOptions)
-        };
-        if (!string.IsNullOrWhiteSpace(_session.ClientIpAddress))
-            request.Headers.TryAddWithoutValidation("X-MuseumSpace-WebClient-IP", _session.ClientIpAddress);
-        request.Headers.TryAddWithoutValidation("X-MuseumSpace-WebClient-Key", _session.ClientRateLimitKey);
-
-        using var response = await _http.SendAsync(request, cancellationToken);
-        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            var message = json.RootElement.TryGetProperty("message", out var error) ? error.GetString() : "Не удалось выполнить вход.";
-            return (false, message ?? "Не удалось выполнить вход.");
-        }
-
-        var root = json.RootElement;
-        var token = root.TryGetProperty("token", out var tokenElement) ? tokenElement.GetString() : null;
-        var role = root.TryGetProperty("userType", out var roleElement) ? roleElement.GetString() : userType;
-        if (string.IsNullOrWhiteSpace(token))
-            return (false, "Сервер не вернул токен сессии.");
-
-        _session.SignIn(token, role ?? userType);
-        return (true, string.Empty);
-    }
-
     public async Task<JsonDocument> SendFormAsync(HttpMethod method, string endpoint, IReadOnlyDictionary<string, string> fields, Microsoft.AspNetCore.Components.Forms.IBrowserFile? file = null, string? fileField = null, CancellationToken cancellationToken = default, IProgress<long>? uploadProgress = null)
     {
         using var content = new MultipartFormDataContent();
