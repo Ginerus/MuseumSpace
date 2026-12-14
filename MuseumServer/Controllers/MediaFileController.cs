@@ -242,7 +242,7 @@ namespace MuseumServer.Controllers
 
         // GET: api/MediaFile/stream/{id}
         [HttpGet("stream/{id}")]
-        public async Task<IActionResult> Stream(int id, [FromQuery] string? size = null, [FromQuery] string? token = null)
+        public async Task<IActionResult> Stream(int id, [FromQuery] string? size = null)
         {
             var media = await _service.GetEntityAsync(id);
 
@@ -300,6 +300,10 @@ namespace MuseumServer.Controllers
             var path = Path.IsPathRooted(relativePath)
                 ? relativePath
                 : Path.Combine(_env.WebRootPath, relativePath);
+            path = Path.GetFullPath(path);
+
+            if (!IsPathWithinDirectory(_env.WebRootPath, path))
+                return BadRequest(new { status = "error", message = "Invalid file path" });
 
             if (!System.IO.File.Exists(path))
                 return NotFound(new { status = "error", message = "File not found on disk" });
@@ -312,6 +316,20 @@ namespace MuseumServer.Controllers
             Response.Headers["Expires"] = "0";
 
             return PhysicalFile(path, contentType, enableRangeProcessing: true);
+        }
+
+        private static bool IsPathWithinDirectory(string rootPath, string filePath)
+        {
+            var relativePath = Path.GetRelativePath(Path.GetFullPath(rootPath), Path.GetFullPath(filePath));
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            return !Path.IsPathRooted(relativePath) &&
+                   relativePath != "." &&
+                   relativePath != ".." &&
+                   !relativePath.StartsWith(".." + Path.DirectorySeparatorChar, comparison) &&
+                   !relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison);
         }
 
         // Вспомогательный метод для определения типа медиа
