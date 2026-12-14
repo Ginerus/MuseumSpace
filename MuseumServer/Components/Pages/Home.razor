@@ -313,7 +313,7 @@ else
                     <div class="backup-list">
                         @foreach (var backup in Backups)
                         {
-                            <article class="backup-row"><div class="backup-icon">▣</div><div class="backup-main"><strong>@backup.BaseName</strong><span>@backup.BackupType · @backup.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span></div><div class="backup-files"><span>@(backup.HasDatabaseBackup ? "База данных ✓" : "База данных —")</span><span>@(backup.HasMediaArchive ? "Медиа ✓" : "Медиа —")</span></div><div class="backup-actions"><button class="secondary-button" @onclick="() => DownloadBackup(backup.BaseName, false)">БД</button><button class="secondary-button" disabled="@(!backup.HasMediaArchive)" @onclick="() => DownloadBackup(backup.BaseName, true)">Медиа</button><button class="secondary-button" @onclick="() => RestoreBackup(backup.BaseName)">Восстановить</button><button class="danger-button" @onclick="() => DeleteBackup(backup.BaseName)">Удалить</button></div></article>
+                            <article class="backup-row"><div class="backup-icon">▣</div><div class="backup-main"><strong>@backup.BaseName</strong><span>@backup.BackupType · @backup.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span></div><div class="backup-files"><span>@(backup.HasDatabaseBackup ? $"База данных · {FormatSize(backup.DatabaseSizeBytes)}" : "База данных —")</span><span>@(backup.HasMediaArchive ? $"Медиа · {FormatSize(backup.MediaSizeBytes ?? 0)}" : "Медиа —")</span></div><div class="backup-actions"><button class="secondary-button" @onclick="() => DownloadBackup(backup.BaseName, false)">БД</button><button class="secondary-button" disabled="@(!backup.HasMediaArchive)" @onclick="() => DownloadBackup(backup.BaseName, true)">Медиа</button><button class="secondary-button" @onclick="() => RestoreBackup(backup.BaseName)">Восстановить</button><button class="danger-button" @onclick="() => DeleteBackup(backup.BaseName)">Удалить</button></div></article>
                         }
                         @if (Backups.Count == 0 && !Busy) { <div class="empty-state">Резервных копий пока нет.</div> }
                     </div>
@@ -1517,7 +1517,9 @@ else
                 x.GetProperty("createdAt").GetDateTime(),
                 x.GetProperty("backupType").GetString() ?? "",
                 x.TryGetProperty("hasDatabaseBackup", out var db) && db.GetBoolean(),
-                x.TryGetProperty("hasMediaArchive", out var media) && media.GetBoolean())).ToList();
+                x.TryGetProperty("hasMediaArchive", out var media) && media.GetBoolean(),
+                x.TryGetProperty("databaseSizeBytes", out var dbSize) ? dbSize.GetInt64() : 0,
+                x.TryGetProperty("mediaSizeBytes", out var mediaSize) && mediaSize.ValueKind == JsonValueKind.Number ? mediaSize.GetInt64() : null)).ToList();
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
@@ -1814,6 +1816,19 @@ else
         CurrentPage = "overview";
     }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
+    private static string FormatSize(long bytes)
+    {
+        string[] units = { "Б", "КБ", "МБ", "ГБ", "ТБ" };
+        double size = bytes;
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            unit++;
+        }
+        return $"{size:0.##} {units[unit]}";
+    }
+
     private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
     private void OnSessionChanged()
     {
@@ -1840,7 +1855,7 @@ else
     private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing, string Thumbnail = "");
 
     private sealed record DepartmentOption(int Id, string Name);
-    private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive);
+    private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive, long DatabaseSizeBytes, long? MediaSizeBytes);
     private sealed record LogItem(DateTime Timestamp, string UserType, string Action, string EntityType, string EntityName);
     private sealed record SearchItem(string Type, int Id, string Title, string Subtitle);
 }
