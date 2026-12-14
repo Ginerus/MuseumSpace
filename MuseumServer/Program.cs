@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using MuseumServer.Data;
 using MuseumServer.Services;
+using MuseumServer.Components;
+using MuseumServer.Web;
 
 
 namespace MuseumServer
@@ -49,6 +51,12 @@ namespace MuseumServer
             });
 
             builder.Services.AddControllers();
+
+            // Встроенный веб-клиент Blazor Server
+            builder.Services.AddRazorComponents()
+                .AddInteractiveServerComponents();
+            builder.Services.AddScoped<WebSession>();
+            builder.Services.AddScoped<WebApiClient>();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
 
@@ -114,12 +122,17 @@ namespace MuseumServer
             if (stoppingToken.IsCancellationRequested)
                 return;
 
+            app.UseStaticFiles();
+
             app.UseSwagger();
             app.UseSwaggerUI();
 
             app.UseCors("AllowAll");
 
             app.MapControllers();
+            app.UseAntiforgery();
+            app.MapRazorComponents<App>()
+                .AddInteractiveServerRenderMode();
 
             await app.RunAsync();
         }
