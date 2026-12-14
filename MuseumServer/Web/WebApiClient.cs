@@ -100,7 +100,15 @@ public sealed class WebApiClient
 
     public async Task<(bool Success, string Message)> LoginAsync(string userType, string password, CancellationToken cancellationToken = default)
     {
-        using var response = await _http.PostAsJsonAsync("api/Session/register", new { userType, password }, JsonOptions, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/Session/register")
+        {
+            Content = JsonContent.Create(new { userType, password }, options: JsonOptions)
+        };
+        if (!string.IsNullOrWhiteSpace(_session.ClientIpAddress))
+            request.Headers.TryAddWithoutValidation("X-MuseumSpace-WebClient-IP", _session.ClientIpAddress);
+        request.Headers.TryAddWithoutValidation("X-MuseumSpace-WebClient-Key", _session.ClientRateLimitKey);
+
+        using var response = await _http.SendAsync(request, cancellationToken);
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
