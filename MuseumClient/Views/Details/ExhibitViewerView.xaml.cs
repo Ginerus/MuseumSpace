@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
 
 namespace MuseumClient.Views.Details
 {
@@ -100,16 +101,51 @@ namespace MuseumClient.Views.Details
 
         private void SetScale(double value)
         {
-            _scale = Math.Clamp(value, 0.25, 10.0);
+            _scale = Math.Clamp(value, 0.05, 20.0);
             ImageScale.ScaleX = _scale;
             ImageScale.ScaleY = _scale;
+            UpdateZoomText();
+        }
+
+        private double GetActualSizeScale()
+        {
+            if (ExhibitImage.Source is not BitmapSource image ||
+                ImageContainer.ActualWidth <= 20 ||
+                ImageContainer.ActualHeight <= 20 ||
+                image.Width <= 0 ||
+                image.Height <= 0)
+            {
+                return 1.0;
+            }
+
+            var availableWidth = ImageContainer.ActualWidth - 20;
+            var availableHeight = ImageContainer.ActualHeight - 20;
+            var fitScale = Math.Min(availableWidth / image.Width, availableHeight / image.Height);
+
+            return fitScale > 0 ? 1.0 / fitScale : 1.0;
+        }
+
+        private void UpdateZoomText()
+        {
+            if (ExhibitImage.Source is BitmapSource image &&
+                ImageContainer.ActualWidth > 20 &&
+                ImageContainer.ActualHeight > 20)
+            {
+                var fitScale = Math.Min(
+                    (ImageContainer.ActualWidth - 20) / image.Width,
+                    (ImageContainer.ActualHeight - 20) / image.Height);
+
+                ZoomText.Text = $"{Math.Round(fitScale * _scale * 100)}%";
+                return;
+            }
+
             ZoomText.Text = $"{Math.Round(_scale * 100)}%";
         }
 
         private void ZoomIn_Click(object sender, RoutedEventArgs e) => SetScale(_scale * 1.25);
         private void ZoomOut_Click(object sender, RoutedEventArgs e) => SetScale(_scale / 1.25);
         private void Fit_Click(object sender, RoutedEventArgs e) => SetScale(1.0);
-        private void ActualSize_Click(object sender, RoutedEventArgs e) => SetScale(1.0);
+        private void ActualSize_Click(object sender, RoutedEventArgs e) => SetScale(GetActualSizeScale());
 
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
