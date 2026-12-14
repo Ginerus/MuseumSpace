@@ -111,7 +111,7 @@ namespace MuseumServer.Controllers
             if (document == null || string.IsNullOrEmpty(document.FilePath))
                 return NotFound(new { status = "error", message = "Document not found" });
 
-            var basePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+            var basePath = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"));
 
             var path = Path.IsPathRooted(document.FilePath)
                 ? document.FilePath
@@ -119,7 +119,7 @@ namespace MuseumServer.Controllers
 
             var fullPath = Path.GetFullPath(path);
 
-            if (!fullPath.StartsWith(basePath))
+            if (!IsPathWithinDirectory(basePath, fullPath))
                 return BadRequest(new { status = "error", message = "Invalid file path" });
 
             if (!System.IO.File.Exists(fullPath))
@@ -128,6 +128,20 @@ namespace MuseumServer.Controllers
             var contentType = GetContentType(fullPath);
 
             return PhysicalFile(fullPath, contentType, enableRangeProcessing: true);
+        }
+
+        private static bool IsPathWithinDirectory(string rootPath, string filePath)
+        {
+            var relativePath = Path.GetRelativePath(Path.GetFullPath(rootPath), Path.GetFullPath(filePath));
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            return !Path.IsPathRooted(relativePath) &&
+                   relativePath != "." &&
+                   relativePath != ".." &&
+                   !relativePath.StartsWith(".." + Path.DirectorySeparatorChar, comparison) &&
+                   !relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison);
         }
 
         // ===== Helpers =====
@@ -142,6 +156,8 @@ namespace MuseumServer.Controllers
 
                 ".doc" => "application/msword",
                 ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ".ppt" => "application/vnd.ms-powerpoint",
+                ".pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                 ".ppt" => "application/vnd.ms-powerpoint",
                 ".pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 
