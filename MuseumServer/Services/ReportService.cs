@@ -301,6 +301,8 @@ namespace MuseumServer.Services
                                 .Border(1)
                                 .BorderColor(QuestPDF.Helpers.Colors.Blue.Medium)
                                 .Padding(4)
+                                .AlignTop()
+                                .AlignLeft()
                                 .Text(exhibit.Description)
                                 .LineHeight(16);
                         }
