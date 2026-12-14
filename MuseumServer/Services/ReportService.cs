@@ -175,6 +175,115 @@ namespace MuseumServer.Services
             return pdf.GeneratePdf();
         }
 
+        public async Task<byte[]?> GenerateSingleExhibitReportAsync(int exhibitId)
+        {
+            var exhibit = await _context.Exhibits
+                .AsNoTracking()
+                .Include(e => e.Department)
+                .FirstOrDefaultAsync(e => e.ExhibitId == exhibitId);
+
+            if (exhibit == null)
+                return null;
+
+            byte[]? imageBytes = null;
+
+            if (!string.IsNullOrWhiteSpace(exhibit.ImagePath))
+            {
+                var imagePath = GetSafeWebRootPath(
+                    Path.Combine("exhibits", "images", exhibit.ImagePath));
+
+                if (imagePath != null && File.Exists(imagePath))
+                    imageBytes = await File.ReadAllBytesAsync(imagePath);
+            }
+
+            var generatedAt = DateTime.Now;
+
+            var pdf = PdfDocument.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(QuestPDF.Helpers.PageSizes.A4);
+                    page.Margin(35);
+                    page.DefaultTextStyle(x => x.FontSize(11));
+
+                    page.Header().Column(header =>
+                    {
+                        header.Item().Text("Карточка экспоната")
+                            .FontSize(20).Bold();
+                        header.Item().Text($"Сформировано: {generatedAt:dd.MM.yyyy HH:mm}")
+                            .FontSize(9)
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+                        header.Item().PaddingTop(8).LineHorizontal(1)
+                            .LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
+                    });
+
+                    page.Content().PaddingTop(18).Column(col =>
+                    {
+                        col.Spacing(12);
+
+                        col.Item().Text(exhibit.Name)
+                            .FontSize(18).Bold();
+
+                        col.Item().Text($"Инвентарный номер: {exhibit.ExhibitId}")
+                            .FontSize(10)
+                            .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
+
+                        if (imageBytes != null)
+                        {
+                            col.Item().AlignCenter()
+                                .MaxHeight(360)
+                                .Image(imageBytes)
+                                .FitArea();
+                        }
+
+                        col.Item().PaddingTop(5).Text("Основная информация")
+                            .FontSize(14).Bold();
+
+                        col.Item().Border(1)
+                            .BorderColor(QuestPDF.Helpers.Colors.Grey.Lighten2)
+                            .Padding(12).Column(info =>
+                            {
+                                info.Spacing(8);
+                                info.Item().Text(text =>
+                                {
+                                    text.Span("Отдел: ").Bold();
+                                    text.Span(exhibit.Department?.Name ?? "Без отдела");
+                                });
+                                info.Item().Text(text =>
+                                {
+                                    text.Span("Материалы: ").Bold();
+                                    text.Span(string.IsNullOrWhiteSpace(exhibit.Materials)
+                                        ? "Не указаны"
+                                        : exhibit.Materials);
+                                });
+                                info.Item().Text(text =>
+                                {
+                                    text.Span("Тип хранения: ").Bold();
+                                    text.Span(exhibit.IsPermanent ? "Постоянное" : "Временное");
+                                });
+                            });
+
+                        if (!string.IsNullOrWhiteSpace(exhibit.Description))
+                        {
+                            col.Item().PaddingTop(5).Text("Описание")
+                                .FontSize(14).Bold();
+                            col.Item().Text(exhibit.Description)
+                                .LineHeight(18);
+                        }
+                    });
+
+                    page.Footer().AlignCenter().Text(x =>
+                    {
+                        x.CurrentPageNumber();
+                        x.Span(" из ");
+                        x.TotalPages();
+                    });
+                });
+            });
+
+            return pdf.GeneratePdf();
+        }
+
         // ==================== DOCUMENTS ====================
 
         public async Task<byte[]> GenerateDocumentsReportAsync(DocumentsReportRequest request)
