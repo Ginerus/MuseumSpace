@@ -289,12 +289,6 @@ else
     {
         if (!Session.IsAdmin) return;
         var resource = CurrentPage switch { "articles" => "Document", "exhibits" => "Exhibit", "departments" => "Department", _ => "MediaFile" };
-        if (CurrentPage == "departments")
-        {
-            Error = "Удаление отдела доступно только после проверки, что в нём нет связанных материалов.";
-            return;
-        }
-
         try
         {
             using var response = await Api.SendJsonAsync(HttpMethod.Delete, $"{resource}/{id}");
