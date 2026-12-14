@@ -49,20 +49,20 @@ else
                 <div><strong>Museum Space</strong><span>Панель управления</span></div>
             </div>
             <div class="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-            <button class="@NavClass("overview")" @onclick='() => SelectPage("overview")'><span>⌂</span> Обзор</button>
-            <button class="@NavClass("search")" @onclick='() => SelectPage("search")'><span>⌕</span> Поиск</button>
+            <button class='@NavClass("overview")' @onclick='() => SelectPage("overview")'><span>⌂</span> Обзор</button>
+            <button class='@NavClass("search")' @onclick='() => SelectPage("search")'><span>⌕</span> Поиск</button>
             <div class="nav-caption">КОЛЛЕКЦИИ</div>
-            <button class="@NavClass("articles")" @onclick='() => SelectPage("articles")'><span>▤</span> Статьи</button>
-            <button class="@NavClass("exhibits")" @onclick='() => SelectPage("exhibits")'><span>◇</span> Экспонаты</button>
-            <button class="@NavClass("departments")" @onclick='() => SelectPage("departments")'><span>▦</span> Отделы</button>
-            <button class="@NavClass("images")" @onclick='() => SelectPage("images")'><span>▧</span> Изображения</button>
-            <button class="@NavClass("videos")" @onclick='() => SelectPage("videos")'><span>▷</span> Видео</button>
+            <button class='@NavClass("articles")' @onclick='() => SelectPage("articles")'><span>▤</span> Статьи</button>
+            <button class='@NavClass("exhibits")' @onclick='() => SelectPage("exhibits")'><span>◇</span> Экспонаты</button>
+            <button class='@NavClass("departments")' @onclick='() => SelectPage("departments")'><span>▦</span> Отделы</button>
+            <button class='@NavClass("images")' @onclick='() => SelectPage("images")'><span>▧</span> Изображения</button>
+            <button class='@NavClass("videos")' @onclick='() => SelectPage("videos")'><span>▷</span> Видео</button>
             <div class="nav-caption">АДМИНИСТРИРОВАНИЕ</div>
             @if (Session.IsAdmin)
             {
-                <button class="@NavClass("reports")" @onclick='() => SelectPage("reports")'><span>▥</span> Отчёты</button>
-                <button class="@NavClass("backups")" @onclick='() => SelectPage("backups")'><span>⤓</span> Резервные копии</button>
-                <button class="@NavClass("settings")" @onclick='() => SelectPage("settings")'><span>⚙</span> Настройки</button>
+                <button class='@NavClass("reports")' @onclick='() => SelectPage("reports")'><span>▥</span> Отчёты</button>
+                <button class='@NavClass("backups")' @onclick='() => SelectPage("backups")'><span>⤓</span> Резервные копии</button>
+                <button class='@NavClass("settings")' @onclick='() => SelectPage("settings")'><span>⚙</span> Настройки</button>
             }
             <div class="sidebar-bottom">
                 <div class="user-chip"><div class="avatar">@((Session.IsAdmin ? "A" : "G"))</div><div><strong>@(Session.IsAdmin ? "Администратор" : "Гость")</strong><span>Активная сессия</span></div></div>
