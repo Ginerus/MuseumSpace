@@ -959,6 +959,7 @@ else
         SuccessMessage = "";
         try
         {
+            var wasEditing = IsEditing;
             var method = IsEditing ? HttpMethod.Put : HttpMethod.Post;
             if (IsEditing) endpoint += "/" + EditingId;
             using var result = await Api.SendFormAsync(method, endpoint, fields, SelectedFile, fileField);
@@ -966,7 +967,7 @@ else
             IsEditing = false;
             EditingId = 0;
             NewFilePreviewUrl = "";
-            SuccessMessage = IsEditing ? "Изменения сохранены." : "Запись добавлена.";
+            SuccessMessage = wasEditing ? "Изменения сохранены." : "Запись добавлена.";
             await LoadCatalog();
         }
         catch (Exception ex) { CreateError = ex.Message; }
@@ -986,6 +987,7 @@ else
         var resource = CurrentPage switch { "articles" => "Document", "exhibits" => "Exhibit", "departments" => "Department", _ => "MediaFile" };
         Busy = true;
         Error = "";
+        SuccessMessage = "";
         try
         {
             using var response = await Api.SendJsonAsync(HttpMethod.Delete, $"{resource}/{id}");
@@ -1391,6 +1393,7 @@ else
         if (!Session.IsAdmin || Busy) return;
         Busy = true;
         Error = "";
+        SuccessMessage = "";
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Post, differential ? "Backup/differential" : "Backup/full");
@@ -1420,6 +1423,7 @@ else
     {
         if (!await JS.InvokeAsync<bool>("confirm", $"Удалить резервную копию {baseName}?")) return;
         Busy = true;
+        SuccessMessage = "";
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Delete, "Backup/" + Uri.EscapeDataString(baseName));
