@@ -225,11 +225,6 @@ public sealed class WebApiClient
             base.Dispose(disposing);
         }
 
-        public override async ValueTask DisposeAsync()
-        {
-            await _inner.DisposeAsync();
-            await base.DisposeAsync();
-        }
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string endpoint)
