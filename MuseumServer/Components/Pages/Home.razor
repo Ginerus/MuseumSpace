@@ -731,7 +731,6 @@ else
             var endpoint = page switch
             {
                 "exhibits" => $"Exhibit/thumbnail/{item.Id}",
-                "departments" => $"Department/image/{item.Id}",
                 "images" or "videos" => $"MediaFile/stream/{item.Id}?size=thumb",
                 _ => null
             };
