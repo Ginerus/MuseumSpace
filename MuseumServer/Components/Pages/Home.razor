@@ -431,8 +431,8 @@ else
     private string FileAccept => CurrentPage switch
     {
         "articles" => ".pdf,.doc,.docx,.txt,.md,.ppt,.pptx",
-        "exhibits" or "departments" or "images" => ".png,.jpg,.jpeg,.gif,.webp",
-        "videos" => ".mp4,.mov,.avi,.mkv,.webm",
+        "exhibits" or "departments" or "images" => ".png,.jpg,.jpeg,.gif",
+        "videos" => ".mp4,.mov,.avi",
         _ => ""
     };
 
