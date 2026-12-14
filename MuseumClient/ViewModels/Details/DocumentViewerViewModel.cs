@@ -228,9 +228,10 @@ namespace MuseumClient.ViewModels.Details
 
                 Status = "";
             }
-            catch
+            catch (Exception ex)
             {
-                Status = "Ошибка загрузки документа";
+                LogLoadException(ex);
+                Status = $"Ошибка загрузки документа: {ex.Message}";
             }
             finally
             {
@@ -318,8 +319,22 @@ namespace MuseumClient.ViewModels.Details
 
                         try
                         {
-                            WordToPdfConverter.Convert(inputPath, previewPath);
+                            Status = "Преобразование документа в PDF...";
+
+                            await Task.Run(() =>
+                                WordToPdfConverter.Convert(inputPath, previewPath));
+
+                            if (!File.Exists(previewPath) || new FileInfo(previewPath).Length == 0)
+                                throw new InvalidDataException("Конвертер не создал PDF-файл.");
+
                             LocalPdfPath = previewPath;
+                        }
+                        catch
+                        {
+                            if (File.Exists(previewPath))
+                                File.Delete(previewPath);
+
+                            throw;
                         }
                         finally
                         {
@@ -336,6 +351,31 @@ namespace MuseumClient.ViewModels.Details
                 default:
                     Text = "Формат откроется через внешнее приложение";
                     break;
+            }
+        }
+
+        private static void LogLoadException(Exception exception)
+        {
+            try
+            {
+                var logDirectory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "MuseumSpace",
+                    "Logs");
+
+                Directory.CreateDirectory(logDirectory);
+
+                var logPath = Path.Combine(logDirectory, "document-viewer.log");
+                var entry =
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}]{Environment.NewLine}" +
+                    $"{exception}{Environment.NewLine}" +
+                    $"{new string('-', 80)}{Environment.NewLine}";
+
+                File.AppendAllText(logPath, entry, Encoding.UTF8);
+            }
+            catch
+            {
+                // Ошибка записи журнала не должна скрывать исходную ошибку загрузки.
             }
         }
 
