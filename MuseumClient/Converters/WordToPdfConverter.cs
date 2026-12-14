@@ -40,7 +40,13 @@ namespace MuseumClient.Services
 
                 stage = "преобразование в PDF";
                 stageTimer.Restart();
-                var converter = new DocToPDFConverter();
+
+                using var converter = new DocToPDFConverter();
+
+                // Не обрабатываем AlternateChunks, если документ не содержит
+                // встроенных документов Word/HTML-фрагментов.
+                converter.Settings.EnableAlternateChunks = false;
+
                 pdfDocument = converter.ConvertToPDF(wordDocument);
                 convertDuration = stageTimer.Elapsed;
 
