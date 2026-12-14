@@ -292,6 +292,15 @@ else
                     }
                     @if (Busy) { <div class="alert">Формирование PDF. Пожалуйста, подождите...</div> }
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    @if (!string.IsNullOrWhiteSpace(ReportPdfUrl))
+                    {
+                        <article class="panel report-preview-panel">
+                            <div class="page-heading"><div><div class="eyebrow">ПРЕДПРОСМОТР</div><h2>PDF-отчёт</h2><p class="muted">@ReportPdfName</p></div>
+                                <div class="toolbar-actions"><button class="primary-button compact" @onclick="DownloadReportPdf">Скачать PDF</button><button class="secondary-button" @onclick="CloseReportPreview">Закрыть</button></div>
+                            </div>
+                            <iframe class="document-preview" src="@ReportPdfUrl" title="Предпросмотр PDF-отчёта"></iframe>
+                        </article>
+                    }
                 }
                 else if (CurrentPage == "backups")
                 {
@@ -408,6 +417,8 @@ else
     private TimeOnly BackupDifferentialTime = new(3, 0);
     private int BackupRetentionDays = 30;
     private string SelectedReportKind = "";
+    private string ReportPdfUrl = "";
+    private string ReportPdfName = "";
     private string ReportLimitText = "";
     private bool ReportCompact = true;
     private bool ReportIncludeImages;
@@ -1371,12 +1382,31 @@ else
         SuccessMessage = "";
         try
         {
-            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/{endpoint}", Session.Token,
-                $"museumspace_{kind}_{DateTime.Now:yyyyMMdd_HHmm}.pdf", "application/pdf", "POST", payload);
-            SuccessMessage = "PDF-отчёт подготовлен и скачан.";
+            await CloseReportPreview();
+            ReportPdfName = $"museumspace_{kind}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+            ReportPdfUrl = await JS.InvokeAsync<string>(
+                "museumSpaceFetchObjectUrl", $"api/{endpoint}", Session.Token, "application/pdf", "POST", payload);
+            SuccessMessage = "PDF-отчёт сформирован. Он открыт в окне предпросмотра.";
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
+    }
+
+    private async Task DownloadReportPdf()
+    {
+        if (!string.IsNullOrWhiteSpace(ReportPdfUrl))
+            await JS.InvokeVoidAsync("museumSpaceDownloadObjectUrl", ReportPdfUrl, ReportPdfName);
+    }
+
+    private async Task CloseReportPreview()
+    {
+        if (!string.IsNullOrWhiteSpace(ReportPdfUrl))
+        {
+            try { await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", ReportPdfUrl); }
+            catch { }
+        }
+        ReportPdfUrl = "";
+        ReportPdfName = "";
     }
 
     private async Task LoadBackups()
@@ -1651,7 +1681,11 @@ else
         Error = "";
         SuccessMessage = "";
         CatalogPage = 1;
-        if (page != "reports") SelectedReportKind = "";
+        if (page != "reports")
+        {
+            SelectedReportKind = "";
+            if (!string.IsNullOrWhiteSpace(ReportPdfUrl)) await CloseReportPreview();
+        }
         if (IsCatalogPage) await LoadCatalog();
         else if (page == "backups") await LoadBackups();
         else if (page == "settings") await LoadSettings();
