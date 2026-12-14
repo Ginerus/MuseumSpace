@@ -257,15 +257,13 @@ else
                             {
                                 <div class="field"><label>Максимальное количество записей (пусто — без ограничения)</label><input type="number" min="1" @bind="ReportLimitText" placeholder="Все записи" /></div>
                             }
-                            @if (SelectedReportKind is "exhibits" or "documents" or "images" or "videos" or "combined")
-                            {
-                                <label class="check-field"><input type="checkbox" @bind="ReportCompact" /> Компактное оформление</label>
-                            }
-                            @if (SelectedReportKind is "exhibits" or "images")
-                            {
-                                <label class="check-field"><input type="checkbox" @bind="ReportIncludeImages" /> Включать изображения</label>
-                            }
-                            @if (SelectedReportKind == "statistics" || SelectedReportKind == "combined")
+                            @if (SelectedReportKind == "exhibits") { <label class="check-field"><input type="checkbox" @bind="ExhibitsCompact" /> Компактное оформление</label><label class="check-field"><input type="checkbox" @bind="ExhibitsIncludeImages" /> Включать изображения экспонатов</label> }
+                            @if (SelectedReportKind == "documents") { <label class="check-field"><input type="checkbox" @bind="DocumentsCompact" /> Компактное оформление</label> }
+                            @if (SelectedReportKind == "images") { <label class="check-field"><input type="checkbox" @bind="ImagesCompact" /> Компактное оформление</label><label class="check-field"><input type="checkbox" @bind="ImagesIncludeImages" /> Включать изображения</label> }
+                            @if (SelectedReportKind == "videos") { <label class="check-field"><input type="checkbox" @bind="VideosCompact" /> Компактное оформление</label> }
+                            @if (SelectedReportKind == "combined") { <label class="check-field"><input type="checkbox" @bind="CombinedCompact" /> Компактное оформление</label> }
+                            @if (ReportTotalCount.HasValue) { <div class="detail-meta">Всего записей: <strong>@ReportTotalCount.Value.ToString("N0")</strong></div> }
+                            @if (SelectedReportKind == "statistics" || (SelectedReportKind == "combined" && CombinedIncludeStatistics))
                             {
                                 <div class="report-check-grid">
                                     @if (SelectedReportKind == "combined")
@@ -276,8 +274,8 @@ else
                                         <label class="check-field"><input type="checkbox" @bind="CombinedIncludeVideos" /> Раздел «Видео»</label>
                                         <label class="check-field"><input type="checkbox" @bind="CombinedIncludeStatistics" /> Раздел «Статистика»</label>
                                         <label class="check-field"><input type="checkbox" @bind="CombinedIncludeLogs" /> Раздел «Журнал действий»</label>
-                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeThumbnails" /> Миниатюры изображений</label>
-                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeExhibitImages" /> Изображения экспонатов</label>
+                                        @if (CombinedIncludeImagesSection) { <label class="check-field"><input type="checkbox" @bind="CombinedIncludeThumbnails" /> Миниатюры изображений</label> }
+                                        @if (CombinedIncludeExhibits) { <label class="check-field"><input type="checkbox" @bind="CombinedIncludeExhibitImages" /> Изображения экспонатов</label> }
                                     }
                                     <label class="check-field"><input type="checkbox" @bind="StatIncludeDepartments" /> Учитывать отделы</label>
                                     <label class="check-field"><input type="checkbox" @bind="StatIncludeExhibits" /> Учитывать экспонаты</label>
@@ -1305,12 +1303,31 @@ else
 
     private void CloseReportOptions() => SelectedReportKind = "";
 
-    private void SelectReport(string kind)
+    private async Task SelectReport(string kind)
     {
         SelectedReportKind = kind;
         ReportLimitText = "";
-        ReportIncludeImages = kind == "images";
+        ReportTotalCount = null;
         Error = "";
+        var endpoint = kind switch
+        {
+            "exhibits" => "Exhibit/count",
+            "documents" => "Document/count",
+            "images" => "Report/images/count",
+            "videos" => "Report/videos/count",
+            "logs" => "Report/logs/count",
+            _ => null
+        };
+        if (endpoint == null) return;
+        Busy = true;
+        try
+        {
+            using var json = await Api.GetJsonAsync(endpoint);
+            if (json.RootElement.TryGetProperty("count", out var count))
+                ReportTotalCount = count.GetInt32();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
     }
 
     private async Task GenerateReport(string kind)
@@ -1352,18 +1369,18 @@ else
 
         object payload = kind switch
         {
-            "exhibits" => new { limit, compact = ReportCompact, includeImages = ReportIncludeImages },
-            "documents" => new { limit, compact = ReportCompact },
-            "images" => new { limit, compact = ReportCompact, includeImages = ReportIncludeImages },
-            "videos" => new { limit, compact = ReportCompact },
+            "exhibits" => new { limit, compact = ExhibitsCompact, includeImages = ExhibitsIncludeImages },
+            "documents" => new { limit, compact = DocumentsCompact },
+            "images" => new { limit, compact = ImagesCompact, includeImages = ImagesIncludeImages },
+            "videos" => new { limit, compact = VideosCompact },
             "statistics" => statistics,
             "logs" => new { limit },
             _ => new
             {
-                exhibits = CombinedIncludeExhibits ? new { limit, compact = ReportCompact, includeImages = CombinedIncludeExhibitImages } : null,
-                documents = CombinedIncludeDocuments ? new { limit, compact = ReportCompact } : null,
-                images = CombinedIncludeImagesSection ? new { limit, compact = ReportCompact, includeImages = CombinedIncludeThumbnails } : null,
-                videos = CombinedIncludeVideos ? new { limit, compact = ReportCompact } : null,
+                exhibits = CombinedIncludeExhibits ? new { limit, compact = CombinedCompact, includeImages = CombinedIncludeExhibitImages } : null,
+                documents = CombinedIncludeDocuments ? new { limit, compact = CombinedCompact } : null,
+                images = CombinedIncludeImagesSection ? new { limit, compact = CombinedCompact, includeImages = CombinedIncludeThumbnails } : null,
+                videos = CombinedIncludeVideos ? new { limit, compact = CombinedCompact } : null,
                 statistics = CombinedIncludeStatistics ? statistics : null,
                 logs = CombinedIncludeLogs ? new { limit } : null
             }
