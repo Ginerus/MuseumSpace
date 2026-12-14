@@ -22,9 +22,13 @@
 
             <Grid>
 
-                <Image Source="{Binding Image}"
+                <Image x:Name="ExhibitImage"
+                       Source="{Binding Image}"
                        Stretch="Uniform"
-                       Margin="10"/>
+                       Margin="10"
+                       Cursor="Hand"
+                       ToolTip="Нажмите, чтобы открыть изображение на весь экран"
+                       MouseLeftButtonUp="ExhibitImage_MouseLeftButtonUp"/>
 
             </Grid>
 
