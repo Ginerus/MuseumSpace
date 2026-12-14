@@ -1,81 +1,133 @@
-﻿using System.Windows;
+﻿using MuseumClient.ViewModels.Details;
+using System;
+using System.ComponentModel;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace MuseumClient.Views.Details
 {
     /// <summary>
-    /// Логика взаимодействия для ExhibitViewerView.xaml
+    /// Просмотр изображения экспоната с масштабированием и полноэкранным режимом.
     /// </summary>
     public partial class ExhibitViewerView : UserControl
     {
+        private ExhibitViewerViewModel? _viewModel;
+        private Window? _fullscreenWindow;
+        private WindowState _savedState;
+        private WindowStyle _savedStyle;
+        private ResizeMode _savedResize;
+        private bool _savedTopmost;
+        private double _scale = 1.0;
+
         public ExhibitViewerView()
         {
             InitializeComponent();
+
+            DataContextChanged += OnDataContextChanged;
+            Loaded += (_, _) => Focus();
+            Unloaded += (_, _) => LeaveFullscreen();
         }
 
-        private void ExhibitImage_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
-            if (ExhibitImage.Source is not BitmapSource image)
+            if (_viewModel != null)
+                _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+
+            _viewModel = e.NewValue as ExhibitViewerViewModel;
+
+            if (_viewModel != null)
+                _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        }
+
+        private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(ExhibitViewerViewModel.IsCinemaMode))
                 return;
 
-            var fullScreenWindow = new Window
-            {
-                Title = "Изображение экспоната",
-                WindowStyle = WindowStyle.None,
-                WindowState = WindowState.Maximized,
-                ResizeMode = ResizeMode.NoResize,
-                Background = Brushes.Black,
-                ShowInTaskbar = false,
-                Owner = Window.GetWindow(this),
-                Content = CreateFullScreenContent(image)
-            };
+            if (_viewModel?.IsCinemaMode == true)
+                EnterFullscreen();
+            else
+                LeaveFullscreen();
+        }
 
-            fullScreenWindow.KeyDown += (_, args) =>
-            {
-                if (args.Key == Key.Escape)
-                    fullScreenWindow.Close();
-            };
+        private void EnterFullscreen()
+        {
+            if (_fullscreenWindow != null)
+                return;
 
-            fullScreenWindow.ShowDialog();
+            var window = Window.GetWindow(this);
+            if (window == null)
+                return;
+
+            _fullscreenWindow = window;
+            _savedState = window.WindowState;
+            _savedStyle = window.WindowStyle;
+            _savedResize = window.ResizeMode;
+            _savedTopmost = window.Topmost;
+
+            window.WindowState = WindowState.Normal;
+            window.WindowStyle = WindowStyle.None;
+            window.ResizeMode = ResizeMode.NoResize;
+            window.Topmost = true;
+            window.WindowState = WindowState.Maximized;
+
+            Focus();
+        }
+
+        private void LeaveFullscreen()
+        {
+            var window = _fullscreenWindow;
+            _fullscreenWindow = null;
+
+            if (_viewModel?.IsCinemaMode == true)
+                _viewModel.IsCinemaMode = false;
+
+            if (window == null)
+                return;
+
+            window.Topmost = _savedTopmost;
+            window.WindowStyle = _savedStyle;
+            window.ResizeMode = _savedResize;
+            window.WindowState = _savedState;
+        }
+
+        private void ExhibitImage_MouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            SetScale(_scale * (e.Delta > 0 ? 1.2 : 1 / 1.2));
             e.Handled = true;
         }
 
-        private static UIElement CreateFullScreenContent(ImageSource image)
+        private void SetScale(double value)
         {
-            var grid = new Grid();
+            _scale = Math.Clamp(value, 0.25, 10.0);
+            ImageScale.ScaleX = _scale;
+            ImageScale.ScaleY = _scale;
+            ZoomText.Text = $"{Math.Round(_scale * 100)}%";
+        }
 
-            grid.Children.Add(new Image
+        private void ZoomIn_Click(object sender, RoutedEventArgs e) => SetScale(_scale * 1.25);
+        private void ZoomOut_Click(object sender, RoutedEventArgs e) => SetScale(_scale / 1.25);
+        private void Fit_Click(object sender, RoutedEventArgs e) => SetScale(1.0);
+        private void ActualSize_Click(object sender, RoutedEventArgs e) => SetScale(1.0);
+
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            base.OnPreviewKeyDown(e);
+
+            if (_viewModel == null)
+                return;
+
+            if (e.Key == Key.Escape && _viewModel.IsCinemaMode)
             {
-                Source = image,
-                Stretch = Stretch.Uniform,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch
-            });
-
-            var closeButton = new Button
+                _viewModel.IsCinemaMode = false;
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F || e.Key == Key.F11)
             {
-                Content = "✕",
-                Width = 42,
-                Height = 42,
-                FontSize = 20,
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromArgb(150, 45, 45, 45)),
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(20)
-            };
-
-            closeButton.Click += (sender, args) =>
-                Window.GetWindow(grid)?.Close();
-
-            grid.Children.Add(closeButton);
-
-            return grid;
+                _viewModel.IsCinemaMode = !_viewModel.IsCinemaMode;
+                e.Handled = true;
+            }
         }
     }
 }
