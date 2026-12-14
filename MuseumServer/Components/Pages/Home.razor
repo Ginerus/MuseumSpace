@@ -1063,7 +1063,8 @@ else
                 var permanent = data.TryGetProperty("isPermanent", out var permanentValue) && permanentValue.GetBoolean();
                 if (requestedPage == "articles" && !string.IsNullOrWhiteSpace(fileType))
                 {
-                    SelectedDetailMeta = "Формат: " + fileType;
+                    SelectedDetailMeta = "Формат: " + fileType +
+                        (string.IsNullOrWhiteSpace(item.Subtitle) ? "" : " · " + item.Subtitle);
                     if (fileType is "ppt" or "pptx")
                     {
                         PendingPresentationEndpoint = $"api/Document/stream/{item.Id}";
@@ -1123,8 +1124,12 @@ else
                         SelectedDetailDescription = textContent;
                     }
                 }
-                if (requestedPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
-                if (requestedPage is "images" or "videos") SelectedDetailMeta = mediaType == "video" ? "Видеоматериал" : "Изображение";
+                if (requestedPage == "exhibits")
+                    SelectedDetailMeta = (permanent ? "Постоянная экспозиция" : "Временная экспозиция") +
+                        (string.IsNullOrWhiteSpace(item.Subtitle) ? "" : " · " + item.Subtitle);
+                if (requestedPage is "images" or "videos")
+                    SelectedDetailMeta = (mediaType == "video" ? "Видеоматериал" : "Изображение") +
+                        (string.IsNullOrWhiteSpace(item.Subtitle) ? "" : " · " + item.Subtitle);
                 if (requestedPage == "videos")
                 {
                     SelectedVideoProcessing = data.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
