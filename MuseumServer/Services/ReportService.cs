@@ -79,7 +79,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                     page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                     page.Header().Column(col =>
@@ -229,7 +229,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                     page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                     page.Header().Column(header =>
@@ -357,7 +357,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                     page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                     page.Header().Column(col =>
@@ -474,7 +474,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                     page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                     page.Header().Column(col =>
@@ -602,7 +602,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                     page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                     page.Header().Column(col =>
@@ -704,7 +704,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                     page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                     page.Header().Column(col =>
@@ -828,7 +828,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                     page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                     page.Header().Column(col =>
@@ -994,7 +994,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                     page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                     page.Content().AlignCenter().AlignMiddle().Column(col =>
@@ -1021,7 +1021,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                         page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                         page.Header().Column(col =>
@@ -1133,7 +1133,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                         page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                         page.Header().Column(col =>
@@ -1215,7 +1215,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                         page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                         page.Header().Column(col =>
@@ -1323,7 +1323,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                         page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                         page.Header().Column(col =>
@@ -1403,7 +1403,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                         page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                         page.Header().Column(col =>
@@ -1509,7 +1509,7 @@ namespace MuseumServer.Services
                     page.MarginBottom(56.7f);
                         page.DefaultTextStyle(x => x
                         .FontFamily("Times New Roman", "Liberation Serif", "Lato")
-                        
+                        .FontSize(12)
                         .LineHeight(1.25f));
 
                         page.Header().Column(col =>
