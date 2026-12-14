@@ -1094,14 +1094,11 @@ else
                             "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
                         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
                         var pipeline = new Markdig.MarkdownPipelineBuilder()
-                            .DisableHtml()
-                            .UsePipeTables()
-                            .UseTaskLists()
-                            .UseEmphasisExtras()
-                            .UseAutoLinks()
-                            .UseReferralLinks(new[] { "nofollow", "noopener", "noreferrer" })
+                            .UseAdvancedExtensions()
                             .Build();
-                        SelectedMarkdownHtml = new MarkupString(Markdig.Markdown.ToHtml(markdown, pipeline));
+                        var renderedMarkdown = Markdig.Markdown.ToHtml(markdown, pipeline);
+                        var sanitizer = new Ganss.Xss.HtmlSanitizer();
+                        SelectedMarkdownHtml = new MarkupString(sanitizer.Sanitize(renderedMarkdown));
                         SelectedIsMarkdown = true;
                     }
                     else if (fileType == "txt")
