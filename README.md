@@ -169,16 +169,37 @@ dotnet run --project MuseumServer --urls "http://0.0.0.0:5028"
 pwsh tools/build-release.ps1 -Version 1.2.0
 ```
 
+## Веб-клиент
+
+В экспериментальной ветке `feature/web-client` сервер дополнен встроенным веб-клиентом на Blazor Server. После запуска MuseumServer откройте корневой адрес сервера (например, `http://localhost:5028/`). Swagger API остаётся доступен по адресу `/swagger`.
+
+Веб-клиент использует те же API и роли `guest` / `admin`, что и WPF-клиент. Поддерживаются каталоги, поиск, просмотр документов и презентаций, HLS-видео, отчёты, резервные копии и настройки.
+
+Если сервер работает за нестандартным прокси или не удаётся автоматически определить локальный адрес API, задайте необязательный параметр в `appsettings.json`:
+
+```json
+{
+  "WebClient": {
+    "ApiBaseUrl": "http://127.0.0.1:5028/"
+  }
+}
+```
+
+Просмотр HLS-видео и презентаций PowerPoint использует внешние CDN, поэтому браузеру нужен доступ к интернету для загрузки соответствующих библиотек. DOC/DOCX преобразуются сервером в PDF для просмотра в браузере.
+
 ## Структура репозитория
 
 ```
 MuseumSpace/
 ├── MuseumClient/        # WPF-клиент (Views, ViewModels, Services, Assets)
-├── MuseumServer/        # ASP.NET Core API (Controllers, Services, Tools/ffmpeg)
+├── MuseumServer/        # ASP.NET Core API и Blazor Server веб-клиент
+│   ├── Components/      # Blazor-интерфейс
+│   ├── Web/             # сессия и API-клиент веб-интерфейса
+│   └── wwwroot/         # CSS, JS и просмотрщик презентаций
 ├── MuseumUpdater/       # утилита обновления
 ├── Shared/              # UpdateManifest.cs
 ├── tools/               # build-release.ps1
-├── .github/workflows/   # release-client.yml, release-server.yml, release-server.yml
+├── .github/workflows/   # release-client.yml, release-server.yml
 ├── Server.sql           # схема и начальные данные БД
 └── MuseumClientServerApp.sln
 ```
@@ -186,7 +207,7 @@ MuseumSpace/
 ## Стек
 
 **Клиент:** WPF, MVVM, HandyControl, MahApps.Metro.IconPacks, Microsoft.Xaml.Behaviors, WebView2, Markdig, Syncfusion DocIO / DocToPDFConverter.
-**Сервер:** ASP.NET Core 8, Entity Framework Core (SQL Server), BCrypt.Net, QuestPDF, SkiaSharp, Swashbuckle, ffmpeg.
+**Сервер:** ASP.NET Core 8, Blazor Server, Entity Framework Core (SQL Server), BCrypt.Net, QuestPDF, SkiaSharp, Syncfusion DocIORenderer, Markdig, HtmlSanitizer, Swashbuckle, ffmpeg.
 
 ## API
 
@@ -196,7 +217,7 @@ MuseumSpace/
 |---|---|
 | `Session` | Регистрация сессии (`guest` / `admin`), проверка токена |
 | `Department`, `Exhibit` | CRUD, счётчики, изображения и миниатюры |
-| `Document`, `MediaFile` | CRUD, счётчики, потоковая отдача |
+| `Document`, `MediaFile` | CRUD, счётчики, потоковая отдача; DOC/DOCX preview через `GET /api/Document/preview/{id}` |
 | `MuseumInfo` | Описание музея, смена пароля |
 | `Backup` | Настройки, полные и дифференциальные копии, восстановление, скачивание |
 | `Search` | Глобальный поиск и подсказки (`GET /api/Search`, `GET /api/Search/suggestions`) |
