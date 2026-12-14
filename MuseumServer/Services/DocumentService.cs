@@ -133,6 +133,11 @@ namespace MuseumServer.Services
             var document = await _context.Documents.FindAsync(id);
             if (document == null) return false;
 
+            // Сначала фиксируем удаление записи. Если БД отклонит операцию,
+            // исходный файл останется на месте.
+            _context.Documents.Remove(document);
+            await _context.SaveChangesAsync();
+
             if (!string.IsNullOrEmpty(document.FilePath))
             {
                 var folder = Path.GetDirectoryName(document.FilePath);
@@ -141,9 +146,6 @@ namespace MuseumServer.Services
                 if (folder != null && fileName != null)
                     await _fileService.DeleteFileAsync(folder, fileName);
             }
-
-            _context.Documents.Remove(document);
-            await _context.SaveChangesAsync();
 
             return true;
         }
