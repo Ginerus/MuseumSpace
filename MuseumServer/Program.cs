@@ -17,6 +17,11 @@ namespace MuseumServer
 
             var builder = WebApplication.CreateBuilder(args);
 
+            var syncfusionLicenseKey = builder.Configuration["Syncfusion:LicenseKey"]
+                ?? Environment.GetEnvironmentVariable("SYNCFUSION_LICENSE_KEY");
+            if (!string.IsNullOrWhiteSpace(syncfusionLicenseKey))
+                Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(syncfusionLicenseKey);
+
             builder.WebHost.ConfigureKestrel(options =>
             {
                 options.Limits.MaxRequestBodySize = 500 * 1024 * 1024;
