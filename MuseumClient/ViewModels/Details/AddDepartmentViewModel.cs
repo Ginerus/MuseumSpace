@@ -199,9 +199,7 @@ namespace MuseumClient.ViewModels.Details
 
                 if (!string.IsNullOrEmpty(SelectedImagePath))
                 {
-                    var bytes = await File.ReadAllBytesAsync(SelectedImagePath);
-
-                    var file = new ByteArrayContent(bytes);
+                    var file = new StreamContent(File.OpenRead(SelectedImagePath));
 
                     var extension = Path.GetExtension(SelectedImagePath).ToLower();
 
