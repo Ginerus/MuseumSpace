@@ -309,17 +309,24 @@ namespace MuseumClient.ViewModels.Details
                         var extension = FileType.Equals("doc", StringComparison.OrdinalIgnoreCase)
                             ? ".doc"
                             : ".docx";
-                        var path = Path.Combine(Path.GetTempPath(), $"{TempBaseName}{extension}");
-                        File.WriteAllBytes(path, _rawFile!);
 
-                        var html = extension == ".doc"
-                            ? DocxToHtmlConverter.ConvertLegacyDoc(path)
-                            : DocxToHtmlConverter.Convert(path);
+                        var uniqueName = $"{TempBaseName}_{Guid.NewGuid():N}";
+                        var inputPath = Path.Combine(Path.GetTempPath(), $"{uniqueName}{extension}");
+                        var previewPath = Path.Combine(Path.GetTempPath(), $"{uniqueName}_preview.pdf");
 
-                        var htmlPath = Path.Combine(Path.GetTempPath(), $"{TempBaseName}.html");
-                        File.WriteAllText(htmlPath, html, Encoding.UTF8);
+                        File.WriteAllBytes(inputPath, bytes);
 
-                        HtmlPath = new Uri(htmlPath).AbsoluteUri;
+                        try
+                        {
+                            WordToPdfConverter.Convert(inputPath, previewPath);
+                            LocalPdfPath = previewPath;
+                        }
+                        finally
+                        {
+                            if (File.Exists(inputPath))
+                                File.Delete(inputPath);
+                        }
+
                         break;
                     }
                 case "ppt":
