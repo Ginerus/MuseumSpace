@@ -956,6 +956,7 @@ else
 
         Busy = true;
         CreateError = "";
+        SuccessMessage = "";
         try
         {
             var method = IsEditing ? HttpMethod.Put : HttpMethod.Post;
@@ -965,6 +966,7 @@ else
             IsEditing = false;
             EditingId = 0;
             NewFilePreviewUrl = "";
+            SuccessMessage = IsEditing ? "Изменения сохранены." : "Запись добавлена.";
             await LoadCatalog();
         }
         catch (Exception ex) { CreateError = ex.Message; }
@@ -979,15 +981,19 @@ else
 
     private async Task DeleteCatalogItem(int id)
     {
-        if (!Session.IsAdmin) return;
+        if (!Session.IsAdmin || Busy) return;
         if (!await JS.InvokeAsync<bool>("confirm", "Удалить выбранную запись? Это действие нельзя отменить.")) return;
         var resource = CurrentPage switch { "articles" => "Document", "exhibits" => "Exhibit", "departments" => "Department", _ => "MediaFile" };
+        Busy = true;
+        Error = "";
         try
         {
             using var response = await Api.SendJsonAsync(HttpMethod.Delete, $"{resource}/{id}");
+            SuccessMessage = "Запись удалена.";
             await LoadCatalog();
         }
         catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
     }
 
     private static int ReadInt(JsonElement element, params string[] names)
@@ -1356,6 +1362,7 @@ else
         {
             await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/{endpoint}", Session.Token,
                 $"museumspace_{kind}_{DateTime.Now:yyyyMMdd_HHmm}.pdf", "application/pdf", "POST", payload);
+            SuccessMessage = "PDF-отчёт подготовлен и скачан.";
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
@@ -1387,6 +1394,7 @@ else
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Post, differential ? "Backup/differential" : "Backup/full");
+            SuccessMessage = differential ? "Дифференциальная копия создана." : "Полная резервная копия создана.";
             await LoadBackups();
         }
         catch (Exception ex) { Error = ex.Message; }
@@ -1415,6 +1423,7 @@ else
         try
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Delete, "Backup/" + Uri.EscapeDataString(baseName));
+            SuccessMessage = "Резервная копия удалена.";
             await LoadBackups();
         }
         catch (Exception ex) { Error = ex.Message; }
