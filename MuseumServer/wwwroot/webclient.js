@@ -43,7 +43,9 @@ window.museumSpaceLoadPresentation = (iframe, base64) => {
 
 window.museumSpaceHlsInstances = new WeakMap();
 window.museumSpacePlayHls = (video, id, token) => {
-    if (!video || !window.Hls || !window.Hls.isSupported()) return false;
+    if (!video) return "unsupported";
+    if (!window.Hls) return "missing";
+    if (!window.Hls.isSupported()) return "unsupported";
     window.museumSpaceStopHls(video);
     const status = document.getElementById("video-playback-status");
     if (status) status.textContent = "Подключение к видеопотоку…";
@@ -66,7 +68,7 @@ window.museumSpacePlayHls = (video, id, token) => {
         else hls.destroy();
     });
     window.museumSpaceHlsInstances.set(video, hls);
-    return true;
+    return "started";
 };
 window.museumSpaceStopHls = video => {
     if (!video) return;
