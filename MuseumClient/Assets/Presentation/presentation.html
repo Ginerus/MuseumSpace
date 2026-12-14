@@ -107,6 +107,9 @@ function setPresent(active){
     document.body.classList.remove('screen-black','screen-white');
     setLaser(false);
     setPen(false);
+  }else{
+    setLaser(laserEnabled);
+    setPen(penEnabled);
   }
   hostMessage(active?'presentation:active':'presentation:inactive');
   resizeInk();
