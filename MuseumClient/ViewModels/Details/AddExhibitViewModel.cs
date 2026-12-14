@@ -225,7 +225,7 @@ namespace MuseumClient.ViewModels.Details
 
 
 
-        private bool _isPermanent;
+        private bool _isPermanent = true;
 
         public bool IsPermanent
         {
