@@ -1059,7 +1059,14 @@ else
                     {
                         var markdown = await JS.InvokeAsync<string>(
                             "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
-                        var pipeline = new Markdig.MarkdownPipelineBuilder().DisableHtml().UseAdvancedExtensions().Build();
+                        var pipeline = new Markdig.MarkdownPipelineBuilder()
+                            .DisableHtml()
+                            .UsePipeTables()
+                            .UseTaskLists()
+                            .UseEmphasisExtras()
+                            .UseAutoLinks()
+                            .UseReferralLinks("nofollow", "noopener", "noreferrer")
+                            .Build();
                         SelectedMarkdownHtml = new MarkupString(Markdig.Markdown.ToHtml(markdown, pipeline));
                         SelectedIsMarkdown = true;
                     }
