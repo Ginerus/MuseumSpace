@@ -96,7 +96,11 @@ public sealed class WebApiClient
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string endpoint)
     {
-        var request = new HttpRequestMessage(method, endpoint.TrimStart('/'));
+        var normalizedEndpoint = endpoint.TrimStart('/');
+        if (!normalizedEndpoint.StartsWith("api/", StringComparison.OrdinalIgnoreCase))
+            normalizedEndpoint = "api/" + normalizedEndpoint;
+
+        var request = new HttpRequestMessage(method, normalizedEndpoint);
         if (_session.IsAuthenticated)
             request.Headers.TryAddWithoutValidation("token", _session.Token);
         return request;
