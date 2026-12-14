@@ -251,7 +251,7 @@ else
                     @if (!string.IsNullOrWhiteSpace(SelectedReportKind))
                     {
                         <article class="panel report-options">
-                            <div class="report-options-heading"><div><div class="eyebrow">ПАРАМЕТРЫ ОТЧЁТА</div><h2>@SelectedReportTitle</h2></div><button class="secondary-button" @onclick="() => SelectedReportKind = """>Закрыть</button></div>
+                            <div class="report-options-heading"><div><div class="eyebrow">ПАРАМЕТРЫ ОТЧЁТА</div><h2>@SelectedReportTitle</h2></div><button class="secondary-button" @onclick="CloseReportOptions">Закрыть</button></div>
                             @if (SelectedReportKind is "exhibits" or "documents" or "images" or "videos" or "logs" or "combined")
                             {
                                 <div class="field"><label>Максимальное количество записей (пусто — без ограничения)</label><input type="number" min="1" @bind="ReportLimitText" placeholder="Все записи" /></div>
@@ -1158,6 +1158,8 @@ else
         }
         catch (Exception ex) { Error = ex.Message; }
     }
+
+    private void CloseReportOptions() => SelectedReportKind = "";
 
     private void SelectReport(string kind)
     {
