@@ -1202,26 +1202,30 @@ else
             while (await timer.WaitForNextTickAsync(cancellationToken))
             {
                 if (SelectedDetailId != id || SelectedDetailType != "videos") return;
-                using var json = await Api.GetJsonAsync($"MediaFile/{id}", cancellationToken);
-                var data = json.RootElement.GetProperty("data");
-                var isProcessing = data.TryGetProperty("isProcessing", out var value) && value.GetBoolean();
-                if (!isProcessing)
+                try
                 {
-                    await InvokeAsync(() =>
+                    using var json = await Api.GetJsonAsync($"MediaFile/{id}", cancellationToken);
+                    var data = json.RootElement.GetProperty("data");
+                    var isProcessing = data.TryGetProperty("isProcessing", out var value) && value.GetBoolean();
+                    if (!isProcessing)
                     {
-                        SelectedVideoProcessing = false;
-                        PendingVideoId = id;
-                        StateHasChanged();
-                    });
-                    return;
+                        await InvokeAsync(() =>
+                        {
+                            SelectedVideoProcessing = false;
+                            PendingVideoId = id;
+                            StateHasChanged();
+                        });
+                        return;
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+                catch
+                {
+                    // Временная ошибка сети не должна останавливать обновление статуса.
                 }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
-        catch
-        {
-            // Временная ошибка сети не должна останавливать обновление статуса.
-        }
     }
 
     private async Task RefreshVideoProcessingStatus()
