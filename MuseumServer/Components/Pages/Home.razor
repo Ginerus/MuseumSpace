@@ -3,6 +3,7 @@
 @inject WebSession Session
 @inject WebApiClient Api
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <PageTitle>Museum Space</PageTitle>
 
@@ -157,10 +158,41 @@ else
                         <div class="pagination"><button class="secondary-button" disabled="@(CatalogPage <= 1 || Busy)" @onclick="() => ChangeCatalogPage(-1)">Назад</button><span>Страница @CatalogPage из @TotalPages</span><button class="secondary-button" disabled="@(CatalogPage >= TotalPages || Busy)" @onclick="() => ChangeCatalogPage(1)">Далее</button></div>
                     }
                 }
-                else
+                else if (CurrentPage == "reports")
                 {
-                    <div class="page-heading"><div><div class="eyebrow">MUSEUM SPACE</div><h1>@PageTitleText</h1><p class="muted">Этот раздел будет подключён к существующим операциям WPF-клиента в следующих этапах переноса.</p></div></div>
-                    <article class="panel"><h2>Раздел в разработке</h2><p>Навигация уже подготовлена. Функции отчётов, резервного копирования и настройки будут перенесены отдельно, без изменения серверной бизнес-логики.</p></article>
+                    <div class="page-heading"><div><div class="eyebrow">ОТЧЁТНОСТЬ</div><h1>PDF-отчёты</h1><p class="muted">Формирование документов на сервере Museum Space.</p></div></div>
+                    <div class="report-grid">
+                        <button class="report-card" @onclick='() => GenerateReport("exhibits")'><strong>Экспонаты</strong><span>Карточки музейных предметов</span></button>
+                        <button class="report-card" @onclick='() => GenerateReport("documents")'><strong>Статьи и документы</strong><span>Список материалов каталога</span></button>
+                        <button class="report-card" @onclick='() => GenerateReport("images")'><strong>Изображения</strong><span>Галерея изображений</span></button>
+                        <button class="report-card" @onclick='() => GenerateReport("videos")'><strong>Видео</strong><span>Каталог видеоматериалов</span></button>
+                        <button class="report-card" @onclick='() => GenerateReport("statistics")'><strong>Статистика музея</strong><span>Сводные показатели и отделы</span></button>
+                        <button class="report-card" @onclick='() => GenerateReport("logs")'><strong>Журнал действий</strong><span>История действий пользователей</span></button>
+                        <button class="report-card featured" @onclick='() => GenerateReport("combined")'><strong>Сводный отчёт</strong><span>Все основные разделы в одном PDF</span></button>
+                    </div>
+                    @if (Busy) { <div class="alert">Формирование PDF. Пожалуйста, подождите...</div> }
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                }
+                else if (CurrentPage == "backups")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">ЗАЩИТА ДАННЫХ</div><h1>Резервные копии</h1><p class="muted">Создание, скачивание, удаление и восстановление резервных копий.</p></div><div class="toolbar-actions"><button class="secondary-button" @onclick="() => CreateBackup(false)" disabled="@Busy">Полная копия</button><button class="primary-button compact" @onclick="() => CreateBackup(true)" disabled="@Busy">Дифференциальная</button></div></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    @if (Busy) { <div class="empty-state">Выполняется операция...</div> }
+                    <div class="backup-list">
+                        @foreach (var backup in Backups)
+                        {
+                            <article class="backup-row"><div class="backup-icon">▣</div><div class="backup-main"><strong>@backup.BaseName</strong><span>@backup.BackupType · @backup.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span></div><div class="backup-files"><span>@(backup.HasDatabaseBackup ? "База данных ✓" : "База данных —")</span><span>@(backup.HasMediaArchive ? "Медиа ✓" : "Медиа —")</span></div><div class="backup-actions"><button class="secondary-button" @onclick="() => DownloadBackup(backup.BaseName, false)">БД</button><button class="secondary-button" disabled="@(!backup.HasMediaArchive)" @onclick="() => DownloadBackup(backup.BaseName, true)">Медиа</button><button class="secondary-button" @onclick="() => RestoreBackup(backup.BaseName)">Восстановить</button><button class="danger-button" @onclick="() => DeleteBackup(backup.BaseName)">Удалить</button></div></article>
+                        }
+                        @if (Backups.Count == 0 && !Busy) { <div class="empty-state">Резервных копий пока нет.</div> }
+                    </div>
+                }
+                else if (CurrentPage == "settings")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">КОНФИГУРАЦИЯ</div><h1>Настройки</h1><p class="muted">Параметры музея, пароль администратора и расписание резервного копирования.</p></div></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <article class="panel settings-panel"><h2>Описание музея</h2><textarea rows="5" @bind="MuseumDescription"></textarea><div class="form-actions"><button class="primary-button" @onclick="SaveMuseumDescription" disabled="@Busy">Сохранить описание</button></div></article>
+                    <article class="panel settings-panel"><h2>Смена пароля администратора</h2><div class="settings-grid"><div class="field"><label>Текущий пароль</label><input type="password" @bind="OldPassword" /></div><div class="field"><label>Новый пароль (не менее 6 символов)</label><input type="password" @bind="NewPassword" /></div></div><div class="form-actions"><button class="primary-button" @onclick="ChangePassword" disabled="@Busy">Изменить пароль</button></div></article>
+                    <article class="panel settings-panel"><h2>Расписание резервного копирования</h2><div class="settings-grid"><div class="field"><label>День полной копии (0 — воскресенье)</label><input type="number" min="0" max="6" @bind="BackupDay" /></div><div class="field"><label>Время полной копии</label><input type="time" @bind="BackupFullTime" /></div><div class="field"><label>Время дифференциальной копии</label><input type="time" @bind="BackupDifferentialTime" /></div><div class="field"><label>Хранить (дней)</label><input type="number" min="1" @bind="BackupRetentionDays" /></div></div><div class="form-actions"><button class="primary-button" @onclick="SaveBackupSettings" disabled="@Busy">Сохранить расписание</button></div></article>
                 }
             </section>
         </main>
@@ -191,6 +223,14 @@ else
     private string Version = "1.1";
     private List<StatItem> Stats = new();
     private List<SearchItem> SearchResults = new();
+    private List<BackupItem> Backups = new();
+    private string MuseumDescription = "";
+    private string OldPassword = "";
+    private string NewPassword = "";
+    private int BackupDay;
+    private string BackupFullTime = "03:00";
+    private string BackupDifferentialTime = "03:00";
+    private int BackupRetentionDays = 30;
 
     private string PageTitleText => CurrentPage switch
     {
@@ -440,9 +480,194 @@ else
         return "";
     }
 
+    private async Task GenerateReport(string kind)
+    {
+        if (!Session.IsAdmin || Busy) return;
+        var endpoint = kind switch
+        {
+            "exhibits" => "Report/exhibits",
+            "documents" => "Report/documents",
+            "images" => "Report/images",
+            "videos" => "Report/videos",
+            "statistics" => "Report/statistics",
+            "logs" => "Report/logs",
+            _ => "Report/combined"
+        };
+        object payload = kind switch
+        {
+            "exhibits" => new { limit = (int?)null, compact = true, includeImages = true },
+            "documents" => new { limit = (int?)null, compact = true },
+            "images" => new { limit = (int?)null, compact = true, includeImages = true },
+            "videos" => new { limit = (int?)null, compact = true },
+            "statistics" => new { includeDepartments = true, includeExhibits = true, includeDocuments = true, includeMediaFiles = true, includeExhibitBreakdown = true },
+            "logs" => new { limit = (int?)null },
+            _ => new
+            {
+                exhibits = new { limit = (int?)null, compact = true, includeImages = true },
+                documents = new { limit = (int?)null, compact = true },
+                images = new { limit = (int?)null, compact = true, includeImages = true },
+                videos = new { limit = (int?)null, compact = true },
+                statistics = new { includeDepartments = true, includeExhibits = true, includeDocuments = true, includeMediaFiles = true, includeExhibitBreakdown = true },
+                logs = new { limit = (int?)null }
+            }
+        };
+        Busy = true;
+        Error = "";
+        try
+        {
+            var bytes = await Api.SendForBytesAsync(HttpMethod.Post, endpoint, payload);
+            await JS.InvokeVoidAsync("museumSpaceDownload", $"museumspace_{kind}_{DateTime.Now:yyyyMMdd_HHmm}.pdf", "application/pdf", Convert.ToBase64String(bytes));
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task LoadBackups()
+    {
+        if (!Session.IsAdmin) return;
+        Busy = true;
+        try
+        {
+            using var json = await Api.GetJsonAsync("Backup");
+            Backups = json.RootElement.GetProperty("data").EnumerateArray().Select(x => new BackupItem(
+                x.GetProperty("baseName").GetString() ?? "",
+                x.GetProperty("createdAt").GetDateTime(),
+                x.GetProperty("backupType").GetString() ?? "",
+                x.TryGetProperty("hasDatabaseBackup", out var db) && db.GetBoolean(),
+                x.TryGetProperty("hasMediaArchive", out var media) && media.GetBoolean())).ToList();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task CreateBackup(bool differential)
+    {
+        if (!Session.IsAdmin || Busy) return;
+        Busy = true;
+        Error = "";
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Post, differential ? "Backup/differential" : "Backup/full");
+            await LoadBackups();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task RestoreBackup(string baseName)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Восстановить резервную копию {baseName}? Текущая база данных будет заменена.")) return;
+        Busy = true;
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Post, "Backup/restore", new { baseName, restoreMedia = true });
+            await LoadBackups();
+            Error = "Восстановление завершено. Возможно, потребуется повторный вход.";
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task DeleteBackup(string baseName)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Удалить резервную копию {baseName}?")) return;
+        Busy = true;
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Delete, "Backup/" + Uri.EscapeDataString(baseName));
+            await LoadBackups();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task DownloadBackup(string baseName, bool media)
+    {
+        try
+        {
+            var endpoint = media ? $"Backup/download/media/{Uri.EscapeDataString(baseName)}" : $"Backup/download/database/{Uri.EscapeDataString(baseName)}";
+            var bytes = await Api.GetFileAsync(endpoint);
+            var ext = media ? ".zip" : ".bak";
+            await JS.InvokeVoidAsync("museumSpaceDownload", baseName + (media ? "_media" : "_database") + ext, "application/octet-stream", Convert.ToBase64String(bytes));
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private async Task LoadSettings()
+    {
+        if (!Session.IsAdmin) return;
+        Busy = true;
+        try
+        {
+            using var info = await Api.GetJsonAsync("MuseumInfo");
+            MuseumDescription = info.RootElement.GetProperty("data").GetProperty("description").GetString() ?? "";
+            using var backup = await Api.GetJsonAsync("Backup/settings");
+            var data = backup.RootElement.GetProperty("data");
+            BackupDay = data.GetProperty("backupFullDayOfWeek").GetInt32();
+            BackupFullTime = data.GetProperty("backupFullTime").GetString()?[..5] ?? "03:00";
+            BackupDifferentialTime = data.GetProperty("backupDifferentialTime").GetString()?[..5] ?? "03:00";
+            BackupRetentionDays = data.GetProperty("backupRetentionDays").GetInt32();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task SaveMuseumDescription()
+    {
+        Busy = true;
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo", new { description = MuseumDescription });
+            Error = "Описание музея сохранено.";
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task ChangePassword()
+    {
+        Busy = true;
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo/password", new { oldPassword = OldPassword, newPassword = NewPassword });
+            OldPassword = "";
+            NewPassword = "";
+            Error = "Пароль администратора изменён.";
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task SaveBackupSettings()
+    {
+        if (BackupDay is < 0 or > 6 || BackupRetentionDays < 1) { Error = "Проверьте день недели и срок хранения."; return; }
+        Busy = true;
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Put, "Backup/settings", new
+            {
+                backupFullDayOfWeek = BackupDay,
+                backupFullTime = BackupFullTime + ":00",
+                backupDifferentialTime = BackupDifferentialTime + ":00",
+                backupRetentionDays = BackupRetentionDays
+            });
+            Error = "Расписание резервного копирования сохранено.";
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
     private async Task HandleLoginKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Login(); }
     private async Task HandleSearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Search(); }
-    private async Task SelectPage(string page) { CurrentPage = page; Error = ""; CatalogPage = 1; if (IsCatalogPage) await LoadCatalog(); }
+    private async Task SelectPage(string page)
+    {
+        CurrentPage = page;
+        Error = "";
+        CatalogPage = 1;
+        if (IsCatalogPage) await LoadCatalog();
+        else if (page == "backups") await LoadBackups();
+        else if (page == "settings") await LoadSettings();
+    }
     private void Logout() { Session.SignOut(); SearchResults.Clear(); CurrentPage = "overview"; }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
     private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
@@ -451,5 +676,6 @@ else
 
     private sealed record StatItem(string Label, string Value, string Note);
     private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind);
+    private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive);
     private sealed record SearchItem(string Type, int Id, string Title, string Subtitle);
 }
