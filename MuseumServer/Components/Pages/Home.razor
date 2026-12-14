@@ -344,6 +344,7 @@ else
     private int CatalogPage = 1;
     private int _catalogLoadVersion;
     private int _detailLoadVersion;
+    private int _searchRequestVersion;
     private int TotalPages = 1;
     private int TotalCount;
     private List<CatalogItem> CatalogItems = new();
@@ -614,30 +615,46 @@ else
 
     private async Task Search()
     {
-        if (Query.Trim().Length < 2)
+        var requestedQuery = Query.Trim();
+        if (requestedQuery.Length < 2)
         {
             HasSearched = false;
             SearchResults.Clear();
             Error = "Введите не менее двух символов.";
             return;
         }
+
+        var requestId = Interlocked.Increment(ref _searchRequestVersion);
+        var requestedType = SearchTypeFilter;
         Busy = true;
         Error = "";
         HasSearched = true;
         try
         {
-            var endpoint = "Search?q=" + Uri.EscapeDataString(Query.Trim());
-            if (!string.IsNullOrWhiteSpace(SearchTypeFilter))
-                endpoint += "&type=" + Uri.EscapeDataString(SearchTypeFilter);
+            var endpoint = "Search?q=" + Uri.EscapeDataString(requestedQuery);
+            if (!string.IsNullOrWhiteSpace(requestedType))
+                endpoint += "&type=" + Uri.EscapeDataString(requestedType);
             using var json = await Api.GetJsonAsync(endpoint);
+            if (requestId != Volatile.Read(ref _searchRequestVersion) || CurrentPage != "search") return;
             SearchResults = json.RootElement.GetProperty("data").EnumerateArray().Select(x => new SearchItem(
                 x.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "",
                 x.TryGetProperty("id", out var id) ? id.GetInt32() : 0,
                 x.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
                 x.TryGetProperty("subtitle", out var sub) ? sub.GetString() ?? "" : "")).ToList();
         }
-        catch (Exception ex) { Error = ex.Message; SearchResults.Clear(); }
-        finally { Busy = false; }
+        catch (Exception ex)
+        {
+            if (requestId == Volatile.Read(ref _searchRequestVersion))
+            {
+                Error = ex.Message;
+                SearchResults.Clear();
+            }
+        }
+        finally
+        {
+            if (requestId == Volatile.Read(ref _searchRequestVersion))
+                Busy = false;
+        }
     }
 
     private async Task LoadCatalog()
@@ -1136,6 +1153,7 @@ else
     private async Task CloseDetail()
     {
         Interlocked.Increment(ref _detailLoadVersion);
+        Busy = false;
         if (SelectedDetailType == "videos")
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
         CancelVideoPolling();
@@ -1542,6 +1560,8 @@ else
     private async Task HandleSearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Search(); }
     private async Task SelectPage(string page, int? departmentId = null, string? departmentName = null)
     {
+        Interlocked.Increment(ref _searchRequestVersion);
+        Busy = false;
         if (SelectedDetailId > 0) await CloseDetail();
         CurrentPage = page;
         CatalogDepartmentFilter = departmentId;
