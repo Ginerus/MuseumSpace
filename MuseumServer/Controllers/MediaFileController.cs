@@ -63,8 +63,9 @@ namespace MuseumServer.Controllers
                 var originalPath = Path.Combine(
                     _env.WebRootPath,
                     media.FilePath.Replace('/', Path.DirectorySeparatorChar));
-                media.IsProcessing = System.IO.File.Exists(
-                    VideoProcessingQueue.GetPendingMarkerPath(originalPath));
+                media.IsProcessing =
+                    System.IO.File.Exists(VideoProcessingQueue.GetPendingMarkerPath(originalPath)) &&
+                    !System.IO.File.Exists(VideoProcessingQueue.GetFailedMarkerPath(originalPath));
             }
 
             return Ok(new
