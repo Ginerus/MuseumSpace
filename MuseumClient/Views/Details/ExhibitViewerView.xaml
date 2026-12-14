@@ -61,7 +61,7 @@
                 <Image x:Name="ExhibitImage" Source="{Binding Image}" Stretch="Uniform" Margin="10" RenderTransformOrigin="0.5,0.5" MouseWheel="ExhibitImage_MouseWheel">
                     <Image.RenderTransform><ScaleTransform x:Name="ImageScale" ScaleX="1" ScaleY="1"/></Image.RenderTransform>
                 </Image>
-                <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="6,4" Background="#CC111827" CornerRadius="24" Visibility="{Binding Image, Converter={StaticResource NullToVisibilityConverter}}">
+                <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="6,4" Background="#CC111827" CornerRadius="24">
                     <StackPanel Orientation="Horizontal">
                         <Button Style="{StaticResource ToolButton}" Content="−" ToolTip="Уменьшить" Click="ZoomOut_Click"/>
                         <TextBlock x:Name="ZoomText" Text="100%" Width="58" Foreground="White" FontSize="14" TextAlignment="Center" VerticalAlignment="Center"/>
