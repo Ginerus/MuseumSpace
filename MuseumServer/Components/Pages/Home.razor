@@ -241,13 +241,13 @@ else
                 {
                     <div class="page-heading"><div><div class="eyebrow">ОТЧЁТНОСТЬ</div><h1>PDF-отчёты</h1><p class="muted">Формирование документов на сервере Museum Space.</p></div></div>
                     <div class="report-grid">
-                        <button class="report-card" @onclick='() => SelectReport("exhibits")'><strong>Экспонаты</strong><span>Карточки музейных предметов</span></button>
-                        <button class="report-card" @onclick='() => SelectReport("documents")'><strong>Статьи и документы</strong><span>Список материалов каталога</span></button>
-                        <button class="report-card" @onclick='() => SelectReport("images")'><strong>Изображения</strong><span>Галерея изображений</span></button>
-                        <button class="report-card" @onclick='() => SelectReport("videos")'><strong>Видео</strong><span>Каталог видеоматериалов</span></button>
-                        <button class="report-card" @onclick='() => SelectReport("statistics")'><strong>Статистика музея</strong><span>Сводные показатели и отделы</span></button>
-                        <button class="report-card" @onclick='() => SelectReport("logs")'><strong>Журнал действий</strong><span>История действий пользователей</span></button>
-                        <button class="report-card featured" @onclick='() => SelectReport("combined")'><strong>Сводный отчёт</strong><span>Выберите разделы для одного PDF</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("exhibits")'><strong>Экспонаты</strong><span>Карточки музейных предметов</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("documents")'><strong>Статьи и документы</strong><span>Список материалов каталога</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("images")'><strong>Изображения</strong><span>Галерея изображений</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("videos")'><strong>Видео</strong><span>Каталог видеоматериалов</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("statistics")'><strong>Статистика музея</strong><span>Сводные показатели и отделы</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("logs")'><strong>Журнал действий</strong><span>История действий пользователей</span></button>
+                        <button class="report-card featured" disabled="@Busy" @onclick='() => SelectReport("combined")'><strong>Сводный отчёт</strong><span>Выберите разделы для одного PDF</span></button>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(SelectedReportKind))
                     {
