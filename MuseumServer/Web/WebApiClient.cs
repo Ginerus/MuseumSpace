@@ -168,15 +168,18 @@ public sealed class WebApiClient
         return request;
     }
 
-    private static async Task<JsonDocument> ReadJsonResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private async Task<JsonDocument> ReadJsonResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (!response.IsSuccessStatusCode)
             throw await CreateApiExceptionAsync(response, cancellationToken);
         return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
     }
 
-    private static async Task<Exception> CreateApiExceptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private async Task<Exception> CreateApiExceptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && _session.IsAuthenticated)
+            _session.SignOut();
+
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         var message = body;
         try
