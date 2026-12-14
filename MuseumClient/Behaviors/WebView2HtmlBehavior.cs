@@ -5,6 +5,7 @@ using MuseumClient.Services;
 using MuseumClient.ViewModels.Details;
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
@@ -145,6 +146,26 @@ namespace MuseumClient.Behaviors
                 EnterPresentationMode();
             else if (message == "presentation:inactive")
                 ExitPresentationMode();
+            else if (message.StartsWith("presentation:link:", StringComparison.Ordinal))
+                OpenPresentationLink(message.Substring("presentation:link:".Length));
+        }
+
+        private static void OpenPresentationLink(string target)
+        {
+            if (!Uri.TryCreate(target, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp &&
+                 uri.Scheme != Uri.UriSchemeHttps &&
+                 uri.Scheme != Uri.UriSchemeMailto))
+                return;
+
+            try
+            {
+                Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Could not open presentation link: {ex}");
+            }
         }
 
         private void EnterPresentationMode()
