@@ -44,6 +44,7 @@ namespace MuseumServer.Services
         public async Task<byte[]> GenerateExhibitsReportAsync(ExhibitsReportRequest request)
         {
             var query = _context.Exhibits
+                .AsNoTracking()
                 .Include(e => e.Department)
                 .OrderBy(e => e.ExhibitId)
                 .AsQueryable();
@@ -58,12 +59,10 @@ namespace MuseumServer.Services
                 if (!request.IncludeImages || string.IsNullOrEmpty(imagePath))
                     return null;
 
-                var thumbPath = Path.Combine(_env.WebRootPath, "exhibits", "thumbnails", imagePath);
-                if (File.Exists(thumbPath))
-                    return File.ReadAllBytes(thumbPath);
-
-                var originalPath = Path.Combine(_env.WebRootPath, "exhibits", "images", imagePath);
-                return File.Exists(originalPath) ? File.ReadAllBytes(originalPath) : null;
+                var thumbPath = GetSafeWebRootPath(Path.Combine("exhibits", "thumbnails", imagePath));
+                return thumbPath != null && File.Exists(thumbPath)
+                    ? File.ReadAllBytes(thumbPath)
+                    : null;
             }
 
             var pdf = PdfDocument.Create(container =>
@@ -181,6 +180,7 @@ namespace MuseumServer.Services
         public async Task<byte[]> GenerateDocumentsReportAsync(DocumentsReportRequest request)
         {
             var query = _context.Documents
+                .AsNoTracking()
                 .Include(d => d.Department)
                 .OrderBy(d => d.DocumentId)
                 .AsQueryable();
@@ -276,6 +276,7 @@ namespace MuseumServer.Services
         {
             var query = _context.MediaFiles
                 .Where(m => m.MediaType == "image")
+                .AsNoTracking()
                 .Include(m => m.Department)
                 .OrderBy(m => m.MediaFileId)
                 .AsQueryable();
@@ -290,8 +291,14 @@ namespace MuseumServer.Services
                 if (!request.IncludeImages || string.IsNullOrEmpty(filePath))
                     return null;
 
-                var fullPath = Path.Combine(_env.WebRootPath, filePath);
-                return File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
+                var thumbnailPath = filePath.Replace(
+                    "media/images/original",
+                    "media/images/thumbnails",
+                    StringComparison.OrdinalIgnoreCase);
+                var fullPath = GetSafeWebRootPath(thumbnailPath);
+                return fullPath != null && File.Exists(fullPath)
+                    ? File.ReadAllBytes(fullPath)
+                    : null;
             }
 
             var pdf = PdfDocument.Create(container =>
@@ -406,6 +413,7 @@ namespace MuseumServer.Services
         {
             var query = _context.MediaFiles
                 .Where(m => m.MediaType == "video")
+                .AsNoTracking()
                 .Include(m => m.Department)
                 .OrderBy(m => m.MediaFileId)
                 .AsQueryable();
@@ -503,6 +511,7 @@ namespace MuseumServer.Services
             var mediaFilesCount = await _context.MediaFiles.CountAsync();
 
             var exhibitBreakdown = await _context.Departments
+                .AsNoTracking()
                 .Select(d => new
                 {
                     d.Name,
@@ -619,6 +628,7 @@ namespace MuseumServer.Services
         public async Task<byte[]> GenerateLogsReportAsync(LogsReportRequest request)
         {
             var query = _context.Logs
+                .AsNoTracking()
                 .OrderByDescending(l => l.Timestamp)
                 .AsQueryable();
 
@@ -698,7 +708,8 @@ namespace MuseumServer.Services
             if (request.Documents != null)
             {
                 documents = await _context.Documents
-                    .Include(d => d.Department)
+                    .AsNoTracking()
+                .Include(d => d.Department)
                     .OrderBy(d => d.DocumentId)
                     .Take(request.Documents.Limit ?? int.MaxValue)
                     .ToListAsync();
@@ -710,7 +721,8 @@ namespace MuseumServer.Services
 
             var exhibits = request.Exhibits != null
                 ? await _context.Exhibits
-                    .Include(e => e.Department)
+                    .AsNoTracking()
+                .Include(e => e.Department)
                     .OrderBy(e => e.ExhibitId)
                     .Take(request.Exhibits.Limit ?? int.MaxValue)
                     .ToListAsync()
@@ -719,7 +731,8 @@ namespace MuseumServer.Services
             var images = request.Images != null
                 ? await _context.MediaFiles
                     .Where(m => m.MediaType == "image")
-                    .Include(m => m.Department)
+                    .AsNoTracking()
+                .Include(m => m.Department)
                     .OrderBy(m => m.MediaFileId)
                     .Take(request.Images.Limit ?? int.MaxValue)
                     .ToListAsync()
@@ -728,7 +741,8 @@ namespace MuseumServer.Services
             var videos = request.Videos != null
                 ? await _context.MediaFiles
                     .Where(m => m.MediaType == "video")
-                    .Include(m => m.Department)
+                    .AsNoTracking()
+                .Include(m => m.Department)
                     .OrderBy(m => m.MediaFileId)
                     .Take(request.Videos.Limit ?? int.MaxValue)
                     .ToListAsync()
@@ -747,6 +761,7 @@ namespace MuseumServer.Services
             var mediaFilesCount = await _context.MediaFiles.CountAsync();
 
             var exhibitBreakdown = await _context.Departments
+                .AsNoTracking()
                 .Select(d => new
                 {
                     d.Name,
@@ -759,12 +774,10 @@ namespace MuseumServer.Services
                 if (request.Exhibits?.IncludeImages != true || string.IsNullOrEmpty(imagePath))
                     return null;
 
-                var thumbPath = Path.Combine(_env.WebRootPath, "exhibits", "thumbnails", imagePath);
-                if (File.Exists(thumbPath))
-                    return File.ReadAllBytes(thumbPath);
-
-                var originalPath = Path.Combine(_env.WebRootPath, "exhibits", "images", imagePath);
-                return File.Exists(originalPath) ? File.ReadAllBytes(originalPath) : null;
+                var thumbPath = GetSafeWebRootPath(Path.Combine("exhibits", "thumbnails", imagePath));
+                return thumbPath != null && File.Exists(thumbPath)
+                    ? File.ReadAllBytes(thumbPath)
+                    : null;
             }
 
             byte[]? LoadMediaImage(string? filePath)
@@ -772,8 +785,14 @@ namespace MuseumServer.Services
                 if (request.Images?.IncludeImages != true || string.IsNullOrEmpty(filePath))
                     return null;
 
-                var fullPath = Path.Combine(_env.WebRootPath, filePath);
-                return File.Exists(fullPath) ? File.ReadAllBytes(fullPath) : null;
+                var thumbnailPath = filePath.Replace(
+                    "media/images/original",
+                    "media/images/thumbnails",
+                    StringComparison.OrdinalIgnoreCase);
+                var fullPath = GetSafeWebRootPath(thumbnailPath);
+                return fullPath != null && File.Exists(fullPath)
+                    ? File.ReadAllBytes(fullPath)
+                    : null;
             }
 
             // Переменная pdfBuilder вместо document — устраняет CS0104
@@ -1314,6 +1333,25 @@ namespace MuseumServer.Services
             });
 
             return pdfBuilder.GeneratePdf();
+        }
+        private string? GetSafeWebRootPath(string relativePath)
+        {
+            var rootPath = Path.GetFullPath(_env.WebRootPath);
+            var fullPath = Path.GetFullPath(Path.Combine(rootPath, relativePath));
+            var relative = Path.GetRelativePath(rootPath, fullPath);
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            if (Path.IsPathRooted(relative) ||
+                relative == ".." ||
+                relative.StartsWith(".." + Path.DirectorySeparatorChar, comparison) ||
+                relative.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison))
+            {
+                return null;
+            }
+
+            return fullPath;
         }
     }
 }

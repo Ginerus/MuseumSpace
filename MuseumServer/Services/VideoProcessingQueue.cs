@@ -15,6 +15,10 @@ namespace MuseumServer.Services
 
         public async ValueTask QueueAsync(string originalPath, CancellationToken cancellationToken = default)
         {
+            var failedMarker = GetFailedMarkerPath(originalPath);
+            if (File.Exists(failedMarker))
+                File.Delete(failedMarker);
+
             // Маркер позволяет восстановить только реально поставленные в очередь
             // загрузки, не запуская массовую обработку старой медиатеки при старте.
             await File.WriteAllTextAsync(
@@ -28,6 +32,11 @@ namespace MuseumServer.Services
         public static string GetPendingMarkerPath(string originalPath)
         {
             return originalPath + ".processing-pending";
+        }
+
+        public static string GetFailedMarkerPath(string originalPath)
+        {
+            return originalPath + ".processing-failed";
         }
 
         public IAsyncEnumerable<string> ReadAllAsync(CancellationToken cancellationToken)

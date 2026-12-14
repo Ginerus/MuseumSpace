@@ -3,8 +3,6 @@ using MuseumServer.DTOs;
 using MuseumServer.Models;
 using MuseumServer.Services;
 using MuseumServer.Attributes;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
 
 namespace MuseumServer.Controllers
 {
@@ -172,8 +170,8 @@ namespace MuseumServer.Controllers
             if (exhibit == null || string.IsNullOrEmpty(exhibit.ImagePath))
                 return NotFound(new { status = "error", message = "Image not found" });
 
-            var basePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-            var imagesRoot = Path.Combine(basePath, "exhibits", "images");
+            var basePath = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"));
+            var imagesRoot = Path.GetFullPath(Path.Combine(basePath, "exhibits", "images"));
 
             var path = Path.IsPathRooted(exhibit.ImagePath)
                 ? exhibit.ImagePath
@@ -182,7 +180,7 @@ namespace MuseumServer.Controllers
             var fullPath = Path.GetFullPath(path);
 
             // защита от выхода за папку images
-            if (!fullPath.StartsWith(imagesRoot))
+            if (!IsPathWithinDirectory(imagesRoot, fullPath))
                 return BadRequest(new { status = "error", message = "Invalid file path" });
 
             if (!System.IO.File.Exists(fullPath))
@@ -202,14 +200,14 @@ namespace MuseumServer.Controllers
             if (exhibit == null || string.IsNullOrEmpty(exhibit.ImagePath))
                 return NotFound(new { status = "error", message = "Thumbnail not found" });
 
-            var basePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-            var thumbsRoot = Path.Combine(basePath, "exhibits", "thumbnails");
+            var basePath = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"));
+            var thumbsRoot = Path.GetFullPath(Path.Combine(basePath, "exhibits", "thumbnails"));
 
             var path = Path.Combine(thumbsRoot, exhibit.ImagePath);
             var fullPath = Path.GetFullPath(path);
 
             // защита
-            if (!fullPath.StartsWith(thumbsRoot))
+            if (!IsPathWithinDirectory(thumbsRoot, fullPath))
                 return BadRequest(new { status = "error", message = "Invalid file path" });
 
             if (!System.IO.File.Exists(fullPath))
@@ -220,6 +218,20 @@ namespace MuseumServer.Controllers
             var contentType = GetImageContentType(fullPath);
 
             return PhysicalFile(fullPath, contentType, enableRangeProcessing: true);
+        }
+
+        private static bool IsPathWithinDirectory(string rootPath, string filePath)
+        {
+            var relativePath = Path.GetRelativePath(Path.GetFullPath(rootPath), Path.GetFullPath(filePath));
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            return !Path.IsPathRooted(relativePath) &&
+                   relativePath != "." &&
+                   relativePath != ".." &&
+                   !relativePath.StartsWith(".." + Path.DirectorySeparatorChar, comparison) &&
+                   !relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison);
         }
 
         // Определение типа данных

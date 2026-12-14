@@ -165,6 +165,10 @@ namespace MuseumClient.ViewModels
                             StatusMessage = "";
                             break;
 
+                        case AuthResult.TooManyAttempts:
+                            InfoService.Show("Слишком много попыток входа. Попробуйте снова через 15 минут.");
+                            break;
+
                         case AuthResult.ServerError:
                             ErrorMessage = "Внутренняя ошибка сервера. Попробуйте позже.";
                             StatusMessage = "";

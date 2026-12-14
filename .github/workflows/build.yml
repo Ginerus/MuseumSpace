@@ -1,0 +1,32 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - dev
+      - feature/stability-security-fixes
+  pull_request:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore MuseumClientServerApp.sln
+
+      - name: Build
+        run: dotnet build MuseumClientServerApp.sln --configuration Release --no-restore

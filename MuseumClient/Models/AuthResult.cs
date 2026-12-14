@@ -6,6 +6,7 @@
         InvalidCredentials,
         InvalidRequest,
         ServerUnavailable,
-        ServerError
+        ServerError,
+        TooManyAttempts
     }
 }

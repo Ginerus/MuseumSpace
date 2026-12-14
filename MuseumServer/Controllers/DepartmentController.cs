@@ -119,15 +119,25 @@ namespace MuseumServer.Controllers
             int id)
         {
             var existing = await _service.GetByIdAsync(id);
-
-            var deleted = await _service.DeleteAsync(id);
-
-            if (!deleted)
+            if (existing == null)
                 return NotFound(new
                 {
                     status = "error",
                     message = "Department not found"
                 });
+
+            try
+            {
+                await _service.DeleteAsync(id);
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "DEPARTMENT_CONTAINS_CONTENT")
+            {
+                return Conflict(new
+                {
+                    status = "error",
+                    message = "Нельзя удалить отдел, пока в нём находятся статьи, экспонаты или медиафайлы."
+                });
+            }
 
             await _logging.LogAsync("admin", "Delete", "Department", existing?.Name);
 
@@ -174,14 +184,14 @@ namespace MuseumServer.Controllers
                     message = "Image not found"
                 });
 
-            var basePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
-            var imagesRoot = Path.Combine(basePath, "departments", "images");
+            var basePath = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"));
+            var imagesRoot = Path.GetFullPath(Path.Combine(basePath, "departments", "images"));
 
             var fullPath = Path.Combine(imagesRoot, dept.ImagePath);
             fullPath = Path.GetFullPath(fullPath);
 
             // 🔒 защита от выхода за папку
-            if (!fullPath.StartsWith(imagesRoot))
+            if (!IsPathWithinDirectory(imagesRoot, fullPath))
                 return BadRequest(new
                 {
                     status = "error",
@@ -198,6 +208,20 @@ namespace MuseumServer.Controllers
             var contentType = GetImageContentType(fullPath);
 
             return PhysicalFile(fullPath, contentType, enableRangeProcessing: true);
+        }
+
+        private static bool IsPathWithinDirectory(string rootPath, string filePath)
+        {
+            var relativePath = Path.GetRelativePath(Path.GetFullPath(rootPath), Path.GetFullPath(filePath));
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            return !Path.IsPathRooted(relativePath) &&
+                   relativePath != "." &&
+                   relativePath != ".." &&
+                   !relativePath.StartsWith(".." + Path.DirectorySeparatorChar, comparison) &&
+                   !relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison);
         }
 
         private string GetImageContentType(string path)

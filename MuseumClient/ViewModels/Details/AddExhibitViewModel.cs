@@ -225,7 +225,7 @@ namespace MuseumClient.ViewModels.Details
 
 
 
-        private bool _isPermanent;
+        private bool _isPermanent = true;
 
         public bool IsPermanent
         {
@@ -382,13 +382,7 @@ namespace MuseumClient.ViewModels.Details
 
                 if (!string.IsNullOrEmpty(SelectedImagePath))
                 {
-                    var bytes =
-                        await File.ReadAllBytesAsync(
-                            SelectedImagePath);
-
-
-                    var file =
-                        new ByteArrayContent(bytes);
+                    var file = new StreamContent(File.OpenRead(SelectedImagePath));
 
 
 

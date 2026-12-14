@@ -8,9 +8,10 @@ using System.Windows.Media.Imaging;
 
 namespace MuseumClient.ViewModels.Details
 {
-    public class ExhibitViewerViewModel : INotifyPropertyChanged
+    public class ExhibitViewerViewModel : INotifyPropertyChanged, IDisposable
     {
         private readonly ApiService _apiService;
+        private readonly AuthService _auth;
         private readonly int _id;
 
         public ExhibitViewerViewModel(int exhibitId)
@@ -21,9 +22,10 @@ namespace MuseumClient.ViewModels.Details
                 new ConfigService().Server,
                 AuthService.Instance());
 
-            CanEdit = AuthService.Instance().IsAdmin;
+            _auth = AuthService.Instance();
+            CanEdit = _auth.IsAdmin;
 
-            AuthService.Instance().AuthChanged += OnAuthChanged;
+            _auth.AuthChanged += OnAuthChanged;
 
             _ = InitializeAsync();
         }
@@ -142,10 +144,19 @@ namespace MuseumClient.ViewModels.Details
                 await LoadMetadataAsync();
                 await LoadImageAsync();
             }
+            catch (Exception ex)
+            {
+                InfoService.Show($"Ошибка загрузки экспоната:\n{ex.Message}");
+            }
             finally
             {
                 IsLoading = false;
             }
+        }
+
+        public void Dispose()
+        {
+            _auth.AuthChanged -= OnAuthChanged;
         }
 
         private async Task LoadMetadataAsync()

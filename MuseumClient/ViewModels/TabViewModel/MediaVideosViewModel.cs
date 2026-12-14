@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Threading;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
@@ -38,6 +39,7 @@ namespace MuseumClient.ViewModels
         }
 
         // Загрузка
+        private int _loadRequestId;
         private bool _isLoading;
         public bool IsLoading
         {
@@ -144,8 +146,6 @@ var config = new ConfigService().Server;
             {
                 Interval = TimeSpan.FromSeconds(3)
             };
-            _videoProcessingTimer.Tick += OnVideoProcessingTimerTick;
-
             _auth = AuthService.Instance();
 
             Pagination = new CatalogPagination(async page => await LoadVideosListAsync(page));
@@ -155,8 +155,6 @@ var config = new ConfigService().Server;
             OpenVideoCommand = new RelayCommand(async param => await OpenVideo(param));
             DeleteVideoCommand = new RelayCommand(async param => await DeleteVideo(param));
             CreateVideoCommand = new RelayCommand(async _ => await OpenCreateVideo());
-
-            _auth.AuthChanged += OnAuthChanged;
 
             CanEdit = _auth.IsAdmin;
         }
@@ -169,11 +167,15 @@ var config = new ConfigService().Server;
         // Загрузка списка видео
         public async Task LoadVideosListAsync(int page = 1)
         {
+            var requestId = Interlocked.Increment(ref _loadRequestId);
             try
             {
                 IsLoading = true;
 
                 var response = await _apiService.GetAsync<MediaFilesResponse>($"MediaFile?page={page}&pageSize=30&mediaType=video");
+
+                if (requestId != Volatile.Read(ref _loadRequestId))
+                    return;
 
                 if (response != null && response.TotalPages > 0 && page > response.TotalPages)
                 {
@@ -197,11 +199,13 @@ var config = new ConfigService().Server;
             }
             catch (Exception ex)
             {
-                InfoService.Show($"Ошибка загрузки видео: {ex.Message}");
+                if (requestId == Volatile.Read(ref _loadRequestId))
+                    InfoService.Show($"Ошибка загрузки видео: {ex.Message}");
             }
             finally
             {
-                IsLoading = false;
+                if (requestId == Volatile.Read(ref _loadRequestId))
+                    IsLoading = false;
             }
         }
 
@@ -221,8 +225,28 @@ var config = new ConfigService().Server;
             }
         }
 
+        private bool _isActive;
+
+        public void Activate()
+        {
+            if (_isActive)
+                return;
+
+            _isActive = true;
+            _videoProcessingTimer.Tick += OnVideoProcessingTimerTick;
+            _auth.AuthChanged += OnAuthChanged;
+            CanEdit = _auth.IsAdmin;
+            UpdateVideoProcessingPolling();
+        }
+
         private void UpdateVideoProcessingPolling()
         {
+            if (!_isActive)
+            {
+                _videoProcessingTimer.Stop();
+                return;
+            }
+
             if (Videos.Any(video => video.IsProcessing))
                 _videoProcessingTimer.Start();
             else
@@ -264,6 +288,10 @@ var config = new ConfigService().Server;
 
         public void Dispose()
         {
+            if (!_isActive)
+                return;
+
+            _isActive = false;
             _videoProcessingTimer.Stop();
             _videoProcessingTimer.Tick -= OnVideoProcessingTimerTick;
             _auth.AuthChanged -= OnAuthChanged;

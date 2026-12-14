@@ -101,7 +101,8 @@ namespace MuseumClient.ViewModels.Details
         private byte[]? _rawFile;
 
         public bool IsPdf => FileType?.ToLower() == "pdf";
-        public bool IsText => FileType?.ToLower() is "txt";
+        public bool IsText => FileType?.ToLower() is "txt" or "ppt" or "pptx";
+        public bool IsPresentation => FileType?.ToLower() is "ppt" or "pptx";
         public bool IsHtml => FileType?.ToLower() is "pdf" or "docx" or "md";
 
         private string _title = "";
@@ -287,6 +288,10 @@ namespace MuseumClient.ViewModels.Details
                         OnPropertyChanged(nameof(HtmlPath));
                         break;
                     }
+                case "ppt":
+                case "pptx":
+                    Text = "Презентация PowerPoint. Скачайте файл, чтобы открыть его в приложении для презентаций.";
+                    break;
                 default:
                     Text = "Формат откроется через внешнее приложение";
                     break;
@@ -302,6 +307,8 @@ namespace MuseumClient.ViewModels.Details
                 "md" => ".md",
                 "doc" => ".doc",
                 "docx" => ".docx",
+                "ppt" => ".ppt",
+                "pptx" => ".pptx",
                 _ => ""
             };
 
@@ -318,6 +325,8 @@ namespace MuseumClient.ViewModels.Details
                     "pdf" => "PDF документ (*.pdf)|*.pdf|Все файлы (*.*)|*.*",
                     "doc" => "Документ Word 97-2003 (*.doc)|*.doc|Все файлы (*.*)|*.*",
                     "docx" => "Документ Word(*.docx)|*.docx|Все файлы (*.*)|*.*",
+                    "ppt" => "Презентация PowerPoint 97–2003 (*.ppt)|*.ppt|Все файлы (*.*)|*.*",
+                    "pptx" => "Презентация PowerPoint (*.pptx)|*.pptx|Все файлы (*.*)|*.*",
                     _ => "Все файлы (*.*)|*.*"
                 }
             };

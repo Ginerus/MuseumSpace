@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using MuseumServer.Services;
 using System.Data.Common;
+using System.Threading.RateLimiting;
 
 namespace MuseumServer.Controllers
 {
@@ -9,6 +10,18 @@ namespace MuseumServer.Controllers
     [Route("api/[controller]")]
     public class SessionController : ControllerBase
     {
+        private static readonly PartitionedRateLimiter<string> AdminLoginLimiter =
+            PartitionedRateLimiter.Create<string, string>(ipAddress =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    ipAddress,
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(15),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
+
         private readonly SessionService _sessionService;
         private readonly LoggingService _logging;
 
@@ -25,6 +38,24 @@ namespace MuseumServer.Controllers
 
             if (string.IsNullOrWhiteSpace(request.UserType) || !allowedUserTypes.Contains(request.UserType))
                 return BadRequest(new { status = "error", message = "INVALID_USER_TYPE" });
+
+            if (request.UserType == "admin")
+            {
+                var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                using var lease = await AdminLoginLimiter.AcquireAsync(
+                    ipAddress,
+                    cancellationToken: HttpContext.RequestAborted);
+
+                if (!lease.IsAcquired)
+                {
+                    return StatusCode(StatusCodes.Status429TooManyRequests, new
+                    {
+                        status = "error",
+                        message = "TOO_MANY_LOGIN_ATTEMPTS"
+                    });
+                }
+
+            }
 
             try
             {
@@ -59,8 +90,8 @@ namespace MuseumServer.Controllers
             return false;
         }
 
-        [HttpGet("validate/{token}")]
-        public IActionResult Validate(string token)
+        [HttpGet("validate")]
+        public IActionResult Validate([FromHeader] string token)
         {
             var session = _sessionService.GetSession(token);
             if (session == null)

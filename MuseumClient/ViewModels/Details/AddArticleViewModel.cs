@@ -231,9 +231,7 @@ namespace MuseumClient.ViewModels.Details
                     new StringContent(DepartmentId.ToString(), Encoding.UTF8),
                     "DepartmentId");
 
-                var bytes = await File.ReadAllBytesAsync(SelectedFilePath);
-
-                var file = new ByteArrayContent(bytes);
+                var file = new StreamContent(File.OpenRead(SelectedFilePath));
 
                 var type = extension switch
                 {

@@ -8,10 +8,17 @@ namespace MuseumServer.Services
     public class MediaFileService
     {
         private readonly MuseumContext _context;
+        private readonly IWebHostEnvironment _environment;
+        private readonly ILogger<MediaFileService> _logger;
 
-        public MediaFileService(MuseumContext context)
+        public MediaFileService(
+            MuseumContext context,
+            IWebHostEnvironment environment,
+            ILogger<MediaFileService> logger)
         {
             _context = context;
+            _environment = environment;
+            _logger = logger;
         }
 
         // Получить страницу медиафайлов
@@ -98,57 +105,54 @@ namespace MuseumServer.Services
             var media = await _context.MediaFiles.FindAsync(id);
             if (media == null) return false;
 
-            var fullPath = Path.Combine("wwwroot", media.FilePath.Replace("/", Path.DirectorySeparatorChar.ToString()));
-
-            // 🧠 базовая папка
-            var webRoot = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+            var webRoot = Path.GetFullPath(_environment.WebRootPath);
+            var filesToDelete = new List<string>();
+            var directoriesToDelete = new List<string>();
 
             if (media.MediaType == "image")
             {
-                DeleteFileSafe(Path.Combine(webRoot, media.FilePath)); // original
-
-                var thumbPath = media.FilePath.Replace("original", "thumbnails");
-                DeleteFileSafe(Path.Combine(webRoot, thumbPath));
+                filesToDelete.Add(Path.Combine(webRoot, media.FilePath));
+                filesToDelete.Add(Path.Combine(
+                    webRoot,
+                    media.FilePath.Replace("original", "thumbnails", StringComparison.OrdinalIgnoreCase)));
             }
-
-            if (media.MediaType == "video")
+            else if (media.MediaType == "video")
             {
-                // 🎥 original
-                DeleteFileSafe(Path.Combine(webRoot, media.FilePath));
+                filesToDelete.Add(Path.Combine(webRoot, media.FilePath));
 
-                // 🎞 Fast Start-копия
                 var optimizedPath = media.FilePath.Replace(
                     "media/videos/original",
                     "media/videos/optimized",
-                    StringComparison.OrdinalIgnoreCase
-                );
-                DeleteFileSafe(Path.Combine(webRoot, optimizedPath));
+                    StringComparison.OrdinalIgnoreCase);
+                filesToDelete.Add(Path.Combine(webRoot, optimizedPath));
 
-                // 📺 HLS-плейлисты и сегменты
-                var hlsDirectory = Path.Combine(
+                directoriesToDelete.Add(Path.Combine(
                     webRoot,
                     "media", "videos", "hls",
-                    Path.GetFileNameWithoutExtension(media.FilePath)
-                );
-                DeleteDirectorySafe(hlsDirectory);
+                    Path.GetFileNameWithoutExtension(media.FilePath)));
 
-                // 🖼 thumbnail
                 var thumbPath = media.FilePath
-                    .Replace("original", "thumbnails")
-                    .Replace(".mp4", ".jpg");
+                    .Replace("original", "thumbnails", StringComparison.OrdinalIgnoreCase);
+                thumbPath = Path.ChangeExtension(thumbPath, ".jpg");
+                filesToDelete.Add(Path.Combine(webRoot, thumbPath));
 
-                DeleteFileSafe(Path.Combine(webRoot, thumbPath));
-
-                // 🎞 preview
                 var previewPath = media.FilePath
-                    .Replace("original", "previews")
-                    .Replace(".mp4", "_preview.mp4");
-
-                DeleteFileSafe(Path.Combine(webRoot, previewPath));
+                    .Replace("original", "previews", StringComparison.OrdinalIgnoreCase);
+                previewPath = Path.Combine(
+                    Path.GetDirectoryName(previewPath)!,
+                    Path.GetFileNameWithoutExtension(previewPath) + "_preview.mp4");
+                filesToDelete.Add(Path.Combine(webRoot, previewPath));
             }
 
+            // Сначала удаляем запись. При ошибке БД исходные медиафайлы сохраняются.
             _context.MediaFiles.Remove(media);
             await _context.SaveChangesAsync();
+
+            foreach (var filePath in filesToDelete)
+                DeleteFileSafe(filePath);
+
+            foreach (var directoryPath in directoriesToDelete)
+                DeleteDirectorySafe(directoryPath);
 
             return true;
         }
@@ -164,12 +168,15 @@ namespace MuseumServer.Services
         {
             try
             {
+                if (!IsPathWithinDirectory(_environment.WebRootPath, path))
+                    throw new InvalidOperationException("Invalid media directory path");
+
                 if (Directory.Exists(path))
-                    Directory.Delete(path, true);
+                    Directory.Delete(path, recursive: true);
             }
-            catch
+            catch (Exception ex)
             {
-                // Можно удалить каталог позднее, если файл занят.
+                _logger.LogWarning(ex, "Не удалось удалить каталог производных медиафайлов: {Path}", path);
             }
         }
 
@@ -177,15 +184,30 @@ namespace MuseumServer.Services
         {
             try
             {
+                if (!IsPathWithinDirectory(_environment.WebRootPath, path))
+                    throw new InvalidOperationException("Invalid media file path");
+
                 if (File.Exists(path))
-                {
                     File.Delete(path);
-                }
             }
-            catch
+            catch (Exception ex)
             {
-                // можно логировать, но не валим API
+                _logger.LogWarning(ex, "Не удалось удалить медиафайл: {Path}", path);
             }
+        }
+
+        private static bool IsPathWithinDirectory(string rootPath, string filePath)
+        {
+            var relativePath = Path.GetRelativePath(Path.GetFullPath(rootPath), Path.GetFullPath(filePath));
+            var comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+            return !Path.IsPathRooted(relativePath) &&
+                   relativePath != "." &&
+                   relativePath != ".." &&
+                   !relativePath.StartsWith(".." + Path.DirectorySeparatorChar, comparison) &&
+                   !relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison);
         }
     }
 }

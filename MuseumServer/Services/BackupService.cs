@@ -28,10 +28,10 @@ namespace MuseumServer.Services
         private readonly SemaphoreSlim _gate = new(1, 1);
 
         private static readonly Regex DatabaseFileRegex =
-            new(@"^backup_(\d{8}_\d{6})_(full|diff)\.bak$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            new(@"^backup_(\d{8}_\d{6}(?:_\d{7})?)_(full|diff)\.bak$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex MediaFileRegex =
-            new(@"^backup_(\d{8}_\d{6})_media\.zip$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            new(@"^backup_(\d{8}_\d{6}(?:_\d{7})?)_media\.zip$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public BackupService(
             IDbContextFactory<MuseumContext> dbFactory,
@@ -600,11 +600,44 @@ namespace MuseumServer.Services
         private async Task RestoreMediaArchiveAsync(string zipPath, CancellationToken cancellationToken)
         {
             var wwwrootPath = Path.Combine(_env.ContentRootPath, "wwwroot");
-            Directory.CreateDirectory(wwwrootPath);
+            var stagingPath = Path.Combine(_env.ContentRootPath, $"wwwroot.restore.{Guid.NewGuid():N}");
+            var previousPath = Path.Combine(_env.ContentRootPath, $"wwwroot.previous.{Guid.NewGuid():N}");
 
-            ClearDirectory(wwwrootPath);
+            try
+            {
+                Directory.CreateDirectory(stagingPath);
+                ZipFile.ExtractToDirectory(zipPath, stagingPath, overwriteFiles: false);
+                cancellationToken.ThrowIfCancellationRequested();
 
-            ZipFile.ExtractToDirectory(zipPath, wwwrootPath, overwriteFiles: true);
+                var hadPreviousDirectory = Directory.Exists(wwwrootPath);
+                if (hadPreviousDirectory)
+                    Directory.Move(wwwrootPath, previousPath);
+
+                try
+                {
+                    Directory.Move(stagingPath, wwwrootPath);
+                }
+                catch
+                {
+                    if (hadPreviousDirectory &&
+                        Directory.Exists(previousPath) &&
+                        !Directory.Exists(wwwrootPath))
+                    {
+                        Directory.Move(previousPath, wwwrootPath);
+                    }
+
+                    throw;
+                }
+
+                if (Directory.Exists(previousPath))
+                    Directory.Delete(previousPath, recursive: true);
+            }
+            finally
+            {
+                if (Directory.Exists(stagingPath))
+                    Directory.Delete(stagingPath, recursive: true);
+            }
+
             await Task.CompletedTask;
         }
 
@@ -637,7 +670,7 @@ namespace MuseumServer.Services
         }
 
         private static string BuildBaseName(DateTime now)
-            => $"backup_{now:yyyyMMdd_HHmmss}";
+            => $"backup_{now:yyyyMMdd_HHmmss_fffffff}";
 
         private string GetDatabaseFilePath(string baseName, string backupType)
         {
@@ -648,7 +681,7 @@ namespace MuseumServer.Services
 
         private static bool TryValidateBaseName(string baseName)
         {
-            return Regex.IsMatch(baseName, @"^backup_\d{8}_\d{6}$", RegexOptions.IgnoreCase);
+            return Regex.IsMatch(baseName, @"^backup_\d{8}_\d{6}(?:_\d{7})?$", RegexOptions.IgnoreCase);
         }
 
         private static bool TryParseDatabaseFile(string filePath, out string baseName, out BackupKind kind, out DateTime createdAt)
@@ -668,7 +701,7 @@ namespace MuseumServer.Services
                 ? BackupKind.Full
                 : BackupKind.Differential;
 
-            createdAt = DateTime.ParseExact(timestamp, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            createdAt = DateTime.ParseExact(timestamp, new[] { "yyyyMMdd_HHmmss", "yyyyMMdd_HHmmss_fffffff" }, CultureInfo.InvariantCulture);
             return true;
         }
 
@@ -684,7 +717,7 @@ namespace MuseumServer.Services
 
             var timestamp = match.Groups[1].Value;
             baseName = $"backup_{timestamp}";
-            createdAt = DateTime.ParseExact(timestamp, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            createdAt = DateTime.ParseExact(timestamp, new[] { "yyyyMMdd_HHmmss", "yyyyMMdd_HHmmss_fffffff" }, CultureInfo.InvariantCulture);
             return true;
         }
 
@@ -700,7 +733,7 @@ namespace MuseumServer.Services
         private static DateTime GetTimestampFromBaseName(string baseName)
         {
             var timestamp = baseName.Replace("backup_", "");
-            return DateTime.ParseExact(timestamp, "yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+            return DateTime.ParseExact(timestamp, new[] { "yyyyMMdd_HHmmss", "yyyyMMdd_HHmmss_fffffff" }, CultureInfo.InvariantCulture);
         }
 
         private static string EscapeSqlLiteral(string value)

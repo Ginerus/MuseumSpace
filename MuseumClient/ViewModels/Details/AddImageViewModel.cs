@@ -265,14 +265,7 @@ namespace MuseumClient.ViewModels.Details
 
 
 
-                var bytes =
-                    await File.ReadAllBytesAsync(
-                        SelectedImagePath);
-
-
-
-                var file =
-                    new ByteArrayContent(bytes);
+                var file = new StreamContent(File.OpenRead(SelectedImagePath));
 
 
 

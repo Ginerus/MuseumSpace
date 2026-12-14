@@ -222,9 +222,7 @@ namespace MuseumClient.ViewModels.Details
                     new StringContent(DepartmentId.ToString(), Encoding.UTF8),
                     "DepartmentId");
 
-                var bytes = await File.ReadAllBytesAsync(SelectedFilePath);
-
-                var extension = Path.GetExtension(SelectedFilePath).ToLower();
+                var extension = Path.GetExtension(SelectedFilePath).ToLowerInvariant();
 
                 var type = extension switch
                 {
@@ -246,7 +244,18 @@ namespace MuseumClient.ViewModels.Details
                     }
                 });
 
-                var file = new ProgressableByteArrayContent(bytes, progress);
+                var fileStream = new FileStream(
+                    SelectedFilePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read,
+                    bufferSize: 81920,
+                    options: FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+                var file = new ProgressableStreamContent(
+                    fileStream,
+                    fileStream.Length,
+                    progress);
 
                 file.Headers.ContentType =
                     new System.Net.Http.Headers.MediaTypeHeaderValue(type);
