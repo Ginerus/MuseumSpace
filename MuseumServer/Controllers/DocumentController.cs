@@ -114,7 +114,10 @@ namespace MuseumServer.Controllers
 
         // GET: api/document/stream/{id}
         [HttpGet("stream/{id}")]
-        public async Task<IActionResult> Stream([FromHeader] string token, int id)
+        public async Task<IActionResult> Stream(
+            [FromHeader] string token,
+            int id,
+            [FromQuery] bool download = false)
         {
             var document = await _service.GetDocumentEntityAsync(id);
 
@@ -137,7 +140,9 @@ namespace MuseumServer.Controllers
 
             var contentType = GetContentType(fullPath);
 
-            return PhysicalFile(fullPath, contentType, enableRangeProcessing: true);
+            return download
+                ? PhysicalFile(fullPath, contentType, Path.GetFileName(fullPath), enableRangeProcessing: true)
+                : PhysicalFile(fullPath, contentType, enableRangeProcessing: true);
         }
 
         // GET: api/document/preview/{id}
