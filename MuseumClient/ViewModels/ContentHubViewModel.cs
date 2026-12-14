@@ -36,6 +36,10 @@ namespace MuseumClient.ViewModels
 
                 _currentTabView = value;
 
+                if (_currentTabView is MediaVideosViewModel mediaVideosViewModel)
+                {
+                    mediaVideosViewModel.Activate();
+                }
 
                 PropertyChanged?.Invoke(
                     this,
