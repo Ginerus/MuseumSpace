@@ -184,8 +184,16 @@ else
                                 }
                                 @if (SelectedDetailFileType is "ppt" or "pptx") { <iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации"></iframe> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDocumentDataUrl)) { <iframe class="document-preview" src="@SelectedDocumentDataUrl" title="Просмотр PDF"></iframe> }
-                                @if (SelectedDetailType == "videos" && !SelectedVideoProcessing) { <video @ref="VideoFrame" class="video-preview" controls playsinline></video> }
-                                @if (SelectedDetailType == "videos" && SelectedVideoProcessing) { <div class="alert">Видео ещё обрабатывается сервером. Попробуйте открыть его позже.</div> }
+                                @if (SelectedDetailType == "videos" && !SelectedVideoProcessing)
+                                {
+                                    <video @ref="VideoFrame" class="video-preview" controls playsinline></video>
+                                    <div id="video-playback-status" class="video-status" role="status">@SelectedVideoError</div>
+                                }
+                                @if (SelectedDetailType == "videos" && SelectedVideoProcessing)
+                                {
+                                    <div class="alert">Видео обрабатывается сервером. Статус обновляется автоматически.</div>
+                                    <button class="secondary-button" @onclick="RefreshVideoProcessingStatus">Проверить ещё раз</button>
+                                }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { <p class="detail-description">@SelectedDetailDescription</p> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
                                 <div class="form-actions">
@@ -304,6 +312,8 @@ else
     private ElementReference VideoFrame;
     private int PendingVideoId;
     private bool SelectedVideoProcessing;
+    private string SelectedVideoError = "";
+    private CancellationTokenSource? _videoPollingCts;
     private string MuseumDescription = "";
     private string OldPassword = "";
     private string NewPassword = "";
@@ -364,14 +374,28 @@ else
         {
             var endpoint = PendingPresentationEndpoint;
             PendingPresentationEndpoint = null;
-            await JS.InvokeVoidAsync("museumSpaceLoadPresentationFromApi", PresentationFrame, endpoint, Session.Token);
+            try
+            {
+                await JS.InvokeVoidAsync("museumSpaceLoadPresentationFromApi", PresentationFrame, endpoint, Session.Token);
+            }
+            catch (Exception ex)
+            {
+                Error = "Не удалось открыть презентацию: " + ex.Message;
+                await InvokeAsync(StateHasChanged);
+            }
         }
 
         if (PendingVideoId > 0 && !string.IsNullOrWhiteSpace(Session.Token))
         {
             var id = PendingVideoId;
             PendingVideoId = 0;
-            await JS.InvokeVoidAsync("museumSpacePlayHls", VideoFrame, id, Session.Token);
+            try
+            {
+                var started = await JS.InvokeAsync<bool>("museumSpacePlayHls", VideoFrame, id, Session.Token);
+                if (!started) SelectedVideoError = "В этом браузере нет поддержки HLS-проигрывателя.";
+            }
+            catch (Exception ex) { SelectedVideoError = "Ошибка запуска видео: " + ex.Message; }
+            await InvokeAsync(StateHasChanged);
         }
     }
 
@@ -803,7 +827,11 @@ else
         SelectedDocumentDataUrl = "";
         PendingPresentationEndpoint = null;
         PendingVideoId = 0;
+        CancelVideoPolling();
+        SelectedVideoError = "";
         SelectedVideoProcessing = item.IsProcessing;
+        if (CurrentPage == "videos" && item.IsProcessing)
+            StartVideoPolling(item.Id);
         Busy = true;
         try
         {
@@ -888,6 +916,7 @@ else
     {
         if (SelectedDetailType == "videos")
             await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
+        CancelVideoPolling();
         await RevokeDetailObjectUrlsAsync();
         PendingVideoId = 0;
         SelectedDetailId = 0;
@@ -897,6 +926,7 @@ else
         SelectedDocumentDataUrl = "";
         PendingPresentationEndpoint = null;
         SelectedVideoProcessing = false;
+        SelectedVideoError = "";
         SelectedDetailDescription = "";
         SelectedDetailMaterials = "";
     }
@@ -1149,6 +1179,70 @@ else
         finally { Busy = false; }
     }
 
+    private void StartVideoPolling(int id)
+    {
+        CancelVideoPolling();
+        _videoPollingCts = new CancellationTokenSource();
+        _ = PollVideoProcessingAsync(id, _videoPollingCts.Token);
+    }
+
+    private void CancelVideoPolling()
+    {
+        if (_videoPollingCts == null) return;
+        _videoPollingCts.Cancel();
+        _videoPollingCts.Dispose();
+        _videoPollingCts = null;
+    }
+
+    private async Task PollVideoProcessingAsync(int id, CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (SelectedDetailId != id || SelectedDetailType != "videos") return;
+                using var json = await Api.GetJsonAsync($"MediaFile/{id}", cancellationToken);
+                var data = json.RootElement.GetProperty("data");
+                var isProcessing = data.TryGetProperty("isProcessing", out var value) && value.GetBoolean();
+                if (!isProcessing)
+                {
+                    await InvokeAsync(() =>
+                    {
+                        SelectedVideoProcessing = false;
+                        PendingVideoId = id;
+                        StateHasChanged();
+                    });
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch
+        {
+            // Временная ошибка сети не должна останавливать обновление статуса.
+        }
+    }
+
+    private async Task RefreshVideoProcessingStatus()
+    {
+        if (SelectedDetailId <= 0 || SelectedDetailType != "videos") return;
+        try
+        {
+            using var json = await Api.GetJsonAsync($"MediaFile/{SelectedDetailId}");
+            var data = json.RootElement.GetProperty("data");
+            SelectedVideoProcessing = data.TryGetProperty("isProcessing", out var value) && value.GetBoolean();
+            if (SelectedVideoProcessing) StartVideoPolling(SelectedDetailId);
+            else
+            {
+                CancelVideoPolling();
+                PendingVideoId = SelectedDetailId;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) { Error = "Не удалось проверить обработку видео: " + ex.Message; }
+    }
+
     private async Task RevokeDetailObjectUrlsAsync()
     {
         if (SelectedImageDataUrl.StartsWith("blob:", StringComparison.Ordinal))
@@ -1174,7 +1268,11 @@ else
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
     private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
     private void OnSessionChanged() => InvokeAsync(StateHasChanged);
-    public void Dispose() => Session.Changed -= OnSessionChanged;
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        CancelVideoPolling();
+    }
 
     private sealed record SavedSession(string Token, string UserType);
     private sealed record StatItem(string Label, string Value, string Note);
