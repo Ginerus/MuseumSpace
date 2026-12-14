@@ -297,6 +297,7 @@ else
                 {
                     <div class="page-heading"><div><div class="eyebrow">ЗАЩИТА ДАННЫХ</div><h1>Резервные копии</h1><p class="muted">Создание, скачивание, удаление и восстановление резервных копий.</p></div><div class="toolbar-actions"><button class="secondary-button" @onclick="() => CreateBackup(false)" disabled="@Busy">Полная копия</button><button class="primary-button compact" @onclick="() => CreateBackup(true)" disabled="@Busy">Дифференциальная</button></div></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <label class="check-field restore-media-option"><input type="checkbox" @bind="RestoreMedia" /> Восстанавливать медиафайлы вместе с базой данных</label>
                     @if (Busy) { <div class="empty-state">Выполняется операция...</div> }
                     <div class="backup-list">
                         @foreach (var backup in Backups)
@@ -372,6 +373,7 @@ else
     private List<SearchItem> SearchResults = new();
     private List<string> Suggestions = new();
     private List<BackupItem> Backups = new();
+    private bool RestoreMedia = true;
     private List<LogItem> Logs = new();
     private int DepartmentExhibitCount;
     private int DepartmentDocumentCount;
@@ -1418,7 +1420,7 @@ else
         SuccessMessage = "";
         try
         {
-            using var result = await Api.SendJsonAsync(HttpMethod.Post, "Backup/restore", new { baseName, restoreMedia = true });
+            using var result = await Api.SendJsonAsync(HttpMethod.Post, "Backup/restore", new { baseName, restoreMedia = RestoreMedia });
             await LoadBackups();
             Error = "";
             SuccessMessage = "Восстановление завершено. Возможно, потребуется повторный вход.";
