@@ -122,7 +122,7 @@ else
                                 }
                                 @if (CurrentPage == "articles")
                                 {
-                                    <div class="field"><label>ID связанного экспоната (необязательно)</label><input type="number" min="1" @bind="NewExhibitId" placeholder="ID экспоната" /></div>
+                                    <div class="field"><label>Связанный экспонат (необязательно)</label><select @bind="NewExhibitId"><option value="">Не связывать с экспонатом</option>@foreach (var exhibit in ExhibitOptions) { <option value="@exhibit.Id">@exhibit.Name</option> }</select></div>
                                 }
                                 @if (CurrentPage is "exhibits" or "departments" or "images" or "videos")
                                 {
@@ -288,6 +288,7 @@ else
     private bool NewIsPermanent = true;
     private IBrowserFile? SelectedFile;
     private List<DepartmentOption> DepartmentOptions = new();
+    private List<DepartmentOption> ExhibitOptions = new();
     private string NewExhibitId = "";
     private bool IsCatalogPage => CurrentPage is "articles" or "exhibits" or "departments" or "images" or "videos";
     private string CurrentPage = "overview";
@@ -603,6 +604,7 @@ else
     private async Task OpenCreateForm()
     {
         await LoadDepartmentOptions();
+        if (CurrentPage == "articles") await LoadExhibitOptions();
         ShowCreateForm = true;
         IsEditing = false;
         EditingId = 0;
@@ -661,6 +663,34 @@ else
                 .ToList();
         }
         catch { DepartmentOptions.Clear(); }
+    }
+
+    private async Task LoadExhibitOptions()
+    {
+        try
+        {
+            var options = new List<DepartmentOption>();
+            using var firstPage = await Api.GetJsonAsync("Exhibit?page=1&pageSize=100");
+            var root = firstPage.RootElement;
+            foreach (var item in root.GetProperty("data").EnumerateArray())
+            {
+                var id = ReadInt(item, "exhibitId");
+                if (id > 0) options.Add(new DepartmentOption(id, ReadString(item, "name")));
+            }
+
+            var totalPages = root.TryGetProperty("totalPages", out var pages) ? pages.GetInt32() : 1;
+            for (var page = 2; page <= totalPages; page++)
+            {
+                using var next = await Api.GetJsonAsync($"Exhibit?page={page}&pageSize=100");
+                foreach (var item in next.RootElement.GetProperty("data").EnumerateArray())
+                {
+                    var id = ReadInt(item, "exhibitId");
+                    if (id > 0) options.Add(new DepartmentOption(id, ReadString(item, "name")));
+                }
+            }
+            ExhibitOptions = options;
+        }
+        catch { ExhibitOptions.Clear(); }
     }
 
     private void OnFileSelected(InputFileChangeEventArgs args)
