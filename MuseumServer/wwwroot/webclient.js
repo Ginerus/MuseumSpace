@@ -115,7 +115,8 @@ window.museumSpaceStopHls = video => {
 window.museumSpaceFetchResponse = async (endpoint, token, options = {}) => {
     const headers = new Headers(options.headers || {});
     if (token) headers.set("token", token);
-    const requestUrl = new URL(endpoint.replace(/^\\/+/, ""), document.baseURI);
+    const normalizedEndpoint = endpoint.startsWith("/") ? endpoint.slice(1) : endpoint;
+    const requestUrl = new URL(normalizedEndpoint, document.baseURI);
     const response = await fetch(requestUrl, {
         method: options.method || "GET",
         headers,
