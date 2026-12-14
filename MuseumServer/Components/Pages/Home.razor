@@ -1098,6 +1098,18 @@ else
                             .Build();
                         var renderedMarkdown = Markdig.Markdown.ToHtml(markdown, pipeline);
                         var sanitizer = new Ganss.Xss.HtmlSanitizer();
+                        sanitizer.AllowedTags.Clear();
+                        foreach (var tag in new[]
+                        {
+                            "a", "abbr", "blockquote", "br", "code", "del", "div", "em",
+                            "h1", "h2", "h3", "h4", "h5", "h6", "hr", "img", "li",
+                            "ol", "p", "pre", "s", "span", "strong", "sub", "sup",
+                            "table", "tbody", "td", "th", "thead", "tr", "ul"
+                        })
+                            sanitizer.AllowedTags.Add(tag);
+                        sanitizer.AllowedAttributes.Clear();
+                        foreach (var attribute in new[] { "href", "src", "alt", "title", "colspan", "rowspan", "align" })
+                            sanitizer.AllowedAttributes.Add(attribute);
                         SelectedMarkdownHtml = new MarkupString(sanitizer.Sanitize(renderedMarkdown));
                         SelectedIsMarkdown = true;
                     }
