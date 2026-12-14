@@ -1053,7 +1053,8 @@ else
     {
         try
         {
-            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/MediaFile/stream/{id}?size=video", Session.Token, $"media_{id}");
+            var query = SelectedDetailType == "videos" ? "?size=video&download=true" : "?download=true";
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/MediaFile/stream/{id}{query}", Session.Token, null);
         }
         catch (Exception ex) { Error = ex.Message; }
     }
@@ -1071,14 +1072,7 @@ else
     {
         try
         {
-            using var details = await Api.GetJsonAsync($"Document/{id}");
-            var data = details.RootElement.GetProperty("data");
-            var fileType = ReadString(data, "fileType").Trim().TrimStart('.').ToLowerInvariant();
-            var title = ReadString(data, "title");
-            var extension = string.IsNullOrWhiteSpace(fileType) ? "" : "." + fileType;
-            var safeTitle = string.Join("_", (string.IsNullOrWhiteSpace(title) ? $"document_{id}" : title)
-                .Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
-            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/Document/stream/{id}", Session.Token, safeTitle + extension);
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/Document/stream/{id}?download=true", Session.Token, null);
         }
         catch (Exception ex) { Error = ex.Message; }
     }
