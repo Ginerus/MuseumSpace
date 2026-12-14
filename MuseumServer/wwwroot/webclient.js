@@ -60,3 +60,65 @@ window.museumSpaceStopHls = video => {
     video.removeAttribute("src");
     video.load();
 };
+
+window.museumSpaceFetchResponse = async (endpoint, token, options = {}) => {
+    const headers = new Headers(options.headers || {});
+    if (token) headers.set("token", token);
+    const response = await fetch(endpoint.startsWith("/") ? endpoint : "/" + endpoint.replace(/^\/+/, ""), {
+        method: options.method || "GET",
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        credentials: "same-origin"
+    });
+    if (!response.ok) {
+        let message = `HTTP ${response.status}`;
+        try {
+            const error = await response.clone().json();
+            if (error.message) message = error.message;
+        } catch { }
+        throw new Error(message);
+    }
+    return response;
+};
+window.museumSpaceFetchObjectUrl = async (endpoint, token, contentType) => {
+    const response = await window.museumSpaceFetchResponse(endpoint, token);
+    const blob = await response.blob();
+    const typedBlob = contentType && contentType !== "image/*"
+        ? new Blob([blob], { type: contentType })
+        : blob;
+    return URL.createObjectURL(typedBlob);
+};
+window.museumSpaceFetchText = async (endpoint, token) => {
+    const response = await window.museumSpaceFetchResponse(endpoint, token);
+    return await response.text();
+};
+window.museumSpaceDownloadApi = async (endpoint, token, fileName, contentType, method = "GET", payload) => {
+    const headers = {};
+    if (method === "POST") headers["Content-Type"] = "application/json";
+    const response = await window.museumSpaceFetchResponse(endpoint, token, { method, headers, body: payload });
+    const blob = await response.blob();
+    const finalBlob = contentType ? new Blob([blob], { type: contentType }) : blob;
+    const url = URL.createObjectURL(finalBlob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName || "download";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+};
+window.museumSpaceRevokeObjectUrl = url => {
+    if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
+};
+window.museumSpaceLoadPresentationFromApi = async (iframe, endpoint, token) => {
+    const response = await window.museumSpaceFetchResponse(endpoint, token);
+    const buffer = await response.arrayBuffer();
+    let binary = "";
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 0x8000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+    }
+    const base64 = btoa(binary);
+    iframe.contentWindow?.postMessage({ type: "load", base64 }, "*");
+};
