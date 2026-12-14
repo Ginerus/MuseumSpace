@@ -676,6 +676,8 @@ else
 
     private async Task OpenCatalogItem(CatalogItem item)
     {
+        if (SelectedDetailType == "videos")
+            await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
         SelectedDetailId = item.Id;
         SelectedDetailType = CurrentPage;
         SelectedDetailTitle = item.Title;
@@ -1015,6 +1017,7 @@ else
     private async Task HandleSearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Search(); }
     private async Task SelectPage(string page)
     {
+        if (SelectedDetailId > 0) await CloseDetail();
         CurrentPage = page;
         Error = "";
         CatalogPage = 1;
