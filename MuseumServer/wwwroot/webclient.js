@@ -145,3 +145,11 @@ window.museumSpaceLoadPresentationFromApi = async (iframe, endpoint, token) => {
     const base64 = btoa(binary);
     iframe.contentWindow?.postMessage({ type: "load", base64 }, "*");
 };
+
+window.museumSpaceFullscreen = async element => {
+    if (!element) return false;
+    const target = element.requestFullscreen || element.webkitRequestFullscreen;
+    if (!target) return false;
+    await target.call(element);
+    return true;
+};
