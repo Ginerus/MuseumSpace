@@ -6,7 +6,13 @@ window.museumSpaceDownload = (fileName, contentType, base64) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = fileName || "download";
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    const plainName = disposition.match(/filename="?([^";]+)"?/i);
+    const serverFileName = encodedName
+        ? decodeURIComponent(encodedName[1])
+        : plainName ? plainName[1] : "";
+    link.download = fileName || serverFileName || "download";
     document.body.appendChild(link);
     link.click();
     link.remove();
