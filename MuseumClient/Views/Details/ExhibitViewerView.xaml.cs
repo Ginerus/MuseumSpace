@@ -43,13 +43,20 @@ namespace MuseumClient.Views.Details
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != nameof(ExhibitViewerViewModel.IsCinemaMode))
-                return;
-
-            if (_viewModel?.IsCinemaMode == true)
-                EnterFullscreen();
-            else
-                LeaveFullscreen();
+            if (e.PropertyName == nameof(ExhibitViewerViewModel.IsCinemaMode))
+            {
+                if (_viewModel?.IsCinemaMode == true)
+                    EnterFullscreen();
+                else
+                    LeaveFullscreen();
+            }
+            else if (e.PropertyName == nameof(ExhibitViewerViewModel.Image))
+            {
+                _scale = 1.0;
+                ImageScale.ScaleX = 1.0;
+                ImageScale.ScaleY = 1.0;
+                UpdateZoomText();
+            }
         }
 
         private void EnterFullscreen()
@@ -91,6 +98,11 @@ namespace MuseumClient.Views.Details
             window.WindowStyle = _savedStyle;
             window.ResizeMode = _savedResize;
             window.WindowState = _savedState;
+        }
+
+        private void ImageContainer_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateZoomText();
         }
 
         private void ExhibitImage_MouseWheel(object sender, MouseWheelEventArgs e)
