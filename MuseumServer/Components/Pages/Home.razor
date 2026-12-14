@@ -92,7 +92,7 @@ else
                             </article>
                         }
                     </div>
-                    <article class="panel welcome-panel"><div class="welcome-icon">✦</div><div><h2>Добро пожаловать в Museum Space</h2><p>@(string.IsNullOrWhiteSpace(MuseumDescription) ? "Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска." : MuseumDescription)</p></div></article>
+                    <article class="panel welcome-panel"><div><h2>О музее</h2><p>@(string.IsNullOrWhiteSpace(MuseumDescription) ? "Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска." : MuseumDescription)</p></div></article>
                 }
                 else if (CurrentPage == "search")
                 {
