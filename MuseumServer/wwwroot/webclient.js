@@ -12,3 +12,19 @@ window.museumSpaceDownload = (fileName, contentType, base64) => {
     link.remove();
     URL.revokeObjectURL(url);
 };
+
+window.museumSpaceSession = {
+    get: () => {
+        const token = sessionStorage.getItem("museumSpaceToken");
+        const userType = sessionStorage.getItem("museumSpaceUserType");
+        return token && userType ? { token, userType } : null;
+    },
+    set: (token, userType) => {
+        sessionStorage.setItem("museumSpaceToken", token);
+        sessionStorage.setItem("museumSpaceUserType", userType);
+    },
+    clear: () => {
+        sessionStorage.removeItem("museumSpaceToken");
+        sessionStorage.removeItem("museumSpaceUserType");
+    }
+};
