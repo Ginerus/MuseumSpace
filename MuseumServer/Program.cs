@@ -66,7 +66,16 @@ namespace MuseumServer
             // Ожидаем БД до запуска API. Ожидание прерывается при штатной остановке сервера.
             var dbFactory = app.Services.GetRequiredService<IDbContextFactory<MuseumContext>>();
             var startupLogger = app.Services.GetRequiredService<ILogger<Program>>();
-            var stoppingToken = app.Lifetime.ApplicationStopping;
+            using var startupCancellation = CancellationTokenSource.CreateLinkedTokenSource(app.Lifetime.ApplicationStopping);
+            ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
+            {
+                eventArgs.Cancel = true;
+                startupCancellation.Cancel();
+            };
+            Console.CancelKeyPress += cancelHandler;
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => startupCancellation.Cancel();
+
+            var stoppingToken = startupCancellation.Token;
 
             while (!stoppingToken.IsCancellationRequested)
             {
