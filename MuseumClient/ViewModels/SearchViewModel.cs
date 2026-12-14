@@ -18,6 +18,9 @@ namespace MuseumClient.ViewModels
         private bool _isLoading;
         private string _statusText = "Введите название или часть названия для поиска.";
         private int _searchVersion;
+        private List<string> _searchSuggestionTitles = new();
+        private bool _suggestionsLoaded;
+        private bool _isSuggestionsLoading;
 
         public ObservableCollection<SearchResultDto> Results { get; } = new();
         public ObservableCollection<string> SearchSuggestions { get; } = new();
@@ -46,7 +49,8 @@ namespace MuseumClient.ViewModels
             }
 
             var term = Query.Trim();
-            var matches = _hub.ArticlesVM.Documents.Select(item => item.Title)
+            var matches = _searchSuggestionTitles
+                .Concat(_hub.ArticlesVM.Documents.Select(item => item.Title))
                 .Concat(_hub.ExhibitsVM.Exhibits.Select(item => item.Name))
                 .Concat(_hub.DepartmentsVM.Departments.Select(item => item.Name))
                 .Concat(_hub.MediaImagesVM.Images.Select(item => item.Title))
@@ -54,7 +58,8 @@ namespace MuseumClient.ViewModels
                 .Concat(Results.Select(item => item.Title))
                 .Where(value => !string.IsNullOrWhiteSpace(value)
                     && value.Contains(term, StringComparison.OrdinalIgnoreCase))
-                .Distinct()
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
                 .Take(6);
 
             foreach (var match in matches)
@@ -132,6 +137,34 @@ namespace MuseumClient.ViewModels
                 }
                 await Task.CompletedTask;
             });
+        }
+
+        public async Task LoadSuggestionsAsync()
+        {
+            if (_suggestionsLoaded || _isSuggestionsLoading)
+                return;
+
+            _isSuggestionsLoading = true;
+
+            try
+            {
+                var response = await _apiService.GetAsync<SearchSuggestionsResponse>("Search/suggestions");
+                if (response?.Data == null)
+                    return;
+
+                _searchSuggestionTitles = response.Data;
+                _suggestionsLoaded = true;
+                UpdateSearchSuggestions();
+            }
+            catch
+            {
+                // При ошибке загрузки остаются доступными подсказки из уже открытых каталогов.
+                // Следующее открытие поиска повторит попытку.
+            }
+            finally
+            {
+                _isSuggestionsLoading = false;
+            }
         }
 
         public void SetSearch(string query, string? type = null)

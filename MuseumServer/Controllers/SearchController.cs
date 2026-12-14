@@ -17,6 +17,38 @@ namespace MuseumServer.Controllers
             _context = context;
         }
 
+        // GET: api/search/suggestions
+        [HttpGet("suggestions")]
+        public async Task<IActionResult> GetSuggestions([FromHeader] string token)
+        {
+            var articles = await _context.Documents.AsNoTracking()
+                .Select(d => d.Title)
+                .ToListAsync();
+
+            var exhibits = await _context.Exhibits.AsNoTracking()
+                .Select(e => e.Name)
+                .ToListAsync();
+
+            var departments = await _context.Departments.AsNoTracking()
+                .Select(d => d.Name)
+                .ToListAsync();
+
+            var media = await _context.MediaFiles.AsNoTracking()
+                .Select(m => m.Title)
+                .ToListAsync();
+
+            var titles = articles
+                .Concat(exhibits)
+                .Concat(departments)
+                .Concat(media)
+                .Where(title => !string.IsNullOrWhiteSpace(title))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(title => title, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return Ok(new { status = "ok", data = titles });
+        }
+
         // GET: api/search?q=...
         [HttpGet]
         public async Task<IActionResult> Search(

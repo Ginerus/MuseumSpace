@@ -157,6 +157,7 @@ namespace MuseumClient.ViewModels
                 SelectedMenu = "Search";
                 CurrentTabView = SearchVM;
                 SearchVM.SetSearch(string.Empty);
+                await SearchVM.LoadSuggestionsAsync();
             });
 
             // Стартовая вкладка
@@ -170,6 +171,7 @@ namespace MuseumClient.ViewModels
             SelectedMenu = "Search";
             CurrentTabView = SearchVM;
             SearchVM.SetSearch(query, type);
+            _ = SearchVM.LoadSuggestionsAsync();
         }
 
         public void ShowIllustration(int id)
