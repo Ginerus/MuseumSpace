@@ -1545,7 +1545,12 @@ else
             SuccessMessage = differential ? "Дифференциальная копия создана." : "Полная резервная копия создана.";
             await LoadBackups();
         }
-        catch (Exception ex) { Error = ex.Message; }
+        catch (Exception ex)
+        {
+            Error = ex.Message.Contains("FULL_BACKUP_REQUIRED", StringComparison.OrdinalIgnoreCase)
+                ? "Сначала необходимо создать хотя бы одну полную резервную копию."
+                : ex.Message;
+        }
         finally { Busy = false; }
     }
 
