@@ -216,71 +216,84 @@ namespace MuseumServer.Services
                 {
                     page.Size(QuestPDF.Helpers.PageSizes.A4);
                     page.Margin(35);
-                    page.DefaultTextStyle(x => x.FontSize(11));
+                    page.DefaultTextStyle(x => x.FontSize(10));
 
                     page.Header().Column(header =>
                     {
                         header.Item().Text("Карточка экспоната")
-                            .FontSize(20).Bold();
+                            .FontSize(18).Bold();
                         header.Item().Text($"Сформировано: {generatedAt:dd.MM.yyyy HH:mm}")
                             .FontSize(9)
                             .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
-                        header.Item().PaddingTop(8).LineHorizontal(1)
+                        header.Item().PaddingTop(5).LineHorizontal(1)
                             .LineColor(QuestPDF.Helpers.Colors.Grey.Lighten1);
                     });
 
-                    page.Content().PaddingTop(18).Column(col =>
+                    page.Content().PaddingTop(12).Column(col =>
                     {
-                        col.Spacing(12);
+                        col.Spacing(10);
 
                         col.Item().Text(exhibit.Name)
-                            .FontSize(18).Bold();
+                            .FontSize(17).Bold();
 
                         col.Item().Text($"Инвентарный номер: {exhibit.ExhibitId}")
-                            .FontSize(10)
+                            .FontSize(9)
                             .FontColor(QuestPDF.Helpers.Colors.Grey.Darken1);
 
-                        if (imageBytes != null)
+                        col.Item().Row(row =>
                         {
-                            col.Item().AlignCenter()
-                                .MaxHeight(360)
-                                .Image(imageBytes)
-                                .FitArea();
-                        }
-
-                        col.Item().PaddingTop(5).Text("Основная информация")
-                            .FontSize(14).Bold();
-
-                        col.Item().Border(1)
-                            .BorderColor(QuestPDF.Helpers.Colors.Grey.Lighten2)
-                            .Padding(12).Column(info =>
+                            if (imageBytes != null)
                             {
-                                info.Spacing(8);
-                                info.Item().Text(text =>
+                                row.ConstantItem(185)
+                                    .Height(190)
+                                    .AlignCenter()
+                                    .AlignMiddle()
+                                    .Image(imageBytes)
+                                    .FitArea();
+
+                                row.ConstantItem(12);
+                            }
+
+                            row.RelativeItem().Border(1)
+                                .BorderColor(QuestPDF.Helpers.Colors.Grey.Lighten2)
+                                .Padding(10)
+                                .Column(info =>
                                 {
-                                    text.Span("Отдел: ").Bold();
-                                    text.Span(exhibit.Department?.Name ?? "Без отдела");
+                                    info.Spacing(7);
+
+                                    info.Item().Text("Основная информация")
+                                        .FontSize(13).Bold();
+
+                                    info.Item().Text(text =>
+                                    {
+                                        text.Span("Отдел: ").Bold();
+                                        text.Span(exhibit.Department?.Name ?? "Без отдела");
+                                    });
+
+                                    info.Item().Text(text =>
+                                    {
+                                        text.Span("Материалы: ").Bold();
+                                        text.Span(string.IsNullOrWhiteSpace(exhibit.Materials)
+                                            ? "Не указаны"
+                                            : exhibit.Materials);
+                                    });
+
+                                    info.Item().Text(text =>
+                                    {
+                                        text.Span("Тип хранения: ").Bold();
+                                        text.Span(exhibit.IsPermanent ? "Постоянное" : "Временное");
+                                    });
                                 });
-                                info.Item().Text(text =>
-                                {
-                                    text.Span("Материалы: ").Bold();
-                                    text.Span(string.IsNullOrWhiteSpace(exhibit.Materials)
-                                        ? "Не указаны"
-                                        : exhibit.Materials);
-                                });
-                                info.Item().Text(text =>
-                                {
-                                    text.Span("Тип хранения: ").Bold();
-                                    text.Span(exhibit.IsPermanent ? "Постоянное" : "Временное");
-                                });
-                            });
+                        });
 
                         if (!string.IsNullOrWhiteSpace(exhibit.Description))
                         {
-                            col.Item().PaddingTop(5).Text("Описание")
-                                .FontSize(14).Bold();
+                            col.Item().PaddingTop(2)
+                                .Text("Описание")
+                                .FontSize(13).Bold();
+
                             col.Item().Text(exhibit.Description)
-                                .LineHeight(18);
+                                .LineHeight(16);
                         }
                     });
 
