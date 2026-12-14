@@ -146,20 +146,44 @@ namespace MuseumServer.Services
                 return;
 
             var hlsReady = false;
-            try
+
+            // Повторяем неудачную подготовку HLS несколько раз, не оставляя
+            // видео в вечном состоянии «обрабатывается».
+            for (var attempt = 1; attempt <= 3 && !hlsReady; attempt++)
             {
-                hlsReady = await processor.CreateHlsAsync(originalPath, hlsDirectory);
-                if (!hlsReady)
-                    _logger.LogWarning("HLS пока не подготовлен для видео: {VideoPath}", originalPath);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Ошибка подготовки HLS для видео: {VideoPath}", originalPath);
+                try
+                {
+                    hlsReady = await processor.CreateHlsAsync(originalPath, hlsDirectory);
+                    if (!hlsReady)
+                    {
+                        _logger.LogWarning(
+                            "HLS не подготовлен для видео {VideoPath}. Попытка {Attempt}/3.",
+                            originalPath,
+                            attempt);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Ошибка подготовки HLS для видео {VideoPath}. Попытка {Attempt}/3.",
+                        originalPath,
+                        attempt);
+                }
+
+                if (!hlsReady && attempt < 3 && !cancellationToken.IsCancellationRequested)
+                    await Task.Delay(TimeSpan.FromSeconds(10 * attempt), cancellationToken);
             }
 
-            // Маркер удаляем только после успешного создания HLS.
-            // Если сервер остановится раньше, задача будет восстановлена при запуске.
+            // После успешной подготовки или исчерпания повторов снимаем маркер.
+            // При остановке сервера во время повторов маркер остаётся, и задача
+            // будет восстановлена при следующем запуске.
             if (hlsReady)
+                _logger.LogInformation("HLS успешно подготовлен: {VideoPath}", originalPath);
+            else
+                _logger.LogError("Не удалось подготовить HLS после трёх попыток. Для воспроизведения останется доступен исходный файл: {VideoPath}", originalPath);
+
+            if (!cancellationToken.IsCancellationRequested)
                 TryDeletePendingMarker(originalPath);
 
             if (cancellationToken.IsCancellationRequested || !File.Exists(originalPath))
