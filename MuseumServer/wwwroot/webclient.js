@@ -63,11 +63,15 @@ window.museumSpacePlayHls = async (video, id, token) => {
     window.museumSpaceStopHls(video);
     const status = document.getElementById("video-playback-status");
     if (status) status.textContent = "Подключение к видеопотоку…";
+    let networkRecoveries = 0;
+    let mediaRecoveries = 0;
     const hls = new window.Hls({
         xhrSetup: xhr => xhr.setRequestHeader("token", token),
         enableWorker: true,
         backBufferLength: 30,
-        maxBufferLength: 30
+        maxBufferLength: 30,
+        manifestLoadingMaxRetry: 3,
+        fragLoadingMaxRetry: 4
     });
     hls.loadSource(`/api/MediaFile/hls/${id}/master.m3u8`);
     hls.attachMedia(video);
@@ -77,9 +81,15 @@ window.museumSpacePlayHls = async (video, id, token) => {
     hls.on(window.Hls.Events.ERROR, (_event, data) => {
         if (!data.fatal) return;
         if (status) status.textContent = "Ошибка воспроизведения: " + (data.details || data.type || "неизвестная ошибка");
-        if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-        else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-        else hls.destroy();
+        if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && networkRecoveries < 1) {
+            networkRecoveries++;
+            hls.startLoad();
+        } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 1) {
+            mediaRecoveries++;
+            hls.recoverMediaError();
+        } else {
+            hls.destroy();
+        }
     });
     window.museumSpaceHlsInstances.set(video, hls);
     return "started";
