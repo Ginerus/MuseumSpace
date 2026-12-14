@@ -119,7 +119,7 @@ else
                                 <div class="field"><label>Название</label><input @bind="NewTitle" placeholder="Название записи" /></div>
                                 @if (CurrentPage != "departments")
                                 {
-                                    <div class="field"><label>Отдел</label><select @bind="NewDepartmentId"><option value="">@(CurrentPage == "articles" ? "Без привязки к отделу" : "Выберите отдел")</option>@foreach (var department in DepartmentOptions) { <option value="@department.Id">@department.Name</option> }</select></div>
+                                    <div class="field"><label>Отдел</label><select @bind="NewDepartmentId"><option value="">Выберите отдел</option>@foreach (var department in DepartmentOptions) { <option value="@department.Id">@department.Name</option> }</select></div>
                                 }
                                 @if (CurrentPage == "articles")
                                 {
@@ -135,6 +135,7 @@ else
                                     <label class="check-field"><input type="checkbox" @bind="NewIsPermanent" /> Постоянная экспозиция</label>
                                 }
                                 <div class="field wide"><label>@(CurrentPage == "articles" || CurrentPage is "images" or "videos" ? "Файл" : "Изображение (необязательно для отдела)")</label><InputFile accept="@FileAccept" OnChange="OnFileSelected" /></div>
+                                @if (!string.IsNullOrWhiteSpace(NewFilePreviewUrl)) { <div class="field wide"><img class="edit-image-preview" src="@NewFilePreviewUrl" alt="Предпросмотр изображения" /></div> }
                             </div>
                             @if (!string.IsNullOrEmpty(CreateError)) { <div class="alert error">@CreateError</div> }
                             <div class="form-actions"><button class="secondary-button" @onclick="CloseCreateForm">Отмена</button><button class="primary-button" @onclick="CreateCatalogItem" disabled="@Busy">Сохранить</button></div>
@@ -344,6 +345,7 @@ else
     private string NewDepartmentId = "";
     private bool NewIsPermanent = true;
     private IBrowserFile? SelectedFile;
+    private string NewFilePreviewUrl = "";
     private List<DepartmentOption> DepartmentOptions = new();
     private List<DepartmentOption> ExhibitOptions = new();
     private string NewExhibitId = "";
@@ -719,9 +721,10 @@ else
         NewExhibitId = "";
         NewIsPermanent = true;
         SelectedFile = null;
+        NewFilePreviewUrl = "";
     }
 
-    private void CloseCreateForm() { ShowCreateForm = false; IsEditing = false; EditingId = 0; }
+    private void CloseCreateForm() { ShowCreateForm = false; IsEditing = false; EditingId = 0; NewFilePreviewUrl = ""; }
 
     private async Task EditCatalogItem(int id)
     {
@@ -746,6 +749,7 @@ else
                     ? nestedDepartmentId.GetInt32().ToString()
                     : "";
             SelectedFile = null;
+            NewFilePreviewUrl = CatalogItems.FirstOrDefault(x => x.Id == id)?.Thumbnail ?? "";
             await LoadDepartmentOptions();
             EditingId = id;
             IsEditing = true;
@@ -796,10 +800,26 @@ else
         catch { ExhibitOptions.Clear(); }
     }
 
-    private void OnFileSelected(InputFileChangeEventArgs args)
+    private async Task OnFileSelected(InputFileChangeEventArgs args)
     {
         SelectedFile = args.File;
+        NewFilePreviewUrl = "";
         CreateError = "";
+
+        if (CurrentPage is not ("exhibits" or "departments" or "images") ||
+            !args.File.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ||
+            args.File.Size > 10L * 1024 * 1024)
+            return;
+
+        try
+        {
+            await using var stream = args.File.OpenReadStream(10L * 1024 * 1024);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            var bytes = memory.ToArray();
+            NewFilePreviewUrl = $"data:{GetImageMime(bytes)};base64,{Convert.ToBase64String(bytes)}";
+        }
+        catch (Exception ex) { CreateError = "Не удалось показать предпросмотр: " + ex.Message; }
     }
 
     private async Task CreateCatalogItem()
@@ -879,6 +899,7 @@ else
             ShowCreateForm = false;
             IsEditing = false;
             EditingId = 0;
+            NewFilePreviewUrl = "";
             await LoadCatalog();
         }
         catch (Exception ex) { CreateError = ex.Message; }
