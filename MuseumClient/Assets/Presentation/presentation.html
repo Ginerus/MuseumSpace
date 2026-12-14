@@ -67,6 +67,50 @@ function updateControls(){
   prev.disabled=viewer.index===0&&viewer.animationDone===0;
   next.disabled=viewer.index===viewer.count-1&&!viewer.hasPendingAnimation;
 }
+function colorLuminance(value){
+  if(typeof value!=='string')return null;
+  let match=value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if(match){
+    let hex=match[1];
+    if(hex.length===3)hex=hex.split('').map(ch=>ch+ch).join('');
+    return [0,2,4].reduce((sum,index)=>sum+[parseInt(hex.slice(index,index+2),16)*[0.2126,0.7152,0.0722][index/2]],0)/255;
+  }
+  match=value.match(/rgba?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*,\\s*([\\d.]+)/i);
+  if(!match)return null;
+  return (Number(match[1])*0.2126+Number(match[2])*0.7152+Number(match[3])*0.0722)/255;
+}
+function fixSmartArtTextColors(slides){
+  const visit=elements=>{
+    for(const element of elements||[]){
+      if(element.kind==='shape'&&element.text){
+        const fill=element.fill;
+        let lightBackground=!fill||fill.type==='none';
+        if(fill?.type==='solid')lightBackground=(colorLuminance(fill.color)??0)>0.72;
+        if(fill?.type==='gradient'&&fill.stops?.length){
+          lightBackground=fill.stops.every(stop=>(colorLuminance(stop.color)??0)>0.72);
+        }
+        if(lightBackground){
+          for(const paragraph of element.text.paragraphs||[]){
+            for(const run of paragraph.runs||[]){
+              if((colorLuminance(run.color)??0)>0.72){
+                run.color='#1f2937';
+                run.gradient=null;
+                run.gradientFill=null;
+              }
+            }
+          }
+        }
+      }
+      if(element.kind==='group')visit(element.children);
+    }
+  };
+  for(const slide of slides||[]){
+    for(const element of slide.elements||[]){
+      if(element.kind==='group'&&element.name==='SmartArt')visit(element.children);
+      else if(element.kind==='group')visit(element.children);
+    }
+  }
+}
 function setPresent(active){
   presenting=active;
   finishing=false;
@@ -111,6 +155,7 @@ function loadViewer(bytes){
   Promise.resolve(parsed).then(result=>{
     presentation=result;
     if(!presentation.slides?.length)throw new Error('В презентации нет слайдов.');
+    fixSmartArtTextColors(presentation.slides);
     viewer=new Viewer(slideHost,presentation,{animate:true,autoAdvance:true,skipHidden:true,media:'player'});
     attachPresentationEnd();
     viewer.onChange=updateControls;
@@ -156,11 +201,11 @@ document.addEventListener('keydown',event=>{
     event.preventDefault();move(1);
   }else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(event.key)){
     event.preventDefault();move(-1);
-  }else if(event.key==='Home'){event.preventDefault();viewer.goTo(0,'backward')}
-  else if(event.key==='End'){event.preventDefault();viewer.goTo(viewer.count-1,'forward')}
+  }else if(event.key==='Home'){event.preventDefault();if(finishing){setPresent(false);return}viewer.goTo(0,'backward')}
+  else if(event.key==='End'){event.preventDefault();if(finishing){setPresent(false);return}viewer.goTo(viewer.count-1,'forward')}
   else if(event.key==='f'||event.key==='F'){event.preventDefault();setPresent(!presenting)}
-  else if(event.key==='b'||event.key==='B'){event.preventDefault();toggleScreen('black')}
-  else if(event.key==='w'||event.key==='W'){event.preventDefault();toggleScreen('white')}
+  else if(event.key==='b'||event.key==='B'){event.preventDefault();if(!finishing)toggleScreen('black')}
+  else if(event.key==='w'||event.key==='W'){event.preventDefault();if(!finishing)toggleScreen('white')}
 
 });
 
