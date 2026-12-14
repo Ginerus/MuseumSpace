@@ -53,6 +53,8 @@ public sealed class WebApiClient
             return EnsureTrailingSlash(browserUri);
 
         var builder = new UriBuilder(localAddress);
+        if (builder.Path == "/" && browserUri.AbsolutePath != "/")
+            builder.Path = browserUri.AbsolutePath;
         if (builder.Host is "0.0.0.0" or "::" or "[::]" or "*" or "+")
             builder.Host = builder.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
                 ? "localhost"
