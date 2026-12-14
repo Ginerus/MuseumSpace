@@ -13,6 +13,15 @@ namespace MuseumClient.Models
         public List<SearchResultDto> Data { get; set; } = new();
     }
 
+    public class SearchSuggestionsResponse
+    {
+        [JsonPropertyName("status")]
+        public string Status { get; set; } = string.Empty;
+
+        [JsonPropertyName("data")]
+        public List<string> Data { get; set; } = new();
+    }
+
     public class SearchResultDto : INotifyPropertyChanged
     {
         [JsonPropertyName("type")]
