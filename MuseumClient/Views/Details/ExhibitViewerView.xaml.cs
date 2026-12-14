@@ -100,6 +100,32 @@ namespace MuseumClient.Views.Details
             window.WindowState = _savedState;
         }
 
+        private void MainLayout_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            bool isNarrow = e.NewSize.Width < 900;
+
+            if (isNarrow)
+            {
+                MainLayout.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+                MainLayout.ColumnDefinitions[2].Width = new GridLength(0);
+                MainLayout.RowDefinitions[0].Height = new GridLength(2, GridUnitType.Star);
+                MainLayout.RowDefinitions[1].Height = new GridLength(3, GridUnitType.Star);
+
+                Grid.SetRow(DetailsContainer, 1);
+                Grid.SetColumn(DetailsContainer, 0);
+            }
+            else
+            {
+                MainLayout.ColumnDefinitions[0].Width = new GridLength(2, GridUnitType.Star);
+                MainLayout.ColumnDefinitions[2].Width = new GridLength(3, GridUnitType.Star);
+                MainLayout.RowDefinitions[0].Height = new GridLength(1, GridUnitType.Star);
+                MainLayout.RowDefinitions[1].Height = new GridLength(0);
+
+                Grid.SetRow(DetailsContainer, 0);
+                Grid.SetColumn(DetailsContainer, 2);
+            }
+        }
+
         private void ImageContainer_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             UpdateZoomText();
