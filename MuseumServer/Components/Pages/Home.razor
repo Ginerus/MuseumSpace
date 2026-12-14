@@ -734,7 +734,7 @@ else
             else
             {
                 var resource = requestedPage switch { "articles" => "Document", "exhibits" => "Exhibit", _ => "MediaFile" };
-                endpoint = $"{resource}?page={requestedCatalogPage}&pageSize=20";
+                endpoint = $"{resource}?page={requestedCatalogPage}&pageSize=30";
                 if (requestedPage == "images") endpoint += "&mediaType=image";
                 if (requestedPage == "videos") endpoint += "&mediaType=video";
                 if (CatalogDepartmentFilter.HasValue)
