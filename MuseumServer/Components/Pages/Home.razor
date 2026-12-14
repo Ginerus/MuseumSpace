@@ -240,11 +240,26 @@ else
         _ => "Обзор музея"
     };
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
         Session.Changed += OnSessionChanged;
-        if (Session.IsAuthenticated)
-            await LoadDashboard();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Session.IsAuthenticated) return;
+        try
+        {
+            var saved = await JS.InvokeAsync<SavedSession?>("museumSpaceSession.get");
+            if (saved != null && !string.IsNullOrWhiteSpace(saved.Token))
+            {
+                Session.SignIn(saved.Token, saved.UserType);
+                await LoadDashboard();
+                StateHasChanged();
+            }
+        }
+        catch { }
     }
 
     private async Task Login()
@@ -257,6 +272,7 @@ else
             var result = await Api.LoginAsync(UserType, UserType == "admin" ? Password : " ");
             if (!result.Success) { Error = result.Message switch { "ADMIN_AUTH_FAIL" => "Неверный пароль администратора.", "TOO_MANY_LOGIN_ATTEMPTS" => "Слишком много попыток. Попробуйте через 15 минут.", _ => result.Message }; return; }
             Password = "";
+            await JS.InvokeVoidAsync("museumSpaceSession.set", Session.Token, Session.UserType);
             CurrentPage = "overview";
             await LoadDashboard();
         }
@@ -668,12 +684,13 @@ else
         else if (page == "backups") await LoadBackups();
         else if (page == "settings") await LoadSettings();
     }
-    private void Logout() { Session.SignOut(); SearchResults.Clear(); CurrentPage = "overview"; }
+    private async Task Logout() { await JS.InvokeVoidAsync("museumSpaceSession.clear"); Session.SignOut(); SearchResults.Clear(); CurrentPage = "overview"; }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
     private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
     private void OnSessionChanged() => InvokeAsync(StateHasChanged);
     public void Dispose() => Session.Changed -= OnSessionChanged;
 
+    private sealed record SavedSession(string Token, string UserType);
     private sealed record StatItem(string Label, string Value, string Note);
     private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind);
     private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive);
