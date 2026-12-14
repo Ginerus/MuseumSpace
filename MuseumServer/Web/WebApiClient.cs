@@ -13,7 +13,11 @@ public sealed class WebApiClient
 
     public WebApiClient(Microsoft.AspNetCore.Components.NavigationManager navigation, WebSession session)
     {
-        _http = new HttpClient { BaseAddress = new Uri(navigation.BaseUri) };
+        _http = new HttpClient
+        {
+            BaseAddress = new Uri(navigation.BaseUri),
+            Timeout = TimeSpan.FromMinutes(15)
+        };
         _session = session;
     }
 
