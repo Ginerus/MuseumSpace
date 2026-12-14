@@ -255,7 +255,7 @@ else
                             <div class="report-options-heading"><div><div class="eyebrow">ПАРАМЕТРЫ ОТЧЁТА</div><h2>@SelectedReportTitle</h2></div><button class="secondary-button" @onclick="CloseReportOptions">Закрыть</button></div>
                             @if (SelectedReportKind is "exhibits" or "documents" or "images" or "videos" or "logs" or "combined")
                             {
-                                <div class="field"><label>Максимальное количество записей (пусто — без ограничения)</label><input type="number" min="1" @bind="ReportLimitText" placeholder="Все записи" /></div>
+                                <div class="field"><label>Максимальное количество записей (пусто — без ограничения)</label><input type="number" min="1" @bind="CurrentReportLimitText" placeholder="Все записи" /></div>
                             }
                             @if (SelectedReportKind == "exhibits") { <label class="check-field"><input type="checkbox" @bind="ExhibitsCompact" /> Компактное оформление</label><label class="check-field"><input type="checkbox" @bind="ExhibitsIncludeImages" /> Включать изображения экспонатов</label> }
                             @if (SelectedReportKind == "documents") { <label class="check-field"><input type="checkbox" @bind="DocumentsCompact" /> Компактное оформление</label> }
@@ -418,7 +418,37 @@ else
     private string SelectedReportKind = "";
     private string ReportPdfUrl = "";
     private string ReportPdfName = "";
-    private string ReportLimitText = "";
+    private string ExhibitsLimitText = "";
+    private string DocumentsLimitText = "";
+    private string ImagesLimitText = "";
+    private string VideosLimitText = "";
+    private string LogsLimitText = "";
+    private string CombinedLimitText = "";
+    private string CurrentReportLimitText
+    {
+        get => SelectedReportKind switch
+        {
+            "exhibits" => ExhibitsLimitText,
+            "documents" => DocumentsLimitText,
+            "images" => ImagesLimitText,
+            "videos" => VideosLimitText,
+            "logs" => LogsLimitText,
+            "combined" => CombinedLimitText,
+            _ => ""
+        };
+        set
+        {
+            switch (SelectedReportKind)
+            {
+                case "exhibits": ExhibitsLimitText = value; break;
+                case "documents": DocumentsLimitText = value; break;
+                case "images": ImagesLimitText = value; break;
+                case "videos": VideosLimitText = value; break;
+                case "logs": LogsLimitText = value; break;
+                case "combined": CombinedLimitText = value; break;
+            }
+        }
+    }
     private bool ExhibitsCompact = true;
     private bool DocumentsCompact = true;
     private bool ImagesCompact = true;
@@ -1319,7 +1349,6 @@ else
     {
         if (Busy) return;
         SelectedReportKind = kind;
-        ReportLimitText = "";
         ReportTotalCount = null;
         Error = "";
         var endpoint = kind switch
@@ -1359,11 +1388,21 @@ else
     {
         if (!Session.IsAdmin || Busy) return;
         int? limit = null;
+        var limitText = kind switch
+        {
+            "exhibits" => ExhibitsLimitText,
+            "documents" => DocumentsLimitText,
+            "images" => ImagesLimitText,
+            "videos" => VideosLimitText,
+            "logs" => LogsLimitText,
+            "combined" => CombinedLimitText,
+            _ => ""
+        };
         if (kind is "exhibits" or "documents" or "images" or "videos" or "logs" or "combined")
         {
-            if (!string.IsNullOrWhiteSpace(ReportLimitText))
+            if (!string.IsNullOrWhiteSpace(limitText))
             {
-                if (!int.TryParse(ReportLimitText.Trim(), out var parsedLimit) || parsedLimit <= 0)
+                if (!int.TryParse(limitText.Trim(), out var parsedLimit) || parsedLimit <= 0)
                 {
                     Error = "Укажите положительное целое число или оставьте поле пустым.";
                     return;
