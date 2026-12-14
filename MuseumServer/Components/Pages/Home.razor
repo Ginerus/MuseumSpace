@@ -196,8 +196,8 @@ else
                     }
                     @if (SelectedDetailId > 0)
                     {
-                        <div class="detail-backdrop" @onclick="CloseDetail">
-                            <article class="detail-card" @onclick:stopPropagation="true">
+                        <div class="detail-backdrop">
+                            <article class="detail-card detail-card-@SelectedDetailType">
                                 <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div>
                                 @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert error">@Error</div> }
                                 @if (!string.IsNullOrEmpty(SelectedImageDataUrl) && SelectedDetailType != "videos") { <img @ref="DetailImageFrame" class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
