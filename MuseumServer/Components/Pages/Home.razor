@@ -145,7 +145,7 @@ else
                             {
                                 <article class="catalog-row">
                                     <div class="catalog-kind">@item.Kind</div>
-                                    <div class="catalog-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div>
+                                    <div class="catalog-main"><button class="catalog-title" @onclick="() => OpenCatalogItem(item)">@item.Title</button><span>@item.Subtitle</span></div>
                                     <div class="catalog-description">@item.Description</div>
                                     @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
                                     @if (CurrentPage == "articles") { <button class="secondary-button" @onclick="() => DownloadDocument(item.Id)">Скачать</button> }
@@ -156,6 +156,24 @@ else
                                     }
                                 </article>
                             }
+                        </div>
+                    }
+                    @if (SelectedDetailId > 0)
+                    {
+                        <div class="detail-backdrop">
+                            <article class="detail-card">
+                                <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail">×</button></div>
+                                @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
+                                @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
+                                @if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { <p class="detail-description">@SelectedDetailDescription</p> }
+                                @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
+                                <div class="form-actions">
+                                    @if (SelectedDetailType == "exhibits") { <button class="primary-button" @onclick="() => DownloadExhibitReport(SelectedDetailId)">Скачать PDF-карточку</button> }
+                                    @if (SelectedDetailType == "articles") { <button class="primary-button" @onclick="() => DownloadDocument(SelectedDetailId)">Скачать документ</button> }
+                                    @if (SelectedDetailType == "videos") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать видео</button> }
+                                    <button class="secondary-button" @onclick="CloseDetail">Закрыть</button>
+                                </div>
+                            </article>
                         </div>
                     }
                     @if (TotalPages > 1)
@@ -246,6 +264,13 @@ else
     private List<string> Suggestions = new();
     private List<BackupItem> Backups = new();
     private List<LogItem> Logs = new();
+    private int SelectedDetailId;
+    private string SelectedDetailType = "";
+    private string SelectedDetailTitle = "";
+    private string SelectedDetailDescription = "";
+    private string SelectedDetailMaterials = "";
+    private string SelectedDetailMeta = "";
+    private string SelectedImageDataUrl = "";
     private string MuseumDescription = "";
     private string OldPassword = "";
     private string NewPassword = "";
@@ -587,6 +612,83 @@ else
             if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("name", out var nested)) return nested.GetString() ?? "";
         }
         return "";
+    }
+
+    private async Task OpenCatalogItem(CatalogItem item)
+    {
+        SelectedDetailId = item.Id;
+        SelectedDetailType = CurrentPage;
+        SelectedDetailTitle = item.Title;
+        SelectedDetailDescription = item.Description;
+        SelectedDetailMaterials = "";
+        SelectedDetailMeta = item.Subtitle;
+        SelectedImageDataUrl = "";
+        Busy = true;
+        try
+        {
+            var resource = CurrentPage switch
+            {
+                "articles" => "Document", "exhibits" => "Exhibit", "departments" => "Department", _ => "MediaFile"
+            };
+            using var json = await Api.GetJsonAsync($"{resource}/{item.Id}");
+            var data = json.RootElement.GetProperty("data");
+            if (CurrentPage == "departments" && data.TryGetProperty("department", out var department))
+            {
+                var exhibits = data.TryGetProperty("exhibits", out var exhibitList) ? exhibitList.GetArrayLength() : 0;
+                var documents = data.TryGetProperty("documents", out var documentList) ? documentList.GetArrayLength() : 0;
+                var media = data.TryGetProperty("mediaFiles", out var mediaList) ? mediaList.GetArrayLength() : 0;
+                SelectedDetailDescription = ReadString(department, "description");
+                SelectedDetailMeta = $"Содержимое отдела: {exhibits} экспонатов, {documents} статей, {media} медиафайлов";
+            }
+            else
+            {
+                SelectedDetailTitle = ReadString(data, "title", "name") is { Length: > 0 } title ? title : item.Title;
+                SelectedDetailDescription = ReadString(data, "description") is { Length: > 0 } description ? description : item.Description;
+                SelectedDetailMaterials = ReadString(data, "materials");
+                var fileType = ReadString(data, "fileType");
+                var mediaType = ReadString(data, "mediaType");
+                var permanent = data.TryGetProperty("isPermanent", out var permanentValue) && permanentValue.GetBoolean();
+                if (CurrentPage == "articles" && !string.IsNullOrWhiteSpace(fileType)) SelectedDetailMeta = "Формат: " + fileType;
+                if (CurrentPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
+                if (CurrentPage is "images" or "videos") SelectedDetailMeta = mediaType == "video" ? "Видеоматериал" : "Изображение";
+            }
+
+            if (CurrentPage == "exhibits" || CurrentPage == "images")
+            {
+                var endpoint = CurrentPage == "exhibits" ? $"Exhibit/thumbnail/{item.Id}" : $"MediaFile/stream/{item.Id}?size=thumb";
+                var bytes = await Api.GetFileAsync(endpoint);
+                var mime = GetImageMime(bytes);
+                SelectedImageDataUrl = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+            }
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private void CloseDetail()
+    {
+        SelectedDetailId = 0;
+        SelectedImageDataUrl = "";
+        SelectedDetailDescription = "";
+        SelectedDetailMaterials = "";
+    }
+
+    private static string GetImageMime(byte[] bytes)
+    {
+        if (bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50) return "image/png";
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) return "image/jpeg";
+        if (bytes.Length >= 6 && bytes[0] == 0x47 && bytes[1] == 0x49) return "image/gif";
+        return "application/octet-stream";
+    }
+
+    private async Task DownloadMediaFile(int id)
+    {
+        try
+        {
+            var bytes = await Api.GetFileAsync($"MediaFile/stream/{id}?size=video");
+            await JS.InvokeVoidAsync("museumSpaceDownload", $"media_{id}", "application/octet-stream", Convert.ToBase64String(bytes));
+        }
+        catch (Exception ex) { Error = ex.Message; }
     }
 
     private async Task DownloadExhibitReport(int id)
