@@ -75,7 +75,8 @@ namespace MuseumServer.Services
 
                     // Старые ролики без HLS не ставим на массовую перекодировку.
                     // Повторно запускаем только те задачи, которые были прерваны.
-                    if (File.Exists(pendingMarker))
+                    if (File.Exists(pendingMarker) &&
+                        !File.Exists(VideoProcessingQueue.GetFailedMarkerPath(originalPath)))
                     {
                         await _queue.QueueAsync(originalPath, cancellationToken);
                         queuedCount++;
@@ -175,13 +176,29 @@ namespace MuseumServer.Services
                     await Task.Delay(TimeSpan.FromSeconds(10 * attempt), cancellationToken);
             }
 
-            // После успешной подготовки или исчерпания повторов снимаем маркер.
-            // При остановке сервера во время повторов маркер остаётся, и задача
-            // будет восстановлена при следующем запуске.
+            // При окончательной ошибке сохраняем отдельный маркер, чтобы клиент
+            // перестал считать ролик обрабатываемым даже если pending-маркер занят.
             if (hlsReady)
+            {
                 _logger.LogInformation("HLS успешно подготовлен: {VideoPath}", originalPath);
+                TryDeleteFailedMarker(originalPath);
+            }
             else
+            {
                 _logger.LogError("Не удалось подготовить HLS после трёх попыток. Для воспроизведения останется доступен исходный файл: {VideoPath}", originalPath);
+
+                try
+                {
+                    await File.WriteAllTextAsync(
+                        VideoProcessingQueue.GetFailedMarkerPath(originalPath),
+                        "HLS processing failed",
+                        cancellationToken);
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    _logger.LogWarning(ex, "Не удалось записать маркер ошибки обработки видео: {VideoPath}", originalPath);
+                }
+            }
 
             if (!cancellationToken.IsCancellationRequested)
                 TryDeletePendingMarker(originalPath);
@@ -213,7 +230,7 @@ namespace MuseumServer.Services
             }
         }
 
-        private static void TryDeletePendingMarker(string originalPath)
+        private void TryDeletePendingMarker(string originalPath)
         {
             try
             {
@@ -221,9 +238,23 @@ namespace MuseumServer.Services
                 if (File.Exists(marker))
                     File.Delete(marker);
             }
-            catch
+            catch (Exception ex)
             {
-                // Маркер можно удалить при следующем запуске.
+                _logger.LogWarning(ex, "Не удалось удалить маркер обработки видео: {VideoPath}", originalPath);
+            }
+        }
+
+        private void TryDeleteFailedMarker(string originalPath)
+        {
+            try
+            {
+                var marker = VideoProcessingQueue.GetFailedMarkerPath(originalPath);
+                if (File.Exists(marker))
+                    File.Delete(marker);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось удалить маркер ошибки обработки видео: {VideoPath}", originalPath);
             }
         }
 
