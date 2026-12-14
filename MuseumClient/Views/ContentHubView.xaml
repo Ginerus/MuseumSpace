@@ -157,6 +157,9 @@
                             <DataTrigger Binding="{Binding CurrentTabView.IsCinemaMode, FallbackValue=False}" Value="True">
                                 <Setter Property="Visibility" Value="Collapsed"/>
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding CurrentTabView.IsPresentationMode, FallbackValue=False}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
@@ -396,6 +399,11 @@
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding CurrentTabView.IsCinemaMode, FallbackValue=False}" Value="True">
                                 <Setter Property="Margin" Value="0"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding CurrentTabView.IsPresentationMode, FallbackValue=False}" Value="True">
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="CornerRadius" Value="0"/>
+                                <Setter Property="Background" Value="#111827"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>

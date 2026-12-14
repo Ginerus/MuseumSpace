@@ -51,6 +51,7 @@
   <ItemGroup>
     <!-- Веб-плеер для WebView2 (читается из ресурсов сборки) -->
     <EmbeddedResource Include="Assets\Player\player.html" LogicalName="player.html" />
+    <EmbeddedResource Include="Assets\Presentation\presentation.html" LogicalName="presentation.html" />
   </ItemGroup>
 
   <ItemGroup>
