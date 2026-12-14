@@ -40,7 +40,17 @@ namespace MuseumClient.Services
 
                 stage = "преобразование в PDF";
                 stageTimer.Restart();
-                var converter = new DocToPDFConverter();
+
+                using var converter = new DocToPDFConverter();
+
+                // Используем прямой рендеринг Word в PDF.
+                // Для WPF это рекомендуемый режим Syncfusion.
+                converter.Settings.EnableFastRendering = true;
+
+                // Повторно используемые изображения не создаются в PDF заново.
+                // Это прежде всего снижает потребление памяти на больших документах.
+                converter.Settings.OptimizeIdenticalImages = true;
+
                 pdfDocument = converter.ConvertToPDF(wordDocument);
                 convertDuration = stageTimer.Elapsed;
 
