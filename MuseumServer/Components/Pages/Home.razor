@@ -557,6 +557,7 @@ else
             try
             {
                 using var json = await Api.GetJsonAsync(endpoint.Item2);
+                ServerConnected = true;
                 DatabaseConnected = true;
                 var count = json.RootElement.TryGetProperty("count", out var value) ? value.GetInt32().ToString("N0") : "—";
                 stats.Add(new StatItem(endpoint.Item1, count, endpoint.Item3));
