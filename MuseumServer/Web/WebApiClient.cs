@@ -1,0 +1,107 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+namespace MuseumServer.Web;
+
+public sealed class WebApiClient
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private readonly HttpClient _http;
+    private readonly WebSession _session;
+
+    public WebApiClient(Microsoft.AspNetCore.Components.NavigationManager navigation, WebSession session)
+    {
+        _http = new HttpClient { BaseAddress = new Uri(navigation.BaseUri) };
+        _session = session;
+    }
+
+    public async Task<JsonDocument> GetJsonAsync(string endpoint, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, endpoint);
+        using var response = await _http.SendAsync(request, cancellationToken);
+        return await ReadJsonResponseAsync(response, cancellationToken);
+    }
+
+    public async Task<JsonDocument> SendJsonAsync(HttpMethod method, string endpoint, object? payload = null, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(method, endpoint);
+        if (payload != null)
+            request.Content = new StringContent(JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json");
+
+        using var response = await _http.SendAsync(request, cancellationToken);
+        return await ReadJsonResponseAsync(response, cancellationToken);
+    }
+
+    public async Task<byte[]> SendForBytesAsync(HttpMethod method, string endpoint, object? payload = null, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(method, endpoint);
+        if (payload != null)
+            request.Content = new StringContent(JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json");
+
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw await CreateApiExceptionAsync(response, cancellationToken);
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    public async Task<(bool Success, string Message)> LoginAsync(string userType, string password, CancellationToken cancellationToken = default)
+    {
+        using var response = await _http.PostAsJsonAsync("api/Session/register", new { userType, password }, JsonOptions, cancellationToken);
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            var message = json.RootElement.TryGetProperty("message", out var error) ? error.GetString() : "Не удалось выполнить вход.";
+            return (false, message ?? "Не удалось выполнить вход.");
+        }
+
+        var root = json.RootElement;
+        var token = root.TryGetProperty("token", out var tokenElement) ? tokenElement.GetString() : null;
+        var role = root.TryGetProperty("userType", out var roleElement) ? roleElement.GetString() : userType;
+        if (string.IsNullOrWhiteSpace(token))
+            return (false, "Сервер не вернул токен сессии.");
+
+        _session.SignIn(token, role ?? userType);
+        return (true, string.Empty);
+    }
+
+    public async Task<byte[]> GetFileAsync(string endpoint, CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, endpoint);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw await CreateApiExceptionAsync(response, cancellationToken);
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    private HttpRequestMessage CreateRequest(HttpMethod method, string endpoint)
+    {
+        var request = new HttpRequestMessage(method, endpoint.TrimStart('/'));
+        if (_session.IsAuthenticated)
+            request.Headers.TryAddWithoutValidation("token", _session.Token);
+        return request;
+    }
+
+    private static async Task<JsonDocument> ReadJsonResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (!response.IsSuccessStatusCode)
+            throw await CreateApiExceptionAsync(response, cancellationToken);
+        return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+    }
+
+    private static async Task<Exception> CreateApiExceptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        var message = body;
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            if (json.RootElement.TryGetProperty("message", out var value))
+                message = value.GetString() ?? body;
+        }
+        catch (JsonException) { }
+
+        return new HttpRequestException($"Ошибка сервера ({(int)response.StatusCode}): {message}", null, response.StatusCode);
+    }
+}
