@@ -165,6 +165,7 @@ else
                                 <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail">×</button></div>
                                 @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
+                                @if (SelectedDetailFileType is "ppt" or "pptx") { <iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации"></iframe> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { <p class="detail-description">@SelectedDetailDescription</p> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
                                 <div class="form-actions">
@@ -271,6 +272,9 @@ else
     private string SelectedDetailMaterials = "";
     private string SelectedDetailMeta = "";
     private string SelectedImageDataUrl = "";
+    private string SelectedDetailFileType = "";
+    private string? PendingPresentationBase64;
+    private ElementReference PresentationFrame;
     private string MuseumDescription = "";
     private string OldPassword = "";
     private string NewPassword = "";
@@ -295,27 +299,36 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || Session.IsAuthenticated) return;
-        try
+        if (firstRender && !Session.IsAuthenticated)
         {
-            var saved = await JS.InvokeAsync<SavedSession?>("museumSpaceSession.get");
-            if (saved != null && !string.IsNullOrWhiteSpace(saved.Token))
+            try
             {
-                Session.SignIn(saved.Token, saved.UserType);
-                try
+                var saved = await JS.InvokeAsync<SavedSession?>("museumSpaceSession.get");
+                if (saved != null && !string.IsNullOrWhiteSpace(saved.Token))
                 {
-                    using var validation = await Api.GetJsonAsync("Session/validate");
-                    await LoadDashboard();
-                    StateHasChanged();
-                }
-                catch
-                {
-                    Session.SignOut();
-                    await JS.InvokeVoidAsync("museumSpaceSession.clear");
+                    Session.SignIn(saved.Token, saved.UserType);
+                    try
+                    {
+                        using var validation = await Api.GetJsonAsync("Session/validate");
+                        await LoadDashboard();
+                        StateHasChanged();
+                    }
+                    catch
+                    {
+                        Session.SignOut();
+                        await JS.InvokeVoidAsync("museumSpaceSession.clear");
+                    }
                 }
             }
+            catch { }
         }
-        catch { }
+
+        if (!string.IsNullOrWhiteSpace(PendingPresentationBase64))
+        {
+            var base64 = PendingPresentationBase64;
+            PendingPresentationBase64 = null;
+            await JS.InvokeVoidAsync("museumSpaceLoadPresentation", PresentationFrame, base64);
+        }
     }
 
     private async Task Login()
@@ -632,6 +645,8 @@ else
         SelectedDetailMaterials = "";
         SelectedDetailMeta = item.Subtitle;
         SelectedImageDataUrl = "";
+        SelectedDetailFileType = "";
+        PendingPresentationBase64 = null;
         Busy = true;
         try
         {
@@ -654,10 +669,19 @@ else
                 SelectedDetailTitle = ReadString(data, "title", "name") is { Length: > 0 } title ? title : item.Title;
                 SelectedDetailDescription = ReadString(data, "description") is { Length: > 0 } description ? description : item.Description;
                 SelectedDetailMaterials = ReadString(data, "materials");
-                var fileType = ReadString(data, "fileType");
+                var fileType = ReadString(data, "fileType").Trim().TrimStart('.').ToLowerInvariant();
+                SelectedDetailFileType = fileType;
                 var mediaType = ReadString(data, "mediaType");
                 var permanent = data.TryGetProperty("isPermanent", out var permanentValue) && permanentValue.GetBoolean();
-                if (CurrentPage == "articles" && !string.IsNullOrWhiteSpace(fileType)) SelectedDetailMeta = "Формат: " + fileType;
+                if (CurrentPage == "articles" && !string.IsNullOrWhiteSpace(fileType))
+                {
+                    SelectedDetailMeta = "Формат: " + fileType;
+                    if (fileType is "ppt" or "pptx")
+                    {
+                        var presentationBytes = await Api.GetFileAsync($"Document/stream/{item.Id}");
+                        PendingPresentationBase64 = Convert.ToBase64String(presentationBytes);
+                    }
+                }
                 if (CurrentPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
                 if (CurrentPage is "images" or "videos") SelectedDetailMeta = mediaType == "video" ? "Видеоматериал" : "Изображение";
             }
@@ -678,6 +702,8 @@ else
     {
         SelectedDetailId = 0;
         SelectedImageDataUrl = "";
+        SelectedDetailFileType = "";
+        PendingPresentationBase64 = null;
         SelectedDetailDescription = "";
         SelectedDetailMaterials = "";
     }
