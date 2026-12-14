@@ -1,15 +1,11 @@
-﻿using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
+using SkiaSharp;
 
 namespace MuseumServer.Services
 {
     public class ImageProcessor
     {
-        private readonly string _rootPath;
-
         public ImageProcessor(IWebHostEnvironment env)
         {
-            _rootPath = env.WebRootPath;
         }
 
         public async Task SaveAsThumbnailAsync(
@@ -23,15 +19,39 @@ namespace MuseumServer.Services
 
             Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
 
-            using var image = await Image.LoadAsync(file.OpenReadStream());
+            await using var input = file.OpenReadStream();
+            using var source = SKBitmap.Decode(input);
 
-            image.Mutate(x => x.Resize(new ResizeOptions
-            {
-                Size = new Size(width, height),
-                Mode = ResizeMode.Max
-            }));
+            if (source == null || source.Width <= 0 || source.Height <= 0)
+                throw new InvalidDataException("Unsupported or invalid image file.");
 
-            await image.SaveAsync(fullPath);
+            var scale = Math.Min(
+                (double)width / source.Width,
+                (double)height / source.Height);
+
+            var resizedWidth = Math.Max(1, (int)Math.Round(source.Width * scale));
+            var resizedHeight = Math.Max(1, (int)Math.Round(source.Height * scale));
+
+            using var resized = source.Resize(
+                new SKImageInfo(resizedWidth, resizedHeight),
+                SKFilterQuality.High);
+
+            if (resized == null)
+                throw new InvalidOperationException("Failed to resize image.");
+
+            using var image = SKImage.FromBitmap(resized);
+
+            var format = Path.GetExtension(fullPath).Equals(".png", StringComparison.OrdinalIgnoreCase)
+                ? SKEncodedImageFormat.Png
+                : SKEncodedImageFormat.Jpeg;
+
+            using var encoded = image.Encode(format, 90);
+            if (encoded == null)
+                throw new InvalidOperationException("Failed to encode thumbnail.");
+
+            await using var output = File.Create(fullPath);
+            encoded.SaveTo(output);
+            await output.FlushAsync();
         }
     }
 }
