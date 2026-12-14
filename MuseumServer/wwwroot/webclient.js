@@ -28,3 +28,9 @@ window.museumSpaceSession = {
         sessionStorage.removeItem("museumSpaceUserType");
     }
 };
+
+window.museumSpaceLoadPresentation = (iframe, base64) => {
+    const send = () => iframe.contentWindow?.postMessage({ type: "load", base64 }, "*");
+    if (iframe.contentDocument?.readyState === "complete") send();
+    else iframe.addEventListener("load", send, { once: true });
+};
