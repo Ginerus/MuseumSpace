@@ -1156,7 +1156,8 @@ else
                 catch
                 {
                     // Изображение является необязательным для карточки.
-                    SelectedImageDataUrl = "";
+                    if (requestId == Volatile.Read(ref _detailLoadVersion))
+                        SelectedImageDataUrl = "";
                 }
             }
         }
