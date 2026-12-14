@@ -181,7 +181,7 @@ else
                             <article class="detail-card" @onclick:stopPropagation="true">
                                 <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div>
                                 @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert error">@Error</div> }
-                                @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img @ref="DetailImageFrame" class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
+                                @if (!string.IsNullOrEmpty(SelectedImageDataUrl) && SelectedDetailType != "videos") { <img @ref="DetailImageFrame" class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
                                 @if (SelectedDetailType == "departments")
                                 {
@@ -209,7 +209,7 @@ else
                                 @if (!string.IsNullOrWhiteSpace(SelectedDocumentDataUrl)) { <iframe class="document-preview" src="@SelectedDocumentDataUrl" title="Просмотр PDF"></iframe> }
                                 @if (SelectedDetailType == "videos" && !SelectedVideoProcessing)
                                 {
-                                    <video @ref="VideoFrame" class="video-preview" controls playsinline></video>
+                                    <video @ref="VideoFrame" class="video-preview" poster="@SelectedImageDataUrl" controls playsinline></video>
                                     <div id="video-playback-status" class="video-status" role="status">@SelectedVideoError</div>
                                 }
                                 @if (SelectedDetailType == "videos" && SelectedVideoProcessing)
@@ -1133,12 +1133,13 @@ else
                 }
             }
 
-            if (requestedPage is "exhibits" or "images" or "departments")
+            if (requestedPage is "exhibits" or "images" or "departments" or "videos")
             {
                 var imageEndpoint = requestedPage switch
                 {
                     "exhibits" => $"api/Exhibit/image/{item.Id}",
                     "departments" => $"api/Department/image/{item.Id}",
+                    "videos" => $"api/MediaFile/stream/{item.Id}?size=thumb",
                     _ => $"api/MediaFile/stream/{item.Id}"
                 };
                 var imageUrl = await JS.InvokeAsync<string>(
