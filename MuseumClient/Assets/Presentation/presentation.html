@@ -80,7 +80,7 @@ function colorLuminance(value){
   return (Number(match[1])*0.2126+Number(match[2])*0.7152+Number(match[3])*0.0722)/255;
 }
 function fixSmartArtTextColors(slides){
-  const visit=elements=>{
+  const normalize=elements=>{
     for(const element of elements||[]){
       if(element.kind==='shape'&&element.text){
         const fill=element.fill;
@@ -101,15 +101,17 @@ function fixSmartArtTextColors(slides){
           }
         }
       }
-      if(element.kind==='group')visit(element.children);
+      if(element.kind==='group')normalize(element.children);
     }
   };
-  for(const slide of slides||[]){
-    for(const element of slide.elements||[]){
-      if(element.kind==='group'&&element.name==='SmartArt')visit(element.children);
-      else if(element.kind==='group')visit(element.children);
+  const findSmartArt=elements=>{
+    for(const element of elements||[]){
+      if(element.kind!=='group')continue;
+      if(element.name==='SmartArt')normalize(element.children);
+      else findSmartArt(element.children);
     }
-  }
+  };
+  for(const slide of slides||[])findSmartArt(slide.elements);
 }
 function setPresent(active){
   presenting=active;
