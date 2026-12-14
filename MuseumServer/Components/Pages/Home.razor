@@ -1852,7 +1852,8 @@ else
 
     private sealed record SavedSession(string Token, string UserType);
     private sealed record StatItem(string Label, string Value, string Note);
-    private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing, string Thumbnail = "");
+    private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing, string DepartmentName = "", string Thumbnail = "");
+    private sealed record CatalogGroup(string Name, List<CatalogItem> Items);
 
     private sealed record DepartmentOption(int Id, string Name);
     private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive, long DatabaseSizeBytes, long? MediaSizeBytes);
