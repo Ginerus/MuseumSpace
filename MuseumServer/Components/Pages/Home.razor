@@ -79,7 +79,7 @@ else
                 @if (!string.IsNullOrWhiteSpace(SuccessMessage)) { <div class="alert success">@SuccessMessage</div> }
                 @if (CurrentPage == "overview")
                 {
-                    <div class="page-heading"><div><div class="eyebrow">ОБЩАЯ ИНФОРМАЦИЯ</div><h1>Обзор музея</h1><p class="muted">Сводная информация о содержимом музейной системы.</p></div></div>
+                    <div class="page-heading"><div><h1>Статистика</h1></div></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                     <div class="stats-grid">
                         @foreach (var stat in Stats)
@@ -359,9 +359,12 @@ else
                         }
                     </div>
                     <article class="panel settings-panel"><h2>Система</h2><p>Версия сервера: <strong>@Version</strong></p><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать руководство пользователя (PDF)</button></div></article>
+                    @if (Session.IsAdmin)
+                    {
                     <article class="panel settings-panel"><h2>Описание музея</h2><textarea rows="5" @bind="MuseumDescription"></textarea><div class="form-actions"><button class="primary-button" @onclick="SaveMuseumDescription" disabled="@Busy">Сохранить описание</button></div></article>
                     <article class="panel settings-panel"><h2>Смена пароля администратора</h2><div class="settings-grid"><div class="field"><label>Текущий пароль</label><input type="password" @bind="OldPassword" /></div><div class="field"><label>Новый пароль (не менее 6 символов)</label><input type="password" @bind="NewPassword" /></div><div class="field"><label>Повторите новый пароль</label><input type="password" @bind="ConfirmNewPassword" /></div></div><div class="form-actions"><button class="primary-button" @onclick="ChangePassword" disabled="@Busy">Изменить пароль</button></div></article>
                     <article class="panel settings-panel"><h2>Расписание резервного копирования</h2><div class="settings-grid"><div class="field"><label>День полной копии (0 — воскресенье)</label><input type="number" min="0" max="6" @bind="BackupDay" /></div><div class="field"><label>Время полной копии</label><input type="time" @bind="BackupFullTime" /></div><div class="field"><label>Время дифференциальной копии</label><input type="time" @bind="BackupDifferentialTime" /></div><div class="field"><label>Хранить (дней)</label><input type="number" min="1" @bind="BackupRetentionDays" /></div></div><div class="form-actions"><button class="primary-button" @onclick="SaveBackupSettings" disabled="@Busy">Сохранить расписание</button></div></article>
+                    }
                 }
             </section>
         </main>
