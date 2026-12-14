@@ -38,10 +38,33 @@ namespace MuseumServer.Controllers
         // GET: api/department
         [HttpGet]
         [SessionAuthorize]
-        public async Task<IActionResult> GetAll([FromHeader] string token)
+        public async Task<IActionResult> GetAll(
+            [FromHeader] string token,
+            [FromQuery] int? page = null,
+            [FromQuery] int pageSize = 30)
         {
-            var depts = await _service.GetAllAsync();
-            return Ok(new { status = "ok", data = depts });
+            // Старые клиенты без параметра page продолжают получать полный список.
+            if (!page.HasValue)
+            {
+                var allDepartments = await _service.GetAllAsync();
+                return Ok(new { status = "ok", data = allDepartments });
+            }
+
+            if (page.Value < 1 || pageSize < 1 || pageSize > 100)
+                return BadRequest(new { status = "error", message = "Invalid pagination parameters" });
+
+            var totalCount = await _service.GetCountAsync();
+            var departments = await _service.GetPageAsync(page.Value, pageSize);
+
+            return Ok(new
+            {
+                status = "ok",
+                data = departments,
+                page = page.Value,
+                pageSize,
+                totalCount,
+                totalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
+            });
         }
 
         // Лёгкая сводка отдела без загрузки всех связанных записей.
