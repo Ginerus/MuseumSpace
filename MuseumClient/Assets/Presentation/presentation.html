@@ -8,29 +8,29 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;font-family:"Segoe UI",Arial,sans-serif;background:#111827;color:#f9fafb;overflow:hidden}
 body{display:flex;flex-direction:column}
-.toolbar{height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:center;gap:10px;background:#1f2937;border-bottom:1px solid #374151}
+.toolbar{position:relative;height:54px;flex:0 0 54px;display:flex;align-items:center;background:#1f2937;border-bottom:1px solid #374151}
 button{border:0;border-radius:7px;background:#374151;color:white;padding:8px 13px;font-size:14px;cursor:pointer}
 button:hover{background:#4b5563}button:disabled{opacity:.35;cursor:default}
 button.active{background:#2563eb}
-#counter,#buildCounter{min-width:72px;text-align:center;font-variant-numeric:tabular-nums;color:#d1d5db}
-#buildCounter{min-width:62px;color:#9ca3af;font-size:12px}
+#counter{position:absolute;left:50%;transform:translateX(-50%);min-width:90px;text-align:center;font-variant-numeric:tabular-nums;color:#d1d5db}
+#buildCounter{display:none}
+#prev{position:absolute;left:16px}
+#next{position:absolute;left:116px}
+#present{position:absolute;right:150px}
+#restart{position:absolute;right:16px}
 #status{position:absolute;inset:54px 0 0;display:grid;place-items:center;color:#d1d5db;text-align:center;padding:24px;z-index:5}
 #stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;padding:20px;overflow:hidden}
 #slide{position:relative;width:min(100%,calc((100vh - 100px)*1.7778));height:auto;max-height:100%;aspect-ratio:16/9;background:white;box-shadow:0 12px 50px #0008;overflow:hidden}
 #slide>div{width:100%;height:100%}
 #slide svg{display:block;width:100%;height:100%;max-width:none}
-#ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;touch-action:none}
-#laser{position:absolute;display:none;width:15px;height:15px;border-radius:50%;background:#ff3030;box-shadow:0 0 12px 4px #ff303080;pointer-events:none;z-index:6;transform:translate(-50%,-50%)}
 #screenCover{display:none;position:absolute;inset:0;z-index:10}
 body.screen-black #screenCover{display:block;background:#000}
 body.screen-white #screenCover{display:block;background:#fff}
-body.ink-active #ink{pointer-events:auto;cursor:crosshair}
 body.presenting .toolbar{display:none}
 body.presenting #stage{padding:0}
 body.presenting #slide{width:100vw;height:100vh;max-height:100vh;aspect-ratio:auto;box-shadow:none}
 body.presenting #status{inset:0}
-body.presenting #laser{position:fixed}
-@media(max-width:700px){.toolbar{gap:5px}.toolbar button{padding:7px 9px}#stage{padding:8px}}
+@media(max-width:700px){.toolbar button{padding:7px 9px}#prev{left:6px}#next{left:88px}#present{right:116px}#restart{right:6px}#stage{padding:8px}}
 </style>
 </head>
 <body>
@@ -40,15 +40,11 @@ body.presenting #laser{position:fixed}
 <span id="buildCounter"></span>
 <button id="next" disabled>Вперёд →</button>
 <button id="present" disabled>Демонстрация</button>
-<button id="laserToggle" disabled title="Лазерный указатель (L)">Лазер</button>
-<button id="penToggle" disabled title="Рисование поверх слайда (P)">Перо</button>
-<button id="clearInk" disabled title="Очистить пометки">Очистить</button>
+<button id="restart" disabled>Начать заново</button>
 </div>
 <div id="status">Ожидание презентации…</div>
 <main id="stage">
   <div id="slide"></div>
-  <canvas id="ink"></canvas>
-  <div id="laser"></div>
   <div id="screenCover"></div>
 </main>
 <script type="module">
@@ -59,15 +55,9 @@ const buildCounter=document.getElementById('buildCounter');
 const prev=document.getElementById('prev');
 const next=document.getElementById('next');
 const present=document.getElementById('present');
-const laserToggle=document.getElementById('laserToggle');
-const penToggle=document.getElementById('penToggle');
-const clearInk=document.getElementById('clearInk');
+const restart=document.getElementById('restart');
 const stage=document.getElementById('stage');
-const ink=document.getElementById('ink');
-const laser=document.getElementById('laser');
-const inkContext=ink.getContext('2d');
-let presentation=null,viewer=null,presenting=false,laserEnabled=false,penEnabled=false,drawing=false,finishing=false,finishTimer=null;
-let inkScale=1;
+let presentation=null,viewer=null,presenting=false,finishing=false;
 
 function hostMessage(value){try{window.chrome?.webview?.postMessage(value)}catch{}}
 function updateControls(){
@@ -77,44 +67,14 @@ function updateControls(){
   prev.disabled=viewer.index===0&&viewer.animationDone===0;
   next.disabled=viewer.index===viewer.count-1&&!viewer.hasPendingAnimation;
 }
-function resizeInk(){
-  const rect=stage.getBoundingClientRect();
-  const dpr=Math.max(1,window.devicePixelRatio||1);
-  ink.width=Math.round(rect.width*dpr);
-  ink.height=Math.round(rect.height*dpr);
-  ink.style.width=rect.width+'px';
-  ink.style.height=rect.height+'px';
-  inkScale=dpr;
-  inkContext.setTransform(dpr,0,0,dpr,0,0);
-}
-function clearAnnotations(){inkContext.clearRect(0,0,ink.width/inkScale,ink.height/inkScale)}
-function setLaser(active){
-  laserEnabled=active;
-  laser.style.display=active&&presenting?'block':'none';
-  laserToggle.classList.toggle('active',active);
-}
-function setPen(active){
-  penEnabled=active;
-  document.body.classList.toggle('ink-active',active&&presenting);
-  penToggle.classList.toggle('active',active);
-  if(active)setLaser(false);
-}
 function setPresent(active){
   presenting=active;
-  if(active){finishing=false;if(finishTimer!==null){clearTimeout(finishTimer);finishTimer=null}}
-  else if(finishTimer!==null){clearTimeout(finishTimer);finishTimer=null;finishing=false}
+  finishing=false;
+  document.body.classList.remove('screen-black','screen-white');
   document.body.classList.toggle('presenting',active);
   present.textContent=active?'Выйти из демонстрации':'Демонстрация';
-  if(!active){
-    document.body.classList.remove('screen-black','screen-white');
-    setLaser(false);
-    setPen(false);
-  }else{
-    setLaser(laserEnabled);
-    setPen(penEnabled);
-  }
   hostMessage(active?'presentation:active':'presentation:inactive');
-  resizeInk();
+  updateControls();
 }
 function toggleScreen(color){
   const wasActive=document.body.classList.contains('screen-'+color);
@@ -124,17 +84,16 @@ function toggleScreen(color){
 function finishPresentation(){
   if(finishing||!presenting)return;
   finishing=true;
-  setLaser(false);
-  setPen(false);
   document.body.classList.remove('screen-white');
   document.body.classList.add('screen-black');
-  finishTimer=setTimeout(()=>{
-    finishTimer=null;
-    finishing=false;
-    setPresent(false);
-  },1200);
+  prev.disabled=false;
+  next.disabled=false;
 }
-function move(delta){if(!viewer)return;delta>0?viewer.next():viewer.prev()}
+function move(delta){
+  if(!viewer)return;
+  if(finishing){setPresent(false);return}
+  delta>0?viewer.next():viewer.prev();
+}
 function attachPresentationEnd(){
   const nextSlide=viewer.next.bind(viewer);
   viewer.next=()=>{
@@ -158,9 +117,8 @@ function loadViewer(bytes){
     viewer.onAnimStep=updateControls;
     viewer.onLinkClick=href=>{hostMessage('presentation:link:'+href);return true};
     status.style.display='none';
-    [prev,next,present,laserToggle,penToggle,clearInk].forEach(button=>button.disabled=false);
+    [prev,next,present,restart].forEach(button=>button.disabled=false);
     updateControls();
-    resizeInk();
   }).catch(error=>{
     status.style.display='grid';
     status.textContent='Не удалось открыть презентацию. '+(error?.message||String(error));
@@ -171,42 +129,19 @@ function loadViewer(bytes){
 prev.addEventListener('click',()=>move(-1));
 next.addEventListener('click',()=>move(1));
 present.addEventListener('click',()=>setPresent(!presenting));
-laserToggle.addEventListener('click',()=>setLaser(!laserEnabled));
-penToggle.addEventListener('click',()=>setPen(!penEnabled));
-clearInk.addEventListener('click',clearAnnotations);
+restart.addEventListener('click',()=>{
+  if(!viewer)return;
+  viewer.goTo(0,'backward');
+  setPresent(true);
+});
 
 stage.addEventListener('click',event=>{
-  if(!presenting||penEnabled||document.body.classList.contains('screen-black')||document.body.classList.contains('screen-white'))return;
+  if(finishing){setPresent(false);return}
+  if(!presenting||document.body.classList.contains('screen-black')||document.body.classList.contains('screen-white'))return;
   const target=event.target instanceof Element?event.target:null;
   if(target?.closest('a[href],[data-slide],[data-media-toggle],button'))return;
   viewer?.next();
 });
-stage.addEventListener('mousemove',event=>{
-  if(!laserEnabled||!presenting)return;
-  const rect=stage.getBoundingClientRect();
-  laser.style.left=(event.clientX-rect.left)+'px';
-  laser.style.top=(event.clientY-rect.top)+'px';
-});
-ink.addEventListener('pointerdown',event=>{
-  if(!penEnabled||!presenting)return;
-  drawing=true;ink.setPointerCapture(event.pointerId);
-  inkContext.beginPath();
-  inkContext.moveTo(event.offsetX,event.offsetY);
-});
-ink.addEventListener('pointermove',event=>{
-  if(!drawing)return;
-  inkContext.lineWidth=3;
-  inkContext.lineCap='round';
-  inkContext.lineJoin='round';
-  inkContext.strokeStyle='#e11d48';
-  inkContext.lineTo(event.offsetX,event.offsetY);
-  inkContext.stroke();
-});
-function stopDrawing(){drawing=false}
-ink.addEventListener('pointerup',stopDrawing);
-ink.addEventListener('pointercancel',stopDrawing);
-window.addEventListener('resize',resizeInk);
-
 document.addEventListener('keydown',event=>{
   if(!viewer)return;
   if(event.key==='Escape'){
@@ -226,9 +161,7 @@ document.addEventListener('keydown',event=>{
   else if(event.key==='f'||event.key==='F'){event.preventDefault();setPresent(!presenting)}
   else if(event.key==='b'||event.key==='B'){event.preventDefault();toggleScreen('black')}
   else if(event.key==='w'||event.key==='W'){event.preventDefault();toggleScreen('white')}
-  else if(event.key==='l'||event.key==='L'){event.preventDefault();setLaser(!laserEnabled)}
-  else if(event.key==='p'||event.key==='P'){event.preventDefault();setPen(!penEnabled)}
-  else if(event.key==='c'||event.key==='C'){clearAnnotations()}
+
 });
 
 let engine=null,Viewer=null;
