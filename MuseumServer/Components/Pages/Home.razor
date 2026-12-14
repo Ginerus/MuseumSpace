@@ -214,14 +214,55 @@ else
                 {
                     <div class="page-heading"><div><div class="eyebrow">ОТЧЁТНОСТЬ</div><h1>PDF-отчёты</h1><p class="muted">Формирование документов на сервере Museum Space.</p></div></div>
                     <div class="report-grid">
-                        <button class="report-card" @onclick='() => GenerateReport("exhibits")'><strong>Экспонаты</strong><span>Карточки музейных предметов</span></button>
-                        <button class="report-card" @onclick='() => GenerateReport("documents")'><strong>Статьи и документы</strong><span>Список материалов каталога</span></button>
-                        <button class="report-card" @onclick='() => GenerateReport("images")'><strong>Изображения</strong><span>Галерея изображений</span></button>
-                        <button class="report-card" @onclick='() => GenerateReport("videos")'><strong>Видео</strong><span>Каталог видеоматериалов</span></button>
-                        <button class="report-card" @onclick='() => GenerateReport("statistics")'><strong>Статистика музея</strong><span>Сводные показатели и отделы</span></button>
-                        <button class="report-card" @onclick='() => GenerateReport("logs")'><strong>Журнал действий</strong><span>История действий пользователей</span></button>
-                        <button class="report-card featured" @onclick='() => GenerateReport("combined")'><strong>Сводный отчёт</strong><span>Все основные разделы в одном PDF</span></button>
+                        <button class="report-card" @onclick='() => SelectReport("exhibits")'><strong>Экспонаты</strong><span>Карточки музейных предметов</span></button>
+                        <button class="report-card" @onclick='() => SelectReport("documents")'><strong>Статьи и документы</strong><span>Список материалов каталога</span></button>
+                        <button class="report-card" @onclick='() => SelectReport("images")'><strong>Изображения</strong><span>Галерея изображений</span></button>
+                        <button class="report-card" @onclick='() => SelectReport("videos")'><strong>Видео</strong><span>Каталог видеоматериалов</span></button>
+                        <button class="report-card" @onclick='() => SelectReport("statistics")'><strong>Статистика музея</strong><span>Сводные показатели и отделы</span></button>
+                        <button class="report-card" @onclick='() => SelectReport("logs")'><strong>Журнал действий</strong><span>История действий пользователей</span></button>
+                        <button class="report-card featured" @onclick='() => SelectReport("combined")'><strong>Сводный отчёт</strong><span>Выберите разделы для одного PDF</span></button>
                     </div>
+                    @if (!string.IsNullOrWhiteSpace(SelectedReportKind))
+                    {
+                        <article class="panel report-options">
+                            <div class="report-options-heading"><div><div class="eyebrow">ПАРАМЕТРЫ ОТЧЁТА</div><h2>@SelectedReportTitle</h2></div><button class="secondary-button" @onclick="() => SelectedReportKind = """>Закрыть</button></div>
+                            @if (SelectedReportKind is "exhibits" or "documents" or "images" or "videos" or "logs" or "combined")
+                            {
+                                <div class="field"><label>Максимальное количество записей (пусто — без ограничения)</label><input type="number" min="1" @bind="ReportLimitText" placeholder="Все записи" /></div>
+                            }
+                            @if (SelectedReportKind is "exhibits" or "documents" or "images" or "videos" or "combined")
+                            {
+                                <label class="check-field"><input type="checkbox" @bind="ReportCompact" /> Компактное оформление</label>
+                            }
+                            @if (SelectedReportKind is "exhibits" or "images")
+                            {
+                                <label class="check-field"><input type="checkbox" @bind="ReportIncludeImages" /> Включать изображения</label>
+                            }
+                            @if (SelectedReportKind == "statistics" || SelectedReportKind == "combined")
+                            {
+                                <div class="report-check-grid">
+                                    @if (SelectedReportKind == "combined")
+                                    {
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeExhibits" /> Раздел «Экспонаты»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeDocuments" /> Раздел «Статьи и документы»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeImagesSection" /> Раздел «Изображения»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeVideos" /> Раздел «Видео»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeStatistics" /> Раздел «Статистика»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeLogs" /> Раздел «Журнал действий»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeThumbnails" /> Миниатюры изображений</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeExhibitImages" /> Изображения экспонатов</label>
+                                    }
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeDepartments" /> Учитывать отделы</label>
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeExhibits" /> Учитывать экспонаты</label>
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeDocuments" /> Учитывать документы</label>
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeMediaFiles" /> Учитывать медиафайлы</label>
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeExhibitBreakdown" /> Детализация экспонатов по отделам</label>
+                                </div>
+                            }
+                            @if (Busy) { <div class="alert">Формирование PDF…</div> }
+                            <div class="form-actions"><button class="primary-button" @onclick="() => GenerateReport(SelectedReportKind)" disabled="@Busy">Сформировать PDF</button></div>
+                        </article>
+                    }
                     @if (Busy) { <div class="alert">Формирование PDF. Пожалуйста, подождите...</div> }
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                 }
@@ -322,6 +363,30 @@ else
     private TimeOnly BackupFullTime = new(3, 0);
     private TimeOnly BackupDifferentialTime = new(3, 0);
     private int BackupRetentionDays = 30;
+    private string SelectedReportKind = "";
+    private string ReportLimitText = "";
+    private bool ReportCompact = true;
+    private bool ReportIncludeImages;
+    private bool CombinedIncludeExhibits = true;
+    private bool CombinedIncludeDocuments = true;
+    private bool CombinedIncludeImagesSection = true;
+    private bool CombinedIncludeVideos = true;
+    private bool CombinedIncludeStatistics = true;
+    private bool CombinedIncludeLogs = true;
+    private bool CombinedIncludeThumbnails = true;
+    private bool CombinedIncludeExhibitImages = true;
+    private bool StatIncludeDepartments = true;
+    private bool StatIncludeExhibits = true;
+    private bool StatIncludeDocuments = true;
+    private bool StatIncludeMediaFiles = true;
+    private bool StatIncludeExhibitBreakdown = true;
+    private string SelectedReportTitle => SelectedReportKind switch
+    {
+        "exhibits" => "Отчёт по экспонатам", "documents" => "Отчёт по статьям и документам",
+        "images" => "Отчёт по изображениям", "videos" => "Отчёт по видео",
+        "statistics" => "Статистика музея", "logs" => "Журнал действий",
+        "combined" => "Сводный отчёт", _ => "Отчёт"
+    };
 
     private string FileAccept => CurrentPage switch
     {
@@ -1004,9 +1069,31 @@ else
         catch (Exception ex) { Error = ex.Message; }
     }
 
+    private void SelectReport(string kind)
+    {
+        SelectedReportKind = kind;
+        ReportLimitText = "";
+        ReportIncludeImages = kind == "images";
+        Error = "";
+    }
+
     private async Task GenerateReport(string kind)
     {
         if (!Session.IsAdmin || Busy) return;
+        int? limit = null;
+        if (kind is "exhibits" or "documents" or "images" or "videos" or "logs" or "combined")
+        {
+            if (!string.IsNullOrWhiteSpace(ReportLimitText))
+            {
+                if (!int.TryParse(ReportLimitText.Trim(), out var parsedLimit) || parsedLimit <= 0)
+                {
+                    Error = "Укажите положительное целое число или оставьте поле пустым.";
+                    return;
+                }
+                limit = parsedLimit;
+            }
+        }
+
         var endpoint = kind switch
         {
             "exhibits" => "Report/exhibits",
@@ -1017,24 +1104,43 @@ else
             "logs" => "Report/logs",
             _ => "Report/combined"
         };
+
+        object statistics = new
+        {
+            includeDepartments = StatIncludeDepartments,
+            includeExhibits = StatIncludeExhibits,
+            includeDocuments = StatIncludeDocuments,
+            includeMediaFiles = StatIncludeMediaFiles,
+            includeExhibitBreakdown = StatIncludeExhibitBreakdown
+        };
+
         object payload = kind switch
         {
-            "exhibits" => new { limit = (int?)null, compact = true, includeImages = true },
-            "documents" => new { limit = (int?)null, compact = true },
-            "images" => new { limit = (int?)null, compact = true, includeImages = true },
-            "videos" => new { limit = (int?)null, compact = true },
-            "statistics" => new { includeDepartments = true, includeExhibits = true, includeDocuments = true, includeMediaFiles = true, includeExhibitBreakdown = true },
-            "logs" => new { limit = (int?)null },
+            "exhibits" => new { limit, compact = ReportCompact, includeImages = ReportIncludeImages },
+            "documents" => new { limit, compact = ReportCompact },
+            "images" => new { limit, compact = ReportCompact, includeImages = ReportIncludeImages },
+            "videos" => new { limit, compact = ReportCompact },
+            "statistics" => statistics,
+            "logs" => new { limit },
             _ => new
             {
-                exhibits = new { limit = (int?)null, compact = true, includeImages = true },
-                documents = new { limit = (int?)null, compact = true },
-                images = new { limit = (int?)null, compact = true, includeImages = true },
-                videos = new { limit = (int?)null, compact = true },
-                statistics = new { includeDepartments = true, includeExhibits = true, includeDocuments = true, includeMediaFiles = true, includeExhibitBreakdown = true },
-                logs = new { limit = (int?)null }
+                exhibits = CombinedIncludeExhibits ? new { limit, compact = ReportCompact, includeImages = CombinedIncludeExhibitImages } : null,
+                documents = CombinedIncludeDocuments ? new { limit, compact = ReportCompact } : null,
+                images = CombinedIncludeImagesSection ? new { limit, compact = ReportCompact, includeImages = CombinedIncludeThumbnails } : null,
+                videos = CombinedIncludeVideos ? new { limit, compact = ReportCompact } : null,
+                statistics = CombinedIncludeStatistics ? statistics : null,
+                logs = CombinedIncludeLogs ? new { limit } : null
             }
         };
+
+        if (kind == "combined" &&
+            !CombinedIncludeExhibits && !CombinedIncludeDocuments && !CombinedIncludeImagesSection &&
+            !CombinedIncludeVideos && !CombinedIncludeStatistics && !CombinedIncludeLogs)
+        {
+            Error = "Выберите хотя бы один раздел сводного отчёта.";
+            return;
+        }
+
         Busy = true;
         Error = "";
         try
