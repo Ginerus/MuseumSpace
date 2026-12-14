@@ -44,6 +44,7 @@ namespace MuseumClient.ViewModels.Details
                 OnPropertyChanged(nameof(FileType));
                 OnPropertyChanged(nameof(IsPdf));
                 OnPropertyChanged(nameof(IsText));
+                OnPropertyChanged(nameof(IsHtml));
                 OnPropertyChanged(nameof(IsPresentation));
                 OnPropertyChanged(nameof(IsWebViewVisible));
             }
