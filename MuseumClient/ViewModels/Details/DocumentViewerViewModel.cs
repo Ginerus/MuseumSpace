@@ -116,6 +116,7 @@ namespace MuseumClient.ViewModels.Details
 
         private bool _isPresentationMode;
         public bool ShowHeader => !_isPresentationMode;
+        public bool IsPresentationMode => _isPresentationMode;
 
         public void SetPresentationMode(bool active)
         {
@@ -124,6 +125,7 @@ namespace MuseumClient.ViewModels.Details
 
             _isPresentationMode = active;
             OnPropertyChanged(nameof(ShowHeader));
+            OnPropertyChanged(nameof(IsPresentationMode));
         }
 
         public bool IsPdf => FileType?.ToLower() == "pdf";
