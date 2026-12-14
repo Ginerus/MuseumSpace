@@ -148,6 +148,13 @@ else
                                 @if (!string.IsNullOrWhiteSpace(NewFilePreviewUrl)) { <div class="field wide"><img class="edit-image-preview" src="@NewFilePreviewUrl" alt="Предпросмотр изображения" /></div> }
                             </div>
                             @if (!string.IsNullOrEmpty(CreateError)) { <div class="alert error">@CreateError</div> }
+                            @if (Busy && CurrentPage == "videos" && SelectedFile != null)
+                            {
+                                <div class="upload-progress">
+                                    <div class="upload-progress-heading"><span>Загрузка видео на сервер...</span><strong>@UploadProgress.ToString("0")%</strong></div>
+                                    <div class="upload-progress-track"><div class="upload-progress-fill" style="@($"width:{UploadProgress:0.##}%")"></div></div>
+                                </div>
+                            }
                             <div class="form-actions"><button class="secondary-button" @onclick="CloseCreateForm">Отмена</button><button class="primary-button" @onclick="CreateCatalogItem" disabled="@Busy">Сохранить</button></div>
                         </article>
                     }
@@ -353,6 +360,7 @@ else
     private string SearchTypeFilter = "";
     private string CatalogQuery = "";
     private bool Busy;
+    private double UploadProgress;
     private bool HasSearched;
     private int CatalogPage = 1;
     private int _catalogLoadVersion;
@@ -1013,6 +1021,7 @@ else
         }
 
         Busy = true;
+        UploadProgress = 0;
         CreateError = "";
         SuccessMessage = "";
         try
@@ -1020,7 +1029,21 @@ else
             var wasEditing = IsEditing;
             var method = IsEditing ? HttpMethod.Put : HttpMethod.Post;
             if (IsEditing) endpoint += "/" + EditingId;
-            using var result = await Api.SendFormAsync(method, endpoint, fields, SelectedFile, fileField);
+            IProgress<long>? uploadProgress = null;
+            var uploadFileSize = SelectedFile?.Size ?? 0;
+            if (CurrentPage == "videos" && uploadFileSize > 0)
+            {
+                uploadProgress = new Progress<long>(bytesRead =>
+                {
+                    _ = InvokeAsync(() =>
+                    {
+                        UploadProgress = Math.Clamp(bytesRead * 100d / uploadFileSize, 0, 100);
+                        StateHasChanged();
+                    });
+                });
+            }
+            using var result = await Api.SendFormAsync(method, endpoint, fields, SelectedFile, fileField, uploadProgress: uploadProgress);
+            if (uploadProgress != null) UploadProgress = 100;
             ShowCreateForm = false;
             IsEditing = false;
             EditingId = 0;
