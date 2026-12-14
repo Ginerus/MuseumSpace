@@ -179,7 +179,8 @@ else
                     {
                         <div class="detail-backdrop" @onclick="CloseDetail">
                             <article class="detail-card" @onclick:stopPropagation="true">
-                                <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail">×</button></div>
+                                <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div>
+                                @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert error">@Error</div> }
                                 @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img @ref="DetailImageFrame" class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
                                 @if (SelectedDetailType == "departments")
@@ -1018,6 +1019,7 @@ else
         SelectedDetailDescription = item.Description;
         SelectedDetailMaterials = "";
         SelectedDetailMeta = item.Subtitle;
+        Error = "";
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
         SelectedIsMarkdown = false;
@@ -1170,6 +1172,7 @@ else
         await RevokeDetailObjectUrlsAsync();
         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
         Busy = false;
+        Error = "";
         PendingVideoId = 0;
         SelectedDetailId = 0;
         SelectedImageDataUrl = "";
