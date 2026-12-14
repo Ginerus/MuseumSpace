@@ -156,24 +156,28 @@ else
                     else if (CatalogItems.Count == 0) { <div class="empty-state">В этом разделе пока нет записей.</div> }
                     else
                     {
-                        <div class="catalog-list">
-                            @foreach (var item in CatalogItems)
-                            {
-                                <article class="catalog-row">
-                                    <div class="catalog-kind">@item.Kind</div>
-                                    @if (!string.IsNullOrWhiteSpace(item.Thumbnail)) { <img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /> }
-                                    <div class="catalog-main"><button class="catalog-title" @onclick="() => OpenCatalogItem(item)">@item.Title</button><span>@item.Subtitle</span></div>
-                                    <div class="catalog-description">@item.Description</div>
-                                    @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
-                                    @if (CurrentPage == "articles") { <button class="secondary-button" @onclick="() => DownloadDocument(item.Id)">Скачать</button> }
-                                    @if (Session.IsAdmin && item.Id > 0)
-                                    {
-                                        @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" @onclick="() => EditCatalogItem(item.Id)">Изменить</button> }
-                                        <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">Удалить</button>
-                                    }
-                                </article>
-                            }
-                        </div>
+                        @foreach (var group in CatalogGroups)
+                        {
+                            @if (!string.IsNullOrWhiteSpace(group.Name)) { <h3 class="catalog-group-title">@group.Name</h3> }
+                            <div class="catalog-list">
+                                @foreach (var item in group.Items)
+                                {
+                                    <article class="catalog-row">
+                                        <div class="catalog-kind">@item.Kind</div>
+                                        @if (!string.IsNullOrWhiteSpace(item.Thumbnail)) { <img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /> }
+                                        <div class="catalog-main"><button class="catalog-title" @onclick="() => OpenCatalogItem(item)">@item.Title</button><span>@item.Subtitle</span></div>
+                                        <div class="catalog-description">@item.Description</div>
+                                        @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
+                                        @if (CurrentPage == "articles") { <button class="secondary-button" @onclick="() => DownloadDocument(item.Id)">Скачать</button> }
+                                        @if (Session.IsAdmin && item.Id > 0)
+                                        {
+                                            @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" @onclick="() => EditCatalogItem(item.Id)">Изменить</button> }
+                                            <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">Удалить</button>
+                                        }
+                                    </article>
+                                }
+                            </div>
+                        }
                     }
                     @if (SelectedDetailId > 0)
                     {
@@ -358,6 +362,13 @@ else
     private int TotalPages = 1;
     private int TotalCount;
     private List<CatalogItem> CatalogItems = new();
+    private IEnumerable<CatalogGroup> CatalogGroups =>
+        CurrentPage == "departments"
+            ? new[] { new CatalogGroup("", CatalogItems) }
+            : CatalogItems
+                .GroupBy(item => string.IsNullOrWhiteSpace(item.DepartmentName) ? "Без отдела" : item.DepartmentName)
+                .OrderBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
+                .Select(group => new CatalogGroup(group.Key, group.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ToList()));
     private bool ShowCreateForm;
     private bool IsEditing;
     private int EditingId;
@@ -749,11 +760,14 @@ else
             {
                 var id = ReadInt(x, "documentId", "exhibitId", "departmentId", "mediaFileId");
                 var title = ReadString(x, "title", "name");
-                var subtitle = ReadString(x, "departmentName", "department", "fileType", "mediaType");
+                var departmentName = ReadString(x, "departmentName", "department");
+                var subtitle = string.IsNullOrWhiteSpace(departmentName)
+                    ? ReadString(x, "fileType", "mediaType")
+                    : departmentName;
                 var description = ReadString(x, "description", "materials");
                 var kind = requestedPage switch { "articles" => "СТАТЬЯ", "exhibits" => "ЭКСПОНАТ", "departments" => "ОТДЕЛ", "images" => "ИЗОБРАЖЕНИЕ", "videos" => "ВИДЕО", _ => "" };
                 var isProcessing = x.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
-                return new CatalogItem(id, title, subtitle, description, kind, isProcessing);
+                return new CatalogItem(id, title, subtitle, description, kind, isProcessing, departmentName);
             }).ToList();
 
             if (requestedPage == "departments")
