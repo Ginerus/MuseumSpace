@@ -129,7 +129,7 @@ window.museumSpaceFetchObjectUrl = async (endpoint, token, contentType, method =
     const options = { method };
     if (method === "POST") {
         options.headers = { "Content-Type": "application/json" };
-        options.body = JSON.stringify(payload);
+        options.body = payload;
     }
     const response = await window.museumSpaceFetchResponse(endpoint, token, options);
     const blob = await response.blob();
@@ -145,7 +145,7 @@ window.museumSpaceFetchText = async (endpoint, token) => {
 window.museumSpaceDownloadApi = async (endpoint, token, fileName, contentType, method = "GET", payload) => {
     const headers = {};
     if (method === "POST") headers["Content-Type"] = "application/json";
-    const body = method === "POST" && payload != null ? JSON.stringify(payload) : undefined;
+    const body = method === "POST" && payload != null ? payload : undefined;
     const response = await window.museumSpaceFetchResponse(endpoint, token, { method, headers, body });
     const blob = await response.blob();
     const finalBlob = contentType ? new Blob([blob], { type: contentType }) : blob;
