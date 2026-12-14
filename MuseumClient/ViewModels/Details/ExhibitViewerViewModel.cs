@@ -1,4 +1,5 @@
-﻿using MuseumClient.Models;
+﻿using Microsoft.Win32;
+using MuseumClient.Models;
 using MuseumClient.Commands;
 using MuseumClient.Services;
 using System;
@@ -27,6 +28,8 @@ namespace MuseumClient.ViewModels.Details
             _apiService = new ApiService(
                 new ConfigService().Server,
                 AuthService.Instance());
+
+            DownloadReportCommand = new RelayCommand(async _ => await DownloadReportAsync());
 
             _auth = AuthService.Instance();
             CanEdit = _auth.IsAdmin;
@@ -67,6 +70,18 @@ namespace MuseumClient.ViewModels.Details
         }
 
         public RelayCommand ToggleCinemaCommand { get; }
+        public RelayCommand DownloadReportCommand { get; }
+
+        private bool _isDownloadingReport;
+        public bool IsDownloadingReport
+        {
+            get => _isDownloadingReport;
+            set
+            {
+                _isDownloadingReport = value;
+                OnPropertyChanged(nameof(IsDownloadingReport));
+            }
+        }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -179,6 +194,45 @@ namespace MuseumClient.ViewModels.Details
         public void Dispose()
         {
             _auth.AuthChanged -= OnAuthChanged;
+        }
+
+        private async Task DownloadReportAsync()
+        {
+            if (IsDownloadingReport)
+                return;
+
+            var safeName = string.IsNullOrWhiteSpace(Name) ? $"exhibit_{_id}" : Name;
+            foreach (var invalidChar in Path.GetInvalidFileNameChars())
+                safeName = safeName.Replace(invalidChar, '_');
+
+            var dialog = new SaveFileDialog
+            {
+                FileName = $"{safeName}_отчёт.pdf",
+                Filter = "PDF документ (*.pdf)|*.pdf|Все файлы (*.*)|*.*",
+                DefaultExt = ".pdf",
+                AddExtension = true
+            };
+
+            if (dialog.ShowDialog() != true)
+                return;
+
+            try
+            {
+                IsDownloadingReport = true;
+
+                var bytes = await _apiService.GetBytesAsync($"Exhibit/report/{_id}");
+                await File.WriteAllBytesAsync(dialog.FileName, bytes);
+
+                InfoService.Show("PDF-отчёт успешно сохранён.");
+            }
+            catch (Exception ex)
+            {
+                InfoService.Show($"Ошибка скачивания отчёта:\n{ex.Message}");
+            }
+            finally
+            {
+                IsDownloadingReport = false;
+            }
         }
 
         private async Task LoadMetadataAsync()
