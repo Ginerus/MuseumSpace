@@ -192,19 +192,35 @@ namespace MuseumServer.Services
             if (exhibit == null)
                 return null;
 
-            // Диагностика значения, фактически загруженного EF Core из базы данных.
+            // Записываем исходное значение описания, полученное из базы данных, в отдельный файл.
             var description = exhibit.Description;
             var descriptionCharacters = description == null
                 ? "<null>"
                 : string.Join(" ", description.Select((character, index) =>
                     $"{index}:U+{(int)character:X4}"));
 
-            _logger.LogInformation(
-                "PDF диагностика экспоната {ExhibitId}. DescriptionLength={DescriptionLength}; DescriptionJson={DescriptionJson}; DescriptionCharacters={DescriptionCharacters}",
-                exhibit.ExhibitId,
-                description?.Length,
-                JsonSerializer.Serialize(description),
-                descriptionCharacters);
+            var diagnosticsDirectory = Path.Combine(_env.ContentRootPath, "Logs");
+            var diagnosticsFile = Path.Combine(diagnosticsDirectory, "exhibit-pdf-diagnostics.log");
+
+            var diagnosticsEntry =
+                $"Дата: {DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}{Environment.NewLine}" +
+                $"Экспонат ID: {exhibit.ExhibitId}{Environment.NewLine}" +
+                $"Длина Description: {description?.Length.ToString() ?? "<null>"}{Environment.NewLine}" +
+                $"DescriptionJson: {JsonSerializer.Serialize(description)}{Environment.NewLine}" +
+                $"DescriptionCharacters: {descriptionCharacters}{Environment.NewLine}" +
+                $"{new string('-', 100)}{Environment.NewLine}";
+
+            try
+            {
+                Directory.CreateDirectory(diagnosticsDirectory);
+                await File.AppendAllTextAsync(diagnosticsFile, diagnosticsEntry, System.Text.Encoding.UTF8);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Не удалось записать диагностику PDF в файл {DiagnosticsFile}",
+                    diagnosticsFile);
+            }
 
             byte[]? imageBytes = null;
 
