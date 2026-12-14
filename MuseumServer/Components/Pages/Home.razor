@@ -1,0 +1,212 @@
+@page "/"
+@inject WebSession Session
+@inject WebApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Museum Space</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-screen">
+        <section class="login-card">
+            <div class="brand-mark">M</div>
+            <div class="eyebrow">MUSEUM MANAGEMENT SYSTEM</div>
+            <h1>Museum Space</h1>
+            <p class="muted">Войдите, чтобы продолжить работу с системой.</p>
+
+            <div class="field">
+                <label for="role">Тип пользователя</label>
+                <select id="role" @bind="UserType">
+                    <option value="guest">Гость</option>
+                    <option value="admin">Администратор</option>
+                </select>
+            </div>
+            @if (UserType == "admin")
+            {
+                <div class="field">
+                    <label for="password">Пароль администратора</label>
+                    <input id="password" type="password" @bind="Password" @bind:event="oninput" @onkeydown="HandleLoginKey" placeholder="Введите пароль" />
+                </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Error))
+            {
+                <div class="alert error">@Error</div>
+            }
+            <button class="primary-button full" @onclick="Login" disabled="@Busy">
+                @(Busy ? "Подключение..." : "Войти")
+            </button>
+            <div class="login-foot">Веб-клиент · @Version</div>
+        </section>
+    </main>
+}
+else
+{
+    <div class="workspace">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-mark small">M</div>
+                <div><strong>Museum Space</strong><span>Панель управления</span></div>
+            </div>
+            <div class="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+            <button class="@NavClass("overview")" @onclick="() => SelectPage("overview")"><span>⌂</span> Обзор</button>
+            <button class="@NavClass("search")" @onclick="() => SelectPage("search")"><span>⌕</span> Поиск</button>
+            <div class="nav-caption">КОЛЛЕКЦИИ</div>
+            <button class="@NavClass("articles")" @onclick="() => SelectPage("articles")"><span>▤</span> Статьи</button>
+            <button class="@NavClass("exhibits")" @onclick="() => SelectPage("exhibits")"><span>◇</span> Экспонаты</button>
+            <button class="@NavClass("departments")" @onclick="() => SelectPage("departments")"><span>▦</span> Отделы</button>
+            <button class="@NavClass("images")" @onclick="() => SelectPage("images")"><span>▧</span> Изображения</button>
+            <button class="@NavClass("videos")" @onclick="() => SelectPage("videos")"><span>▷</span> Видео</button>
+            <div class="nav-caption">АДМИНИСТРИРОВАНИЕ</div>
+            @if (Session.IsAdmin)
+            {
+                <button class="@NavClass("reports")" @onclick="() => SelectPage("reports")"><span>▥</span> Отчёты</button>
+                <button class="@NavClass("backups")" @onclick="() => SelectPage("backups")"><span>⤓</span> Резервные копии</button>
+                <button class="@NavClass("settings")" @onclick="() => SelectPage("settings")"><span>⚙</span> Настройки</button>
+            }
+            <div class="sidebar-bottom">
+                <div class="user-chip"><div class="avatar">@((Session.IsAdmin ? "A" : "G"))</div><div><strong>@(Session.IsAdmin ? "Администратор" : "Гость")</strong><span>Активная сессия</span></div></div>
+                <button class="logout-button" @onclick="Logout">Выйти из системы</button>
+            </div>
+        </aside>
+
+        <main class="main-area">
+            <header class="topbar">
+                <div><span class="breadcrumb">Museum Space</span><span class="breadcrumb-sep">/</span><strong>@PageTitleText</strong></div>
+                <div class="topbar-status"><span class="status-dot"></span> Подключено к серверу</div>
+            </header>
+            <section class="page-content">
+                @if (CurrentPage == "overview")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">ОБЩАЯ ИНФОРМАЦИЯ</div><h1>Обзор музея</h1><p class="muted">Сводная информация о содержимом музейной системы.</p></div></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <div class="stats-grid">
+                        @foreach (var stat in Stats)
+                        {
+                            <article class="stat-card"><div class="stat-label">@stat.Label</div><div class="stat-value">@stat.Value</div><div class="stat-note">@stat.Note</div></article>
+                        }
+                    </div>
+                    <article class="panel welcome-panel"><div class="welcome-icon">✦</div><div><h2>Добро пожаловать в Museum Space</h2><p>Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска.</p></div></article>
+                }
+                else if (CurrentPage == "search")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">ПОИСК ПО СИСТЕМЕ</div><h1>Поиск</h1><p class="muted">Статьи, экспонаты, отделы, изображения и видео.</p></div></div>
+                    <div class="search-panel"><input placeholder="Введите название или ключевые слова..." @bind="Query" @bind:event="oninput" @onkeydown="HandleSearchKey" /><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button></div>
+                    @if (SearchResults.Count > 0)
+                    {
+                        <div class="results-list">
+                            @foreach (var item in SearchResults)
+                            {
+                                <article class="result-row"><div class="result-type">@TypeLabel(item.Type)</div><div class="result-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div><span class="result-id">#@item.Id</span></article>
+                            }
+                        </div>
+                    }
+                    else if (HasSearched) { <div class="empty-state">Ничего не найдено.</div> }
+                }
+                else
+                {
+                    <div class="page-heading"><div><div class="eyebrow">MUSEUM SPACE</div><h1>@PageTitleText</h1><p class="muted">Раздел веб-клиента. Подключение операций этого раздела выполняется следующим этапом.</p></div></div>
+                    <article class="panel"><h2>Раздел подготовлен</h2><p>Веб-интерфейс подключён к существующему серверу. Следующим этапом сюда переносится функциональность соответствующего раздела WPF-клиента.</p></article>
+                }
+            </section>
+        </main>
+    </div>
+}
+
+@code {
+    private string UserType = "guest";
+    private string Password = "";
+    private string Error = "";
+    private string Query = "";
+    private bool Busy;
+    private bool HasSearched;
+    private string CurrentPage = "overview";
+    private string Version = "1.1";
+    private List<StatItem> Stats = new();
+    private List<SearchItem> SearchResults = new();
+
+    private string PageTitleText => CurrentPage switch
+    {
+        "search" => "Поиск", "articles" => "Статьи", "exhibits" => "Экспонаты",
+        "departments" => "Отделы", "images" => "Изображения", "videos" => "Видео",
+        "reports" => "Отчёты", "backups" => "Резервные копии", "settings" => "Настройки",
+        _ => "Обзор музея"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        if (Session.IsAuthenticated)
+            await LoadDashboard();
+    }
+
+    private async Task Login()
+    {
+        if (Busy) return;
+        Busy = true;
+        Error = "";
+        try
+        {
+            var result = await Api.LoginAsync(UserType, UserType == "admin" ? Password : " ");
+            if (!result.Success) { Error = result.Message switch { "ADMIN_AUTH_FAIL" => "Неверный пароль администратора.", "TOO_MANY_LOGIN_ATTEMPTS" => "Слишком много попыток. Попробуйте через 15 минут.", _ => result.Message }; return; }
+            Password = "";
+            CurrentPage = "overview";
+            await LoadDashboard();
+        }
+        catch (Exception ex) { Error = "Не удалось подключиться к серверу: " + ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task LoadDashboard()
+    {
+        var endpoints = new[] { ("Отделы", "Department/count", "структурных подразделений"), ("Статьи", "Document/count", "документов"), ("Экспонаты", "Exhibit/count", "предметов коллекции"), ("Медиафайлы", "MediaFile/count", "изображений и видео") };
+        var stats = new List<StatItem>();
+        foreach (var endpoint in endpoints)
+        {
+            try
+            {
+                using var json = await Api.GetJsonAsync(endpoint.Item2);
+                var count = json.RootElement.TryGetProperty("count", out var value) ? value.GetInt32().ToString("N0") : "—";
+                stats.Add(new StatItem(endpoint.Item1, count, endpoint.Item3));
+            }
+            catch { stats.Add(new StatItem(endpoint.Item1, "—", "нет данных")); }
+        }
+        Stats = stats;
+        try
+        {
+            using var json = await Api.GetJsonAsync("System/version");
+            if (json.RootElement.TryGetProperty("version", out var value)) Version = value.GetString() ?? Version;
+        }
+        catch { }
+    }
+
+    private async Task Search()
+    {
+        if (string.IsNullOrWhiteSpace(Query)) return;
+        Busy = true;
+        Error = "";
+        HasSearched = true;
+        try
+        {
+            using var json = await Api.GetJsonAsync("Search?q=" + Uri.EscapeDataString(Query.Trim()));
+            SearchResults = json.RootElement.GetProperty("data").EnumerateArray().Select(x => new SearchItem(
+                x.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "",
+                x.TryGetProperty("id", out var id) ? id.GetInt32() : 0,
+                x.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
+                x.TryGetProperty("subtitle", out var sub) ? sub.GetString() ?? "" : "")).ToList();
+        }
+        catch (Exception ex) { Error = ex.Message; SearchResults.Clear(); }
+        finally { Busy = false; }
+    }
+
+    private async Task HandleLoginKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Login(); }
+    private async Task HandleSearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Search(); }
+    private void SelectPage(string page) { CurrentPage = page; Error = ""; }
+    private void Logout() { Session.SignOut(); SearchResults.Clear(); CurrentPage = "overview"; }
+    private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
+    private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+
+    private sealed record StatItem(string Label, string Value, string Note);
+    private sealed record SearchItem(string Type, int Id, string Title, string Subtitle);
+}
