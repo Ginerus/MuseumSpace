@@ -63,6 +63,7 @@ else
             {
                 <button class='@NavClass("reports")' @onclick='() => SelectPage("reports")'><span>▥</span> Отчёты</button>
                 <button class='@NavClass("backups")' @onclick='() => SelectPage("backups")'><span>⤓</span> Резервные копии</button>
+                <button class='@NavClass("logs")' @onclick='() => SelectPage("logs")'><span>☷</span> Журнал действий</button>
                 <button class='@NavClass("settings")' @onclick='() => SelectPage("settings")'><span>⚙</span> Настройки</button>
             }
             <div class="sidebar-bottom">
@@ -87,7 +88,7 @@ else
                             <article class="stat-card"><div class="stat-label">@stat.Label</div><div class="stat-value">@stat.Value</div><div class="stat-note">@stat.Note</div></article>
                         }
                     </div>
-                    <article class="panel welcome-panel"><div class="welcome-icon">✦</div><div><h2>Добро пожаловать в Museum Space</h2><p>Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска.</p></div></article>
+                    <article class="panel welcome-panel"><div class="welcome-icon">✦</div><div><h2>Добро пожаловать в Museum Space</h2><p>@(string.IsNullOrWhiteSpace(MuseumDescription) ? "Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска." : MuseumDescription)</p></div></article>
                 }
                 else if (CurrentPage == "search")
                 {
@@ -187,10 +188,23 @@ else
                         @if (Backups.Count == 0 && !Busy) { <div class="empty-state">Резервных копий пока нет.</div> }
                     </div>
                 }
+                else if (CurrentPage == "logs")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">АДМИНИСТРИРОВАНИЕ</div><h1>Журнал действий</h1><p class="muted">История операций пользователей в системе.</p></div><button class="secondary-button" @onclick="LoadLogs">Обновить</button></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <div class="log-list">
+                        @foreach (var entry in Logs)
+                        {
+                            <article class="log-row"><span class="log-date">@entry.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</span><span class="log-user">@entry.UserType</span><strong>@entry.Action</strong><span class="log-entity">@entry.EntityType @entry.EntityName</span></article>
+                        }
+                        @if (Logs.Count == 0) { <div class="empty-state">Записей в журнале нет.</div> }
+                    </div>
+                }
                 else if (CurrentPage == "settings")
                 {
                     <div class="page-heading"><div><div class="eyebrow">КОНФИГУРАЦИЯ</div><h1>Настройки</h1><p class="muted">Параметры музея, пароль администратора и расписание резервного копирования.</p></div></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <article class="panel settings-panel"><h2>Система</h2><p>Версия сервера: <strong>@Version</strong></p><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать руководство пользователя (PDF)</button></div></article>
                     <article class="panel settings-panel"><h2>Описание музея</h2><textarea rows="5" @bind="MuseumDescription"></textarea><div class="form-actions"><button class="primary-button" @onclick="SaveMuseumDescription" disabled="@Busy">Сохранить описание</button></div></article>
                     <article class="panel settings-panel"><h2>Смена пароля администратора</h2><div class="settings-grid"><div class="field"><label>Текущий пароль</label><input type="password" @bind="OldPassword" /></div><div class="field"><label>Новый пароль (не менее 6 символов)</label><input type="password" @bind="NewPassword" /></div></div><div class="form-actions"><button class="primary-button" @onclick="ChangePassword" disabled="@Busy">Изменить пароль</button></div></article>
                     <article class="panel settings-panel"><h2>Расписание резервного копирования</h2><div class="settings-grid"><div class="field"><label>День полной копии (0 — воскресенье)</label><input type="number" min="0" max="6" @bind="BackupDay" /></div><div class="field"><label>Время полной копии</label><input type="time" @bind="BackupFullTime" /></div><div class="field"><label>Время дифференциальной копии</label><input type="time" @bind="BackupDifferentialTime" /></div><div class="field"><label>Хранить (дней)</label><input type="number" min="1" @bind="BackupRetentionDays" /></div></div><div class="form-actions"><button class="primary-button" @onclick="SaveBackupSettings" disabled="@Busy">Сохранить расписание</button></div></article>
@@ -226,6 +240,7 @@ else
     private List<SearchItem> SearchResults = new();
     private List<string> Suggestions = new();
     private List<BackupItem> Backups = new();
+    private List<LogItem> Logs = new();
     private string MuseumDescription = "";
     private string OldPassword = "";
     private string NewPassword = "";
@@ -238,7 +253,7 @@ else
     {
         "search" => "Поиск", "articles" => "Статьи", "exhibits" => "Экспонаты",
         "departments" => "Отделы", "images" => "Изображения", "videos" => "Видео",
-        "reports" => "Отчёты", "backups" => "Резервные копии", "settings" => "Настройки",
+        "reports" => "Отчёты", "backups" => "Резервные копии", "settings" => "Настройки", "logs" => "Журнал действий",
         _ => "Обзор музея"
     };
 
@@ -297,6 +312,12 @@ else
             catch { stats.Add(new StatItem(endpoint.Item1, "—", "нет данных")); }
         }
         Stats = stats;
+        try
+        {
+            using var museum = await Api.GetJsonAsync("MuseumInfo");
+            MuseumDescription = museum.RootElement.GetProperty("data").GetProperty("description").GetString() ?? "";
+        }
+        catch { }
         try
         {
             using var json = await Api.GetJsonAsync("System/version");
@@ -643,6 +664,34 @@ else
         catch (Exception ex) { Error = ex.Message; }
     }
 
+    private async Task LoadLogs()
+    {
+        if (!Session.IsAdmin) return;
+        Busy = true;
+        try
+        {
+            using var json = await Api.GetJsonAsync("Log");
+            Logs = json.RootElement.GetProperty("data").EnumerateArray().Select(x => new LogItem(
+                x.TryGetProperty("timestamp", out var time) ? time.GetDateTime() : DateTime.MinValue,
+                ReadString(x, "userType"),
+                ReadString(x, "action"),
+                ReadString(x, "entityType"),
+                ReadString(x, "entityName"))).ToList();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task DownloadGuide()
+    {
+        try
+        {
+            var bytes = await Api.GetFileAsync("System/guide");
+            await JS.InvokeVoidAsync("museumSpaceDownload", "MuseumSpace_UserGuide.pdf", "application/pdf", Convert.ToBase64String(bytes));
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
     private async Task LoadSettings()
     {
         if (!Session.IsAdmin) return;
@@ -717,6 +766,7 @@ else
         if (IsCatalogPage) await LoadCatalog();
         else if (page == "backups") await LoadBackups();
         else if (page == "settings") await LoadSettings();
+        else if (page == "logs") await LoadLogs();
     }
     private async Task Logout() { await JS.InvokeVoidAsync("museumSpaceSession.clear"); Session.SignOut(); SearchResults.Clear(); CurrentPage = "overview"; }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
@@ -728,5 +778,6 @@ else
     private sealed record StatItem(string Label, string Value, string Note);
     private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind);
     private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive);
+    private sealed record LogItem(DateTime Timestamp, string UserType, string Action, string EntityType, string EntityName);
     private sealed record SearchItem(string Type, int Id, string Title, string Subtitle);
 }
