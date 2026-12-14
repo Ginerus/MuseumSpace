@@ -715,6 +715,12 @@ else
             {
                 TotalCount = root.TryGetProperty("totalCount", out var count) ? count.GetInt32() : CatalogItems.Count;
                 TotalPages = root.TryGetProperty("totalPages", out var pages) ? Math.Max(1, pages.GetInt32()) : 1;
+                if (requestedCatalogPage > TotalPages)
+                {
+                    CatalogPage = TotalPages;
+                    await LoadCatalog();
+                    return;
+                }
             }
 
             await LoadCatalogThumbnailsAsync(requestId, requestedPage);
