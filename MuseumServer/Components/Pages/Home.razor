@@ -366,6 +366,8 @@ else
     private bool IsCatalogPage => CurrentPage is "articles" or "exhibits" or "departments" or "images" or "videos";
     private string CurrentPage = "overview";
     private string Version = "1.1";
+    private bool ServerConnected;
+    private bool DatabaseConnected;
     private List<StatItem> Stats = new();
     private List<SearchItem> SearchResults = new();
     private List<string> Suggestions = new();
