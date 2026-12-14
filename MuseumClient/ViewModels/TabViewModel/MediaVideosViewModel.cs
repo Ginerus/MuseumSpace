@@ -144,8 +144,6 @@ var config = new ConfigService().Server;
             {
                 Interval = TimeSpan.FromSeconds(3)
             };
-            _videoProcessingTimer.Tick += OnVideoProcessingTimerTick;
-
             _auth = AuthService.Instance();
 
             Pagination = new CatalogPagination(async page => await LoadVideosListAsync(page));
@@ -155,8 +153,6 @@ var config = new ConfigService().Server;
             OpenVideoCommand = new RelayCommand(async param => await OpenVideo(param));
             DeleteVideoCommand = new RelayCommand(async param => await DeleteVideo(param));
             CreateVideoCommand = new RelayCommand(async _ => await OpenCreateVideo());
-
-            _auth.AuthChanged += OnAuthChanged;
 
             CanEdit = _auth.IsAdmin;
         }
@@ -221,8 +217,28 @@ var config = new ConfigService().Server;
             }
         }
 
+        private bool _isActive;
+
+        public void Activate()
+        {
+            if (_isActive)
+                return;
+
+            _isActive = true;
+            _videoProcessingTimer.Tick += OnVideoProcessingTimerTick;
+            _auth.AuthChanged += OnAuthChanged;
+            CanEdit = _auth.IsAdmin;
+            UpdateVideoProcessingPolling();
+        }
+
         private void UpdateVideoProcessingPolling()
         {
+            if (!_isActive)
+            {
+                _videoProcessingTimer.Stop();
+                return;
+            }
+
             if (Videos.Any(video => video.IsProcessing))
                 _videoProcessingTimer.Start();
             else
@@ -264,6 +280,10 @@ var config = new ConfigService().Server;
 
         public void Dispose()
         {
+            if (!_isActive)
+                return;
+
+            _isActive = false;
             _videoProcessingTimer.Stop();
             _videoProcessingTimer.Tick -= OnVideoProcessingTimerTick;
             _auth.AuthChanged -= OnAuthChanged;
