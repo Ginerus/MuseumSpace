@@ -3,8 +3,6 @@ using MuseumServer.DTOs;
 using MuseumServer.Models;
 using MuseumServer.Services;
 using MuseumServer.Attributes;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
 
 namespace MuseumServer.Controllers
 {
