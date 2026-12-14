@@ -1791,6 +1791,8 @@ else
         {
             if (!Session.IsAuthenticated)
             {
+                if (SelectedDetailId > 0) await CloseDetail();
+                await CloseReportPreview();
                 try { await JS.InvokeVoidAsync("museumSpaceSession.clear"); }
                 catch { }
             }
