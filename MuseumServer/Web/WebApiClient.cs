@@ -38,17 +38,22 @@ public sealed class WebApiClient
 
         var browserUri = new Uri(navigation.BaseUri);
         var addresses = server.Features.Get<IServerAddressesFeature>()?.Addresses;
-        var localAddress = addresses?
+        var parsedAddresses = addresses?
             .Select(address => Uri.TryCreate(address, UriKind.Absolute, out var uri) ? uri : null)
             .Where(uri => uri != null)
-            .OrderByDescending(uri => string.Equals(uri!.Scheme, browserUri.Scheme, StringComparison.OrdinalIgnoreCase))
-            .FirstOrDefault();
+            .ToList();
+
+        // Предпочитаем локальный HTTP endpoint, чтобы сервер не ходил через публичный домен/прокси.
+        // HTTPS используем напрямую только если Kestrel уже слушает loopback: так не ломаем TLS-сертификаты публичного домена.
+        var localAddress = parsedAddresses?.FirstOrDefault(uri =>
+                uri!.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase))
+            ?? parsedAddresses?.FirstOrDefault(uri => uri!.IsLoopback);
 
         if (localAddress == null)
             return EnsureTrailingSlash(browserUri);
 
         var builder = new UriBuilder(localAddress);
-        if (builder.Host is "0.0.0.0" or "::" or "*" or "+")
+        if (builder.Host is "0.0.0.0" or "::" or "[::]" or "*" or "+")
             builder.Host = builder.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
                 ? "localhost"
                 : "127.0.0.1";
