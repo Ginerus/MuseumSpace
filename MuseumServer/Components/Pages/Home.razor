@@ -1142,14 +1142,22 @@ else
                     "videos" => $"api/MediaFile/stream/{item.Id}?size=thumb",
                     _ => $"api/MediaFile/stream/{item.Id}"
                 };
-                var imageUrl = await JS.InvokeAsync<string>(
-                    "museumSpaceFetchObjectUrl", imageEndpoint, Session.Token, "image/*");
-                if (requestId != Volatile.Read(ref _detailLoadVersion))
+                try
                 {
-                    await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", imageUrl);
-                    return;
+                    var imageUrl = await JS.InvokeAsync<string>(
+                        "museumSpaceFetchObjectUrl", imageEndpoint, Session.Token, "image/*");
+                    if (requestId != Volatile.Read(ref _detailLoadVersion))
+                    {
+                        await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", imageUrl);
+                        return;
+                    }
+                    SelectedImageDataUrl = imageUrl;
                 }
-                SelectedImageDataUrl = imageUrl;
+                catch
+                {
+                    // Изображение является необязательным для карточки.
+                    SelectedImageDataUrl = "";
+                }
             }
         }
         catch (Exception ex)
