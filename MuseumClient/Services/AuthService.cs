@@ -114,6 +114,9 @@ namespace MuseumClient.Services
                     if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
                         return AuthResult.ServerUnavailable;
 
+                    if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                        return AuthResult.TooManyAttempts;
+
                     return AuthResult.ServerError;
                 }
 
