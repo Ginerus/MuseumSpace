@@ -44,6 +44,8 @@ namespace MuseumClient.ViewModels.Details
                 OnPropertyChanged(nameof(FileType));
                 OnPropertyChanged(nameof(IsPdf));
                 OnPropertyChanged(nameof(IsText));
+                OnPropertyChanged(nameof(IsPresentation));
+                OnPropertyChanged(nameof(IsWebViewVisible));
             }
         }
 
@@ -100,10 +102,34 @@ namespace MuseumClient.ViewModels.Details
 
         private byte[]? _rawFile;
 
+        private byte[]? _presentationBytes;
+        public byte[]? PresentationBytes
+        {
+            get => _presentationBytes;
+            private set
+            {
+                _presentationBytes = value;
+                OnPropertyChanged(nameof(PresentationBytes));
+            }
+        }
+
+        private bool _isPresentationMode;
+        public bool ShowHeader => !_isPresentationMode;
+
+        public void SetPresentationMode(bool active)
+        {
+            if (_isPresentationMode == active)
+                return;
+
+            _isPresentationMode = active;
+            OnPropertyChanged(nameof(ShowHeader));
+        }
+
         public bool IsPdf => FileType?.ToLower() == "pdf";
-        public bool IsText => FileType?.ToLower() is "txt" or "ppt" or "pptx";
+        public bool IsText => FileType?.ToLower() == "txt";
         public bool IsPresentation => FileType?.ToLower() is "ppt" or "pptx";
         public bool IsHtml => FileType?.ToLower() is "pdf" or "docx" or "md";
+        public bool IsWebViewVisible => IsHtml || IsPresentation;
 
         private string _title = "";
         public string Title
@@ -290,7 +316,7 @@ namespace MuseumClient.ViewModels.Details
                     }
                 case "ppt":
                 case "pptx":
-                    Text = "Презентация PowerPoint. Скачайте файл, чтобы открыть его в приложении для презентаций.";
+                    PresentationBytes = bytes;
                     break;
                 default:
                     Text = "Формат откроется через внешнее приложение";
