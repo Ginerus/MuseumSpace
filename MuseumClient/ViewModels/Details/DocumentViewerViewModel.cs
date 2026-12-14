@@ -230,7 +230,6 @@ namespace MuseumClient.ViewModels.Details
             }
             catch (Exception ex)
             {
-                LogLoadException(ex);
                 Status = $"Ошибка загрузки документа: {ex.Message}";
             }
             finally
@@ -351,31 +350,6 @@ namespace MuseumClient.ViewModels.Details
                 default:
                     Text = "Формат откроется через внешнее приложение";
                     break;
-            }
-        }
-
-        private static void LogLoadException(Exception exception)
-        {
-            try
-            {
-                var logDirectory = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "MuseumSpace",
-                    "Logs");
-
-                Directory.CreateDirectory(logDirectory);
-
-                var logPath = Path.Combine(logDirectory, "document-viewer.log");
-                var entry =
-                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}]{Environment.NewLine}" +
-                    $"{exception}{Environment.NewLine}" +
-                    $"{new string('-', 80)}{Environment.NewLine}";
-
-                File.AppendAllText(logPath, entry, Encoding.UTF8);
-            }
-            catch
-            {
-                // Ошибка записи журнала не должна скрывать исходную ошибку загрузки.
             }
         }
 
