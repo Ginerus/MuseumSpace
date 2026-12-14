@@ -27,18 +27,21 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Background="White">
+    <Grid x:Name="MainLayout" Background="White" SizeChanged="MainLayout_SizeChanged">
 
         <Grid.ColumnDefinitions>
-            <!-- фото занимает ~40% ширины, но не меньше 260 и не больше 620 -->
-            <ColumnDefinition Width="2*" MinWidth="260" MaxWidth="620"/>
+            <ColumnDefinition Width="2*" MaxWidth="620"/>
             <ColumnDefinition Width="0"/>
-            <ColumnDefinition Width="3*" MinWidth="320"/>
+            <ColumnDefinition Width="3*"/>
         </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="0"/>
+        </Grid.RowDefinitions>
 
         <!-- Фото экспоната -->
 
-        <Border x:Name="ImageContainer" Grid.Column="0" SizeChanged="ImageContainer_SizeChanged">
+        <Border x:Name="ImageContainer" Grid.Row="0" Grid.Column="0" SizeChanged="ImageContainer_SizeChanged">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Background" Value="#F3F4F6"/>
@@ -53,6 +56,7 @@
                             <Setter Property="BorderThickness" Value="0"/>
                             <Setter Property="Margin" Value="0"/>
                             <Setter Property="Grid.ColumnSpan" Value="3"/>
+                            <Setter Property="Grid.RowSpan" Value="2"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -62,7 +66,7 @@
                     <Image.RenderTransform><ScaleTransform x:Name="ImageScale" ScaleX="1" ScaleY="1"/></Image.RenderTransform>
                 </Image>
                 <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="6,4" Background="#CC111827" CornerRadius="24">
-                    <StackPanel Orientation="Horizontal">
+                    <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <Button Style="{StaticResource ToolButton}" Content="−" ToolTip="Уменьшить" Click="ZoomOut_Click"/>
                         <TextBlock x:Name="ZoomText" Text="100%" Width="58" Foreground="White" FontSize="14" TextAlignment="Center" VerticalAlignment="Center"/>
                         <Button Style="{StaticResource ToolButton}" Content="+" ToolTip="Увеличить" Click="ZoomIn_Click"/>
@@ -71,14 +75,14 @@
                         <Button Style="{StaticResource ToolButton}" Content="1:1" FontSize="13" ToolTip="Реальный размер" Click="ActualSize_Click"/>
                         <Rectangle Width="1" Margin="6,8" Fill="#44FFFFFF"/>
                         <Button Style="{StaticResource ToolButton}" Content="⛶" FontSize="20" ToolTip="Во весь экран (F). Выход — Esc" Command="{Binding ToggleCinemaCommand}"/>
-                    </StackPanel>
+                    </WrapPanel>
                 </Border>
             </Grid>
         </Border>
 
         <!-- Правая колонка -->
 
-        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="DetailsContainer" Grid.Row="0" Grid.Column="2" VerticalScrollBarVisibility="Auto">
             <ScrollViewer.Style>
                 <Style TargetType="ScrollViewer">
                     <Setter Property="Visibility" Value="Visible"/>
@@ -263,6 +267,7 @@
         <!-- OVERLAY ЗАГРУЗКИ -->
 
         <Grid Panel.ZIndex="999"
+              Grid.RowSpan="2"
               Grid.ColumnSpan="3"
               Background="#66000000"
               Visibility="{Binding IsLoading,
