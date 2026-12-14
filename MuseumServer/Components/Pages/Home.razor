@@ -1138,6 +1138,9 @@ else
                         })
                             sanitizer.AllowedTags.Add(tag);
                         sanitizer.AllowedAttributes.Clear();
+                        sanitizer.AllowedSchemes.Clear();
+                        foreach (var scheme in new[] { "http", "https", "mailto" })
+                            sanitizer.AllowedSchemes.Add(scheme);
                         foreach (var attribute in new[] { "href", "src", "alt", "title", "colspan", "rowspan", "align" })
                             sanitizer.AllowedAttributes.Add(attribute);
                         SelectedMarkdownHtml = new MarkupString(sanitizer.Sanitize(renderedMarkdown));
