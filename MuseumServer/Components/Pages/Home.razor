@@ -1095,7 +1095,10 @@ else
                             "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
                         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
                         var pipeline = new Markdig.MarkdownPipelineBuilder()
-                            .UseAdvancedExtensions()
+                            .UsePipeTables()
+                            .UseTaskLists()
+                            .UseEmphasisExtras()
+                            .UseAutoLinks()
                             .Build();
                         var renderedMarkdown = Markdig.Markdown.ToHtml(markdown, pipeline);
                         var sanitizer = new Ganss.Xss.HtmlSanitizer();
