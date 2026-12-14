@@ -603,8 +603,11 @@ else
     {
         try
         {
+            using var details = await Api.GetJsonAsync($"Document/{id}");
+            var fileType = ReadString(details.RootElement.GetProperty("data"), "fileType").Trim().TrimStart('.');
             var bytes = await Api.GetFileAsync($"Document/stream/{id}");
-            await JS.InvokeVoidAsync("museumSpaceDownload", $"document_{id}", "application/octet-stream", Convert.ToBase64String(bytes));
+            var extension = string.IsNullOrWhiteSpace(fileType) ? "" : "." + fileType;
+            await JS.InvokeVoidAsync("museumSpaceDownload", $"document_{id}{extension}", "application/octet-stream", Convert.ToBase64String(bytes));
         }
         catch (Exception ex) { Error = ex.Message; }
     }
