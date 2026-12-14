@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 
 namespace MuseumServer.Web;
 
@@ -14,12 +16,51 @@ public sealed class WebApiClient
     public WebApiClient(
         HttpClient http,
         Microsoft.AspNetCore.Components.NavigationManager navigation,
-        WebSession session)
+        WebSession session,
+        IServer server,
+        IConfiguration configuration)
     {
         _http = http;
-        _http.BaseAddress = new Uri(navigation.BaseUri);
+        _http.BaseAddress = ResolveApiBaseUri(navigation, server, configuration);
         _http.Timeout = TimeSpan.FromMinutes(15);
         _session = session;
+    }
+
+    private static Uri ResolveApiBaseUri(
+        Microsoft.AspNetCore.Components.NavigationManager navigation,
+        IServer server,
+        IConfiguration configuration)
+    {
+        var configuredAddress = configuration["WebClient:ApiBaseUrl"];
+        if (Uri.TryCreate(configuredAddress, UriKind.Absolute, out var configuredUri))
+            return EnsureTrailingSlash(configuredUri);
+
+        var browserUri = new Uri(navigation.BaseUri);
+        var addresses = server.Features.Get<IServerAddressesFeature>()?.Addresses;
+        var localAddress = addresses?
+            .Select(address => Uri.TryCreate(address, UriKind.Absolute, out var uri) ? uri : null)
+            .Where(uri => uri != null)
+            .OrderByDescending(uri => string.Equals(uri!.Scheme, browserUri.Scheme, StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault();
+
+        if (localAddress == null)
+            return EnsureTrailingSlash(browserUri);
+
+        var builder = new UriBuilder(localAddress);
+        if (builder.Host is "0.0.0.0" or "::" or "*" or "+")
+            builder.Host = builder.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
+                ? "localhost"
+                : "127.0.0.1";
+
+        return EnsureTrailingSlash(builder.Uri);
+    }
+
+    private static Uri EnsureTrailingSlash(Uri uri)
+    {
+        var builder = new UriBuilder(uri);
+        if (!builder.Path.EndsWith("/", StringComparison.Ordinal))
+            builder.Path += "/";
+        return builder.Uri;
     }
 
     public async Task<JsonDocument> GetJsonAsync(string endpoint, CancellationToken cancellationToken = default)
