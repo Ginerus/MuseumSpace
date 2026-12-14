@@ -8,6 +8,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -36,6 +37,11 @@ namespace MuseumClient.ViewModels.Details
         public CatalogPagination ImagesPagination { get; }
         public CatalogPagination VideosPagination { get; }
 
+        private int _loadAllRequestId;
+        private int _exhibitsRequestId;
+        private int _articlesRequestId;
+        private int _imagesRequestId;
+        private int _videosRequestId;
         private bool _isLoading;
         public bool IsLoading
         {
@@ -122,6 +128,7 @@ namespace MuseumClient.ViewModels.Details
 
         public async Task LoadAllAsync()
         {
+            var requestId = Interlocked.Increment(ref _loadAllRequestId);
             try
             {
                 IsLoading = true;
@@ -135,18 +142,24 @@ namespace MuseumClient.ViewModels.Details
             }
             catch (Exception ex)
             {
-                InfoService.Show($"Ошибка загрузки каталога отдела: {ex.Message}");
+                if (requestId == Volatile.Read(ref _loadAllRequestId))
+                    InfoService.Show($"Ошибка загрузки каталога отдела: {ex.Message}");
             }
             finally
             {
-                IsLoading = false;
+                if (requestId == Volatile.Read(ref _loadAllRequestId))
+                    IsLoading = false;
             }
         }
 
         private async Task LoadExhibitsAsync(int page = 1)
         {
+            var requestId = Interlocked.Increment(ref _exhibitsRequestId);
             var response = await _apiService.GetAsync<ExhibitsResponse>(
                 $"Exhibit?page={page}&pageSize=30&departmentId={DepartmentId}");
+
+            if (requestId != Volatile.Read(ref _exhibitsRequestId))
+                return;
 
             if (response != null && response.TotalPages > 0 && page > response.TotalPages)
             {
@@ -168,8 +181,12 @@ namespace MuseumClient.ViewModels.Details
 
         private async Task LoadArticlesAsync(int page = 1)
         {
+            var requestId = Interlocked.Increment(ref _articlesRequestId);
             var response = await _apiService.GetAsync<DocumentsResponse>(
                 $"Document?page={page}&pageSize=30&departmentId={DepartmentId}");
+
+            if (requestId != Volatile.Read(ref _articlesRequestId))
+                return;
 
             if (response != null && response.TotalPages > 0 && page > response.TotalPages)
             {
@@ -188,8 +205,19 @@ namespace MuseumClient.ViewModels.Details
 
         private async Task LoadMediaAsync(int page = 1, string mediaType = "image")
         {
+            var requestId = mediaType == "image"
+                ? Interlocked.Increment(ref _imagesRequestId)
+                : Interlocked.Increment(ref _videosRequestId);
+
             var response = await _apiService.GetAsync<MediaFilesResponse>(
                 $"MediaFile?page={page}&pageSize=30&departmentId={DepartmentId}&mediaType={mediaType}");
+
+            var latestRequestId = mediaType == "image"
+                ? Volatile.Read(ref _imagesRequestId)
+                : Volatile.Read(ref _videosRequestId);
+
+            if (requestId != latestRequestId)
+                return;
 
             if (response != null && response.TotalPages > 0 && page > response.TotalPages)
             {
