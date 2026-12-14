@@ -197,3 +197,5 @@ body{font-family:Arial,sans-serif}
 .detail-card-departments .detail-meta,.detail-card-departments .department-content,.detail-card-departments .detail-description{grid-column:1}
 .detail-card .form-actions{grid-column:1/-1;justify-content:flex-end;margin-top:12px;padding-top:14px;border-top:1px solid #e5e7eb}
 @media(max-width:760px){.detail-card{grid-template-columns:minmax(0,1fr);padding:14px}.detail-header,.detail-image,.detail-meta,.department-content,.detail-description,.detail-materials,.markdown-preview,.presentation-frame,.document-preview,.video-preview,.video-status,.detail-card .form-actions{grid-column:1;grid-row:auto}.detail-image{max-height:50vh}}
+
+body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
