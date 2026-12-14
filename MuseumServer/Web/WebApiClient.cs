@@ -66,6 +66,25 @@ public sealed class WebApiClient
         return (true, string.Empty);
     }
 
+    public async Task<JsonDocument> SendFormAsync(HttpMethod method, string endpoint, IReadOnlyDictionary<string, string> fields, Microsoft.AspNetCore.Components.Forms.IBrowserFile? file = null, string? fileField = null, CancellationToken cancellationToken = default)
+    {
+        using var content = new MultipartFormDataContent();
+        foreach (var field in fields)
+            content.Add(new StringContent(field.Value), field.Key);
+
+        if (file != null && !string.IsNullOrWhiteSpace(fileField))
+        {
+            var stream = file.OpenReadStream(500L * 1024 * 1024, cancellationToken);
+            var fileContent = new StreamContent(stream);
+            content.Add(fileContent, fileField, Path.GetFileName(file.Name));
+        }
+
+        using var request = CreateRequest(method, endpoint);
+        request.Content = content;
+        using var response = await _http.SendAsync(request, cancellationToken);
+        return await ReadJsonResponseAsync(response, cancellationToken);
+    }
+
     public async Task<byte[]> GetFileAsync(string endpoint, CancellationToken cancellationToken = default)
     {
         using var request = CreateRequest(HttpMethod.Get, endpoint);
