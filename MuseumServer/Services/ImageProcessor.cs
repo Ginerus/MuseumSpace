@@ -4,7 +4,7 @@ namespace MuseumServer.Services
 {
     public class ImageProcessor
     {
-        public ImageProcessor(IWebHostEnvironment env)
+        public ImageProcessor()
         {
         }
 
