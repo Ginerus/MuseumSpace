@@ -101,7 +101,7 @@ namespace MuseumClient.ViewModels.Details
         private byte[]? _rawFile;
 
         public bool IsPdf => FileType?.ToLower() == "pdf";
-        public bool IsText => FileType?.ToLower() is "txt";
+        public bool IsText => FileType?.ToLower() is "txt" or "ppt" or "pptx";
         public bool IsPresentation => FileType?.ToLower() is "ppt" or "pptx";
         public bool IsHtml => FileType?.ToLower() is "pdf" or "docx" or "md";
 
