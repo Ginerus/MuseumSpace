@@ -16,6 +16,14 @@ namespace MuseumClient
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            var syncfusionLicenseKey = Environment.GetEnvironmentVariable(
+                "MUSEUMSPACE_SYNCFUSION_LICENSE_KEY");
+
+            if (!string.IsNullOrWhiteSpace(syncfusionLicenseKey))
+            {
+                Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(syncfusionLicenseKey);
+            }
+
             RegisterCrashHandlers();
 
             // Режим сохранения настроек от администратора
