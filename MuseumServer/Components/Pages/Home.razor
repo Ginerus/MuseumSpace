@@ -1006,8 +1006,6 @@ else
         CancelVideoPolling();
         SelectedVideoError = "";
         SelectedVideoProcessing = item.IsProcessing;
-        if (CurrentPage == "videos" && item.IsProcessing)
-            StartVideoPolling(item.Id);
         Busy = true;
         try
         {
@@ -1078,7 +1076,12 @@ else
                 }
                 if (CurrentPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
                 if (CurrentPage is "images" or "videos") SelectedDetailMeta = mediaType == "video" ? "Видеоматериал" : "Изображение";
-                if (CurrentPage == "videos" && !SelectedVideoProcessing) PendingVideoId = item.Id;
+                if (CurrentPage == "videos")
+                {
+                    SelectedVideoProcessing = data.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
+                    if (SelectedVideoProcessing) StartVideoPolling(item.Id);
+                    else PendingVideoId = item.Id;
+                }
             }
 
             if (CurrentPage is "exhibits" or "images" or "departments")
