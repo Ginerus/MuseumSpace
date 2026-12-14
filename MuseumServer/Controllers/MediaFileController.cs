@@ -63,9 +63,17 @@ namespace MuseumServer.Controllers
                 var originalPath = Path.Combine(
                     _env.WebRootPath,
                     media.FilePath.Replace('/', Path.DirectorySeparatorChar));
-                media.IsProcessing =
-                    System.IO.File.Exists(VideoProcessingQueue.GetPendingMarkerPath(originalPath)) &&
-                    !System.IO.File.Exists(VideoProcessingQueue.GetFailedMarkerPath(originalPath));
+                var processingPending = System.IO.File.Exists(
+                    VideoProcessingQueue.GetPendingMarkerPath(originalPath));
+                var processingFailed = System.IO.File.Exists(
+                    VideoProcessingQueue.GetFailedMarkerPath(originalPath));
+                var hlsReady = System.IO.File.Exists(Path.Combine(
+                    _env.WebRootPath,
+                    "media", "videos", "hls",
+                    Path.GetFileNameWithoutExtension(media.FilePath),
+                    "master.m3u8"));
+
+                media.IsProcessing = processingPending && !processingFailed && !hlsReady;
             }
 
             return Ok(new
