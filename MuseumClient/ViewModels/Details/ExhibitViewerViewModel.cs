@@ -1,4 +1,5 @@
 ﻿using MuseumClient.Models;
+using MuseumClient.Commands;
 using MuseumClient.Services;
 using System;
 using System.ComponentModel;
@@ -17,6 +18,11 @@ namespace MuseumClient.ViewModels.Details
         public ExhibitViewerViewModel(int exhibitId)
         {
             _id = exhibitId;
+            ToggleCinemaCommand = new RelayCommand(_ =>
+            {
+                IsCinemaMode = !IsCinemaMode;
+                return Task.CompletedTask;
+            });
 
             _apiService = new ApiService(
                 new ConfigService().Server,
@@ -45,6 +51,22 @@ namespace MuseumClient.ViewModels.Details
                 OnPropertyChanged(nameof(CanEdit));
             }
         }
+
+        private bool _isCinemaMode;
+        public bool IsCinemaMode
+        {
+            get => _isCinemaMode;
+            set
+            {
+                if (_isCinemaMode == value)
+                    return;
+
+                _isCinemaMode = value;
+                OnPropertyChanged(nameof(IsCinemaMode));
+            }
+        }
+
+        public RelayCommand ToggleCinemaCommand { get; }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
