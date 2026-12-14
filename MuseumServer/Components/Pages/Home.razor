@@ -149,6 +149,7 @@ else
                             {
                                 <article class="catalog-row">
                                     <div class="catalog-kind">@item.Kind</div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Thumbnail)) { <img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /> }
                                     <div class="catalog-main"><button class="catalog-title" @onclick="() => OpenCatalogItem(item)">@item.Title</button><span>@item.Subtitle</span></div>
                                     <div class="catalog-description">@item.Description</div>
                                     @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
@@ -264,6 +265,7 @@ else
     private bool Busy;
     private bool HasSearched;
     private int CatalogPage = 1;
+    private int _catalogLoadVersion;
     private int TotalPages = 1;
     private int TotalCount;
     private List<CatalogItem> CatalogItems = new();
@@ -483,22 +485,26 @@ else
     private async Task LoadCatalog()
     {
         if (!IsCatalogPage || !Session.IsAuthenticated) return;
+        var requestId = Interlocked.Increment(ref _catalogLoadVersion);
+        var requestedPage = CurrentPage;
+        var requestedCatalogPage = CatalogPage;
         Busy = true;
         Error = "";
         try
         {
             string endpoint;
-            if (CurrentPage == "departments")
+            if (requestedPage == "departments")
                 endpoint = "Department";
             else
             {
-                var resource = CurrentPage switch { "articles" => "Document", "exhibits" => "Exhibit", _ => "MediaFile" };
-                endpoint = $"{resource}?page={CatalogPage}&pageSize=20";
-                if (CurrentPage == "images") endpoint += "&mediaType=image";
-                if (CurrentPage == "videos") endpoint += "&mediaType=video";
+                var resource = requestedPage switch { "articles" => "Document", "exhibits" => "Exhibit", _ => "MediaFile" };
+                endpoint = $"{resource}?page={requestedCatalogPage}&pageSize=20";
+                if (requestedPage == "images") endpoint += "&mediaType=image";
+                if (requestedPage == "videos") endpoint += "&mediaType=video";
             }
 
             using var json = await Api.GetJsonAsync(endpoint);
+            if (requestId != Volatile.Read(ref _catalogLoadVersion)) return;
             var root = json.RootElement;
             var data = root.GetProperty("data");
             CatalogItems = data.EnumerateArray().Select(x =>
@@ -507,12 +513,12 @@ else
                 var title = ReadString(x, "title", "name");
                 var subtitle = ReadString(x, "departmentName", "department", "fileType", "mediaType");
                 var description = ReadString(x, "description", "materials");
-                var kind = CurrentPage switch { "articles" => "СТАТЬЯ", "exhibits" => "ЭКСПОНАТ", "departments" => "ОТДЕЛ", "images" => "ИЗОБРАЖЕНИЕ", "videos" => "ВИДЕО", _ => "" };
+                var kind = requestedPage switch { "articles" => "СТАТЬЯ", "exhibits" => "ЭКСПОНАТ", "departments" => "ОТДЕЛ", "images" => "ИЗОБРАЖЕНИЕ", "videos" => "ВИДЕО", _ => "" };
                 var isProcessing = x.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
                 return new CatalogItem(id, title, subtitle, description, kind, isProcessing);
             }).ToList();
 
-            if (CurrentPage == "departments")
+            if (requestedPage == "departments")
             {
                 TotalCount = CatalogItems.Count;
                 TotalPages = 1;
@@ -522,9 +528,52 @@ else
                 TotalCount = root.TryGetProperty("totalCount", out var count) ? count.GetInt32() : CatalogItems.Count;
                 TotalPages = root.TryGetProperty("totalPages", out var pages) ? Math.Max(1, pages.GetInt32()) : 1;
             }
+
+            await LoadCatalogThumbnailsAsync(requestId, requestedPage);
         }
-        catch (Exception ex) { Error = ex.Message; CatalogItems.Clear(); }
-        finally { Busy = false; }
+        catch (Exception ex)
+        {
+            if (requestId == Volatile.Read(ref _catalogLoadVersion))
+            {
+                Error = ex.Message;
+                CatalogItems.Clear();
+            }
+        }
+        finally
+        {
+            if (requestId == Volatile.Read(ref _catalogLoadVersion))
+                Busy = false;
+        }
+    }
+
+    private async Task LoadCatalogThumbnailsAsync(int requestId, string page)
+    {
+        using var semaphore = new SemaphoreSlim(4);
+        var tasks = CatalogItems.Select(async item =>
+        {
+            var endpoint = page switch
+            {
+                "exhibits" => $"Exhibit/thumbnail/{item.Id}",
+                "departments" => $"Department/image/{item.Id}",
+                "images" or "videos" => $"MediaFile/stream/{item.Id}?size=thumb",
+                _ => null
+            };
+            if (endpoint == null || item.Id <= 0) return;
+            await semaphore.WaitAsync();
+            try
+            {
+                var bytes = await Api.GetFileAsync(endpoint);
+                var thumbnail = $"data:{GetImageMime(bytes)};base64,{Convert.ToBase64String(bytes)}";
+                if (requestId == Volatile.Read(ref _catalogLoadVersion))
+                {
+                    var index = CatalogItems.FindIndex(x => x.Id == item.Id);
+                    if (index >= 0) CatalogItems[index] = item with { Thumbnail = thumbnail };
+                }
+            }
+            catch { }
+            finally { semaphore.Release(); }
+        });
+        await Task.WhenAll(tasks);
     }
 
     private async Task OpenCreateForm()
@@ -1109,7 +1158,7 @@ else
 
     private sealed record SavedSession(string Token, string UserType);
     private sealed record StatItem(string Label, string Value, string Note);
-    private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing);
+    private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing, string Thumbnail = "");
     private sealed record DepartmentContentItem(int Id, string Title, string Type);
     private sealed record DepartmentOption(int Id, string Name);
     private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive);
