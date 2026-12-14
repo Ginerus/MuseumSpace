@@ -128,7 +128,7 @@ public sealed class WebApiClient
         return (true, string.Empty);
     }
 
-    public async Task<JsonDocument> SendFormAsync(HttpMethod method, string endpoint, IReadOnlyDictionary<string, string> fields, Microsoft.AspNetCore.Components.Forms.IBrowserFile? file = null, string? fileField = null, CancellationToken cancellationToken = default)
+    public async Task<JsonDocument> SendFormAsync(HttpMethod method, string endpoint, IReadOnlyDictionary<string, string> fields, Microsoft.AspNetCore.Components.Forms.IBrowserFile? file = null, string? fileField = null, CancellationToken cancellationToken = default, IProgress<long>? uploadProgress = null)
     {
         using var content = new MultipartFormDataContent();
         foreach (var field in fields)
@@ -137,7 +137,8 @@ public sealed class WebApiClient
         if (file != null && !string.IsNullOrWhiteSpace(fileField))
         {
             var stream = file.OpenReadStream(500L * 1024 * 1024, cancellationToken);
-            var fileContent = new StreamContent(stream);
+            var uploadStream = uploadProgress == null ? stream : new ProgressReadStream(stream, uploadProgress);
+            var fileContent = new StreamContent(uploadStream);
             content.Add(fileContent, fileField, Path.GetFileName(file.Name));
         }
 
@@ -154,6 +155,81 @@ public sealed class WebApiClient
         if (!response.IsSuccessStatusCode)
             throw await CreateApiExceptionAsync(response, cancellationToken);
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
+    private sealed class ProgressReadStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly IProgress<long> _progress;
+        private long _bytesRead;
+
+        public ProgressReadStream(Stream inner, IProgress<long> progress)
+        {
+            _inner = inner;
+            _progress = progress;
+        }
+
+        public override bool CanRead => _inner.CanRead;
+        public override bool CanSeek => _inner.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => _inner.Length;
+        public override long Position
+        {
+            get => _inner.Position;
+            set => _inner.Position = value;
+        }
+
+        private void ReportProgress(int bytesRead)
+        {
+            if (bytesRead > 0)
+                _progress.Report(Interlocked.Add(ref _bytesRead, bytesRead));
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = _inner.Read(buffer, offset, count);
+            ReportProgress(read);
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            var read = _inner.Read(buffer);
+            ReportProgress(read);
+            return read;
+        }
+
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            var read = await _inner.ReadAsync(buffer, offset, count, cancellationToken);
+            ReportProgress(read);
+            return read;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = await _inner.ReadAsync(buffer, cancellationToken);
+            ReportProgress(read);
+            return read;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+        public override void Flush() => _inner.Flush();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _inner.Dispose();
+            base.Dispose(disposing);
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await _inner.DisposeAsync();
+            await base.DisposeAsync();
+        }
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string endpoint)
