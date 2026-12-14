@@ -1065,7 +1065,7 @@ else
                             .UseTaskLists()
                             .UseEmphasisExtras()
                             .UseAutoLinks()
-                            .UseReferralLinks("nofollow", "noopener", "noreferrer")
+                            .UseReferralLinks(new[] { "nofollow", "noopener", "noreferrer" })
                             .Build();
                         SelectedMarkdownHtml = new MarkupString(Markdig.Markdown.ToHtml(markdown, pipeline));
                         SelectedIsMarkdown = true;
