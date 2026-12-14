@@ -8,8 +8,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Interop;
 
 namespace MuseumClient.Behaviors
 {
@@ -31,6 +33,43 @@ namespace MuseumClient.Behaviors
         private WindowState _oldWindowState;
         private ResizeMode _oldResizeMode;
         private bool _oldTopmost;
+        private double _oldLeft;
+        private double _oldTop;
+        private double _oldWidth;
+        private double _oldHeight;
+
+        private const uint MonitorDefaultToNearest = 2;
+        private const uint SwpShowWindow = 0x0040;
+        private const uint SwpFrameChanged = 0x0020;
+        private static readonly IntPtr HwndTopmost = new(-1);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MonitorInfo
+        {
+            public int Size;
+            public NativeRect Monitor;
+            public NativeRect Work;
+            public uint Flags;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(
+            IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
         public string HtmlPath
         {
@@ -182,11 +221,37 @@ namespace MuseumClient.Behaviors
             _oldWindowState = _window.WindowState;
             _oldResizeMode = _window.ResizeMode;
             _oldTopmost = _window.Topmost;
+            _oldLeft = _window.Left;
+            _oldTop = _window.Top;
+            _oldWidth = _window.Width;
+            _oldHeight = _window.Height;
 
             _window.WindowStyle = WindowStyle.None;
             _window.ResizeMode = ResizeMode.NoResize;
-            _window.WindowState = WindowState.Maximized;
+            _window.WindowState = WindowState.Normal;
             _window.Topmost = true;
+
+            _window.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_window == null)
+                    return;
+
+                var handle = new WindowInteropHelper(_window).Handle;
+                var monitor = MonitorFromWindow(handle, MonitorDefaultToNearest);
+                var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+
+                if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
+                {
+                    SetWindowPos(
+                        handle,
+                        HwndTopmost,
+                        info.Monitor.Left,
+                        info.Monitor.Top,
+                        info.Monitor.Right - info.Monitor.Left,
+                        info.Monitor.Bottom - info.Monitor.Top,
+                        SwpFrameChanged | SwpShowWindow);
+                }
+            }));
         }
 
         private void ExitPresentationMode()
@@ -196,8 +261,13 @@ namespace MuseumClient.Behaviors
                 return;
 
             _window.Topmost = _oldTopmost;
+            _window.WindowState = WindowState.Normal;
             _window.WindowStyle = _oldWindowStyle;
             _window.ResizeMode = _oldResizeMode;
+            _window.Left = _oldLeft;
+            _window.Top = _oldTop;
+            _window.Width = _oldWidth;
+            _window.Height = _oldHeight;
             _window.WindowState = _oldWindowState;
             _window = null;
         }
