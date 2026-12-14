@@ -101,18 +101,23 @@ namespace MuseumServer.Services
             if (dept == null)
                 return false;
 
-            // Удаление файла, если есть
-            if (!string.IsNullOrEmpty(dept.ImagePath))
-            {
-                await _fileService.DeleteFileAsync(
-                    "departments/images",
-                    dept.ImagePath
-                );
-            }
+            // Удаление отдела с материалами приведёт к каскадному удалению
+            // записей экспонатов и медиа, а документы запрещают удаление FK.
+            // Не удаляем отдел, пока у него есть связанные материалы.
+            var hasDocuments = await _context.Documents.AnyAsync(d => d.DepartmentId == id);
+            var hasExhibits = await _context.Exhibits.AnyAsync(e => e.DepartmentId == id);
+            var hasMedia = await _context.MediaFiles.AnyAsync(m => m.DepartmentId == id);
 
-            // Удаление записи из БД
+            if (hasDocuments || hasExhibits || hasMedia)
+                throw new InvalidOperationException("DEPARTMENT_CONTAINS_CONTENT");
+
             _context.Departments.Remove(dept);
             await _context.SaveChangesAsync();
+
+            if (!string.IsNullOrEmpty(dept.ImagePath))
+            {
+                await _fileService.DeleteFileAsync("departments/images", dept.ImagePath);
+            }
 
             return true;
         }
@@ -129,44 +134,54 @@ namespace MuseumServer.Services
             if (request.Description != null)
                 dept.Description = request.Description;
 
-            // 🔥 обновление картинки
+            string? oldImagePath = null;
+            string? newImagePath = null;
+
             if (request.Image != null)
             {
-                // 1. удалить старую
-                if (!string.IsNullOrEmpty(dept.ImagePath))
+                oldImagePath = dept.ImagePath;
+                newImagePath = await _fileService.SaveFileAsync(
+                    request.Image,
+                    "departments/images");
+
+                try
                 {
-                    await _fileService.DeleteFileAsync(
-                        "departments/images",
-                        dept.ImagePath
-                    );
+                    var fullPath = Path.Combine(
+                        Directory.GetCurrentDirectory(),
+                        "wwwroot",
+                        "departments",
+                        "images",
+                        newImagePath);
+
+                    await _imageProcessor.SaveAsThumbnailAsync(
+                        request.Image,
+                        fullPath,
+                        200,
+                        200);
+                }
+                catch
+                {
+                    await _fileService.DeleteFileAsync("departments/images", newImagePath);
+                    throw;
                 }
 
-                // 2. сохранить новую
-                var newFileName = await _fileService.SaveFileAsync(
-                    request.Image,
-                    "departments/images"
-                );
-
-                // 3. сделать thumbnail (перезаписать)
-                var fullPath = Path.Combine(
-                    Directory.GetCurrentDirectory(),
-                    "wwwroot",
-                    "departments",
-                    "images",
-                    newFileName
-                );
-
-                await _imageProcessor.SaveAsThumbnailAsync(
-                    request.Image,
-                    fullPath,
-                    200,
-                    200
-                );
-
-                dept.ImagePath = newFileName;
+                dept.ImagePath = newImagePath;
             }
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch
+            {
+                if (newImagePath != null)
+                    await _fileService.DeleteFileAsync("departments/images", newImagePath);
+                throw;
+            }
+
+            if (oldImagePath != null)
+                await _fileService.DeleteFileAsync("departments/images", oldImagePath);
+
             return true;
         }
 
