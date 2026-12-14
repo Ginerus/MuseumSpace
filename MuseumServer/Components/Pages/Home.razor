@@ -166,6 +166,7 @@ else
                                 @if (!string.IsNullOrEmpty(SelectedImageDataUrl)) { <img class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
                                 @if (SelectedDetailFileType is "ppt" or "pptx") { <iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации"></iframe> }
+                                @if (!string.IsNullOrWhiteSpace(SelectedDocumentDataUrl)) { <iframe class="document-preview" src="@SelectedDocumentDataUrl" title="Просмотр PDF"></iframe> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { <p class="detail-description">@SelectedDetailDescription</p> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
                                 <div class="form-actions">
@@ -273,6 +274,7 @@ else
     private string SelectedDetailMeta = "";
     private string SelectedImageDataUrl = "";
     private string SelectedDetailFileType = "";
+    private string SelectedDocumentDataUrl = "";
     private string? PendingPresentationBase64;
     private ElementReference PresentationFrame;
     private string MuseumDescription = "";
@@ -646,6 +648,7 @@ else
         SelectedDetailMeta = item.Subtitle;
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
+        SelectedDocumentDataUrl = "";
         PendingPresentationBase64 = null;
         Busy = true;
         try
@@ -681,6 +684,16 @@ else
                         var presentationBytes = await Api.GetFileAsync($"Document/stream/{item.Id}");
                         PendingPresentationBase64 = Convert.ToBase64String(presentationBytes);
                     }
+                    else if (fileType == "pdf")
+                    {
+                        var pdfBytes = await Api.GetFileAsync($"Document/stream/{item.Id}");
+                        SelectedDocumentDataUrl = "data:application/pdf;base64," + Convert.ToBase64String(pdfBytes);
+                    }
+                    else if (fileType is "txt" or "md")
+                    {
+                        var textBytes = await Api.GetFileAsync($"Document/stream/{item.Id}");
+                        SelectedDetailDescription = System.Text.Encoding.UTF8.GetString(textBytes);
+                    }
                 }
                 if (CurrentPage == "exhibits") SelectedDetailMeta = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
                 if (CurrentPage is "images" or "videos") SelectedDetailMeta = mediaType == "video" ? "Видеоматериал" : "Изображение";
@@ -703,6 +716,7 @@ else
         SelectedDetailId = 0;
         SelectedImageDataUrl = "";
         SelectedDetailFileType = "";
+        SelectedDocumentDataUrl = "";
         PendingPresentationBase64 = null;
         SelectedDetailDescription = "";
         SelectedDetailMaterials = "";
