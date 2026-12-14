@@ -119,15 +119,25 @@ namespace MuseumServer.Controllers
             int id)
         {
             var existing = await _service.GetByIdAsync(id);
-
-            var deleted = await _service.DeleteAsync(id);
-
-            if (!deleted)
+            if (existing == null)
                 return NotFound(new
                 {
                     status = "error",
                     message = "Department not found"
                 });
+
+            try
+            {
+                await _service.DeleteAsync(id);
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "DEPARTMENT_CONTAINS_CONTENT")
+            {
+                return Conflict(new
+                {
+                    status = "error",
+                    message = "Нельзя удалить отдел, пока в нём находятся статьи, экспонаты или медиафайлы."
+                });
+            }
 
             await _logging.LogAsync("admin", "Delete", "Department", existing?.Name);
 
