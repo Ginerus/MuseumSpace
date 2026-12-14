@@ -80,14 +80,14 @@
 
         <!-- CONTENT AREA -->
         <Border Grid.Row="1"
-                Margin="20,0,20,20"
-                CornerRadius="16"
-                Background="#F3F4F6"
                 BorderBrush="#D1D5DB"
-                BorderThickness="1"
                 ClipToBounds="True">
             <Border.Style>
                 <Style TargetType="Border">
+                    <Setter Property="Margin" Value="20,0,20,20"/>
+                    <Setter Property="CornerRadius" Value="16"/>
+                    <Setter Property="Background" Value="#F3F4F6"/>
+                    <Setter Property="BorderThickness" Value="1"/>
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsPresentationMode}" Value="True">
                             <Setter Property="Margin" Value="0"/>
@@ -129,14 +129,14 @@
 
                 <!-- PDF -->
                 <Border Visibility="{Binding IsWebViewVisible, Converter={StaticResource BoolToVisibilityConverter}}"
-                        Background="White"
-                        Padding="10"
-                        Margin="10"
-                        BorderBrush="#E5E7EB"
-                        BorderThickness="1"
-                        CornerRadius="12">
+                        BorderBrush="#E5E7EB">
                     <Border.Style>
                         <Style TargetType="Border">
+                            <Setter Property="Background" Value="White"/>
+                            <Setter Property="Padding" Value="10"/>
+                            <Setter Property="Margin" Value="10"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="CornerRadius" Value="12"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsPresentationMode}" Value="True">
                                     <Setter Property="Padding" Value="0"/>
