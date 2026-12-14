@@ -157,15 +157,36 @@ dotnet build MuseumClientServerApp.sln -c Release
 dotnet run --project MuseumServer --urls "http://0.0.0.0:5028"
 
 # client release archives
-pwsh tools/build-release.ps1 -Version 1.0.5
+pwsh tools/build-release.ps1 -Version 1.2.0
 ```
+
+## Web client
+
+The experimental `feature/web-client` branch adds a Blazor Server web client to MuseumServer. After starting the server, open its root URL (for example, `http://localhost:5028/`). Swagger remains available at `/swagger`.
+
+The web client uses the same API and `guest` / `admin` roles as the WPF client. It includes catalogues, global search, document and presentation viewers, HLS video playback, reports, backup management and settings.
+
+If the API's local address cannot be detected automatically (for example, in an unusual proxy setup), optionally configure this in `appsettings.json`:
+
+```json
+{
+  "WebClient": {
+    "ApiBaseUrl": "http://127.0.0.1:5028/"
+  }
+}
+```
+
+HLS playback and PowerPoint viewing load their browser libraries from external CDNs, so the browser needs internet access for those features. DOC/DOCX files are converted to PDF by the server for browser preview.
 
 ## Repository layout
 
 ```
 MuseumSpace/
 ├── MuseumClient/        # WPF client (Views, ViewModels, Services, Assets)
-├── MuseumServer/        # ASP.NET Core API (Controllers, Services, Tools/ffmpeg)
+├── MuseumServer/        # ASP.NET Core API and Blazor Server web client
+│   ├── Components/      # Blazor UI
+│   ├── Web/             # web session and API client
+│   └── wwwroot/         # CSS, JS and presentation viewer
 ├── MuseumUpdater/       # update helper
 ├── Shared/              # UpdateManifest.cs
 ├── tools/               # build-release.ps1
@@ -177,7 +198,7 @@ MuseumSpace/
 ## Tech stack
 
 **Client:** WPF, MVVM, HandyControl, MahApps.Metro.IconPacks, Microsoft.Xaml.Behaviors, WebView2, Markdig, Syncfusion DocIO / DocToPDFConverter.
-**Server:** ASP.NET Core 8, Entity Framework Core (SQL Server), BCrypt.Net, QuestPDF, SkiaSharp, Swashbuckle, ffmpeg.
+**Server:** ASP.NET Core 8, Blazor Server, Entity Framework Core (SQL Server), BCrypt.Net, QuestPDF, SkiaSharp, Syncfusion DocIORenderer, Markdig, HtmlSanitizer, Swashbuckle, ffmpeg.
 
 ## API
 
@@ -187,7 +208,7 @@ All routes are `api/{controller}`. The session token is sent in the HTTP `token`
 |---|---|
 | `Session` | Register a session (`guest` / `admin`), validate a token |
 | `Department`, `Exhibit` | CRUD, counters, images and thumbnails |
-| `Document`, `MediaFile` | CRUD, counters, streaming |
+| `Document`, `MediaFile` | CRUD, counters, streaming; DOC/DOCX preview via `GET /api/Document/preview/{id}` |
 | `MuseumInfo` | Museum description, password change |
 | `Backup` | Settings, full/differential backups, restore, download |
 | `Search` | Global search and suggestions (`GET /api/Search`, `GET /api/Search/suggestions`) |
