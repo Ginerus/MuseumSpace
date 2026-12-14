@@ -44,6 +44,7 @@ namespace MuseumServer.Services
         public async Task<byte[]> GenerateExhibitsReportAsync(ExhibitsReportRequest request)
         {
             var query = _context.Exhibits
+                .AsNoTracking()
                 .Include(e => e.Department)
                 .OrderBy(e => e.ExhibitId)
                 .AsQueryable();
@@ -181,6 +182,7 @@ namespace MuseumServer.Services
         public async Task<byte[]> GenerateDocumentsReportAsync(DocumentsReportRequest request)
         {
             var query = _context.Documents
+                .AsNoTracking()
                 .Include(d => d.Department)
                 .OrderBy(d => d.DocumentId)
                 .AsQueryable();
@@ -276,6 +278,7 @@ namespace MuseumServer.Services
         {
             var query = _context.MediaFiles
                 .Where(m => m.MediaType == "image")
+                .AsNoTracking()
                 .Include(m => m.Department)
                 .OrderBy(m => m.MediaFileId)
                 .AsQueryable();
@@ -406,6 +409,7 @@ namespace MuseumServer.Services
         {
             var query = _context.MediaFiles
                 .Where(m => m.MediaType == "video")
+                .AsNoTracking()
                 .Include(m => m.Department)
                 .OrderBy(m => m.MediaFileId)
                 .AsQueryable();
@@ -503,6 +507,7 @@ namespace MuseumServer.Services
             var mediaFilesCount = await _context.MediaFiles.CountAsync();
 
             var exhibitBreakdown = await _context.Departments
+                .AsNoTracking()
                 .Select(d => new
                 {
                     d.Name,
@@ -619,6 +624,7 @@ namespace MuseumServer.Services
         public async Task<byte[]> GenerateLogsReportAsync(LogsReportRequest request)
         {
             var query = _context.Logs
+                .AsNoTracking()
                 .OrderByDescending(l => l.Timestamp)
                 .AsQueryable();
 
@@ -698,7 +704,8 @@ namespace MuseumServer.Services
             if (request.Documents != null)
             {
                 documents = await _context.Documents
-                    .Include(d => d.Department)
+                    .AsNoTracking()
+                .Include(d => d.Department)
                     .OrderBy(d => d.DocumentId)
                     .Take(request.Documents.Limit ?? int.MaxValue)
                     .ToListAsync();
@@ -710,7 +717,8 @@ namespace MuseumServer.Services
 
             var exhibits = request.Exhibits != null
                 ? await _context.Exhibits
-                    .Include(e => e.Department)
+                    .AsNoTracking()
+                .Include(e => e.Department)
                     .OrderBy(e => e.ExhibitId)
                     .Take(request.Exhibits.Limit ?? int.MaxValue)
                     .ToListAsync()
@@ -719,7 +727,8 @@ namespace MuseumServer.Services
             var images = request.Images != null
                 ? await _context.MediaFiles
                     .Where(m => m.MediaType == "image")
-                    .Include(m => m.Department)
+                    .AsNoTracking()
+                .Include(m => m.Department)
                     .OrderBy(m => m.MediaFileId)
                     .Take(request.Images.Limit ?? int.MaxValue)
                     .ToListAsync()
@@ -728,7 +737,8 @@ namespace MuseumServer.Services
             var videos = request.Videos != null
                 ? await _context.MediaFiles
                     .Where(m => m.MediaType == "video")
-                    .Include(m => m.Department)
+                    .AsNoTracking()
+                .Include(m => m.Department)
                     .OrderBy(m => m.MediaFileId)
                     .Take(request.Videos.Limit ?? int.MaxValue)
                     .ToListAsync()
@@ -747,6 +757,7 @@ namespace MuseumServer.Services
             var mediaFilesCount = await _context.MediaFiles.CountAsync();
 
             var exhibitBreakdown = await _context.Departments
+                .AsNoTracking()
                 .Select(d => new
                 {
                     d.Name,
