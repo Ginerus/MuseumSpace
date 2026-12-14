@@ -105,36 +105,35 @@
 
                     <StackPanel>
 
-                        <StackPanel>
-                            <TextBlock Text="{Binding Name}"
-                                       FontSize="24"
-                                       FontWeight="Bold"
-                                       Foreground="#1F2937"
-                                       TextWrapping="Wrap"/>
-
-                            <TextBlock Text="{Binding DepartmentName}"
-                                       Margin="0,4,0,0"
-                                       FontSize="13"
-                                       Foreground="#6B7280"/>
-                        </StackPanel>
-
-                        <Grid Margin="0,10,0,0">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}"
+                                           FontSize="24"
+                                           FontWeight="Bold"
+                                           Foreground="#1F2937"
+                                           TextWrapping="Wrap"/>
+
+                                <TextBlock Text="{Binding DepartmentName}"
+                                           Margin="0,4,0,0"
+                                           FontSize="13"
+                                           Foreground="#6B7280"/>
+                            </StackPanel>
+
                             <Button Grid.Column="1"
                                     Content="Скачать"
                                     Command="{Binding DownloadReportCommand}"
-                                    Width="120"
+                                    MinWidth="120"
                                     Height="36"
                                     Background="#4A90E2"
                                     Foreground="White"
                                     BorderThickness="0"
                                     FontSize="14"
                                     FontWeight="SemiBold"
-                                    FontFamily="Segoe UI"
                                     Cursor="Hand"/>
                         </Grid>
 
