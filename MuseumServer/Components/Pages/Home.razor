@@ -497,8 +497,9 @@ else
             PendingVideoId = 0;
             try
             {
-                var started = await JS.InvokeAsync<bool>("museumSpacePlayHls", VideoFrame, id, Session.Token);
-                if (!started) SelectedVideoError = "В этом браузере нет поддержки HLS-проигрывателя.";
+                var playbackStatus = await JS.InvokeAsync<string>("museumSpacePlayHls", VideoFrame, id, Session.Token);
+                if (playbackStatus == "missing") SelectedVideoError = "Не удалось загрузить HLS-проигрыватель. Проверьте подключение к интернету.";
+                else if (playbackStatus == "unsupported") SelectedVideoError = "Этот браузер не поддерживает воспроизведение HLS.";
             }
             catch (Exception ex) { SelectedVideoError = "Ошибка запуска видео: " + ex.Message; }
             await InvokeAsync(StateHasChanged);
