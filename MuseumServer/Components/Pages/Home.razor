@@ -1076,14 +1076,14 @@ else
 
             if (CurrentPage is "exhibits" or "images" or "departments")
             {
-                var endpoint = CurrentPage switch
+                var imageEndpoint = CurrentPage switch
                 {
                     "exhibits" => $"api/Exhibit/thumbnail/{item.Id}",
                     "departments" => $"api/Department/image/{item.Id}",
                     _ => $"api/MediaFile/stream/{item.Id}?size=thumb"
                 };
                 SelectedImageDataUrl = await JS.InvokeAsync<string>(
-                    "museumSpaceFetchObjectUrl", endpoint, Session.Token, "image/*");
+                    "museumSpaceFetchObjectUrl", imageEndpoint, Session.Token, "image/*");
             }
         }
         catch (Exception ex) { Error = ex.Message; }
