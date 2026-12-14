@@ -179,3 +179,15 @@ window.museumSpaceFullscreen = async element => {
     await target.call(element);
     return true;
 };
+
+window.addEventListener("message", event => {
+    if (event.origin !== window.location.origin || event.data?.type !== "museum-presentation-event") return;
+    const value = event.data.value;
+    if (typeof value !== "string" || !value.startsWith("presentation:link:")) return;
+    const rawUrl = value.slice("presentation:link:".length);
+    try {
+        const url = new URL(rawUrl, window.location.href);
+        if (!["http:", "https:", "mailto:"].includes(url.protocol)) return;
+        window.open(url.href, "_blank", "noopener,noreferrer");
+    } catch { }
+});
