@@ -55,7 +55,6 @@ namespace MuseumServer.Controllers
                     });
                 }
 
-                return await RegisterAdminAsync(request);
             }
 
             try
@@ -65,29 +64,6 @@ namespace MuseumServer.Controllers
 
                 var token = _sessionService.CreateSession(request.UserType);
 
-                await _logging.LogAsync(request.UserType, "Login");
-
-                return Ok(new { status = "ok", token, userType = request.UserType });
-            }
-            catch (Exception ex) when (IsDatabaseException(ex))
-            {
-                Console.Error.WriteLine($"Ошибка базы данных при авторизации: {ex}");
-                return StatusCode(503, new
-                {
-                    status = "error",
-                    message = "DATABASE_UNAVAILABLE"
-                });
-            }
-        }
-
-        private async Task<IActionResult> RegisterAdminAsync(SessionRequest request)
-        {
-            try
-            {
-                if (!_sessionService.ValidateAdminPassword(request.Password))
-                    return Unauthorized(new { status = "error", message = "ADMIN_AUTH_FAIL" });
-
-                var token = _sessionService.CreateSession(request.UserType);
                 await _logging.LogAsync(request.UserType, "Login");
 
                 return Ok(new { status = "ok", token, userType = request.UserType });
