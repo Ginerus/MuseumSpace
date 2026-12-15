@@ -346,3 +346,6 @@ body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
 .detail-card-exhibits .exhibit-attributes .detail-materials,.detail-card-exhibits .exhibit-attributes .detail-storage-type{grid-column:auto;margin:0;padding:12px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;display:flex;flex-direction:column;gap:6px;color:#475569;font-size:13px}
 .detail-card-exhibits .exhibit-attributes strong{color:#334155;font-size:13px}
 @media(max-width:900px){.detail-card-exhibits .exhibit-attributes{grid-column:1;grid-template-columns:1fr}}
+
+.settings-back-button{margin:0 0 15px;min-width:100px;border-radius:8px}
+.settings-menu-card{width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
