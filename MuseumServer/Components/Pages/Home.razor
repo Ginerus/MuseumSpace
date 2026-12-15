@@ -1,5 +1,6 @@
 @implements IDisposable
 @page "/"
+@page "/{PageName}"
 @inject WebSession Session
 @inject WebApiClient Api
 @inject NavigationManager Navigation
@@ -92,12 +93,12 @@ else
                             </article>
                         }
                     </div>
-                    <article class="panel welcome-panel"><div><h2>О музее</h2><p>@(string.IsNullOrWhiteSpace(MuseumDescription) ? "Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска." : MuseumDescription)</p></div></article>
+                    <article class="panel welcome-panel"><div class="museum-description-heading"><h2>О музее</h2>@if (Session.IsAdmin) { <button class="secondary-button" @onclick="() => IsEditingMuseumDescription = !IsEditingMuseumDescription">@(IsEditingMuseumDescription ? "Отмена" : "Редактировать")</button> }</div>@if (IsEditingMuseumDescription && Session.IsAdmin) { <textarea class="museum-description-editor" rows="5" @bind="MuseumDescription"></textarea><div class="form-actions"><button class="primary-button" @onclick="SaveMuseumDescription" disabled="@Busy">Сохранить описание</button></div> } else { <p>@(string.IsNullOrWhiteSpace(MuseumDescription) ? "Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска." : MuseumDescription)</p> }</article>
                 }
                 else if (CurrentPage == "search")
                 {
                     <div class="page-heading"><div><h1>Поиск по музею</h1></div></div>
-                    <div class="search-panel"><input list="museum-search-suggestions" placeholder="Введите не менее двух символов..." @bind="Query" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleSearchKey" /><datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button></div>
+                    <div class="search-panel suggestion-host"><input autocomplete="off" placeholder="Введите не менее двух символов..." @bind="Query" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleSearchKey" /><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button>@if (Suggestions.Any(x => !string.IsNullOrWhiteSpace(Query) && x.Contains(Query, StringComparison.OrdinalIgnoreCase))) { <div class="suggestion-list">@foreach (var suggestion in Suggestions.Where(x => !string.IsNullOrWhiteSpace(Query) && x.Contains(Query, StringComparison.OrdinalIgnoreCase)).Take(8)) { <button type="button" class="suggestion-item" @onmousedown:preventDefault="true" @onclick="() => SelectSearchSuggestion(suggestion)">@suggestion</button> }</div> }</div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                     @if (SearchResults.Count > 0)
                     {
@@ -115,8 +116,7 @@ else
                     <div class="catalog-header">
                         <h1>@PageTitleText</h1>
                         <div class="catalog-header-controls">
-                            <datalist id="museum-search-suggestions">@foreach (var suggestion in Suggestions) { <option value="@suggestion"></option> }</datalist>
-                            <input class="catalog-search" list="museum-search-suggestions" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />
+                            <input class="catalog-search" autocomplete="off" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />
                             <button class="catalog-search-button" @onclick="SearchCatalog" disabled="@string.IsNullOrWhiteSpace(CatalogQuery)">Найти</button>
                             @if (CatalogDepartmentFilter.HasValue) { <button class="catalog-plain-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }
                             @if (Session.IsAdmin) { <button class="catalog-add-button" @onclick="OpenCreateForm">Добавить @(CurrentPage == "articles" ? "статью" : CurrentPage == "exhibits" ? "экспонат" : CurrentPage == "departments" ? "отдел" : CurrentPage == "images" ? "изображение" : "видео")</button> }
@@ -187,11 +187,11 @@ else
                                         </button>
                                         <div class="catalog-card-actions">
                                             @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
-                                            @if (CurrentPage == "articles") { <button class="secondary-button" @onclick="() => DownloadDocument(item.Id)">Скачать</button> }
+                                            
                                             @if (Session.IsAdmin && item.Id > 0)
                                             {
-                                                @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" @onclick="() => EditCatalogItem(item.Id)">Изменить</button> }
-                                                <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">Удалить</button>
+                                                @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" title="Редактировать" @onclick="() => EditCatalogItem(item.Id)">✎</button> }
+                                                <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">@(CurrentPage == "articles" ? "×" : "Удалить")</button>
                                             }
                                         </div>
                                     </article>
@@ -205,7 +205,7 @@ else
                             <article class="detail-card detail-card-@SelectedDetailType">
                                 <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div>
                                 @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert error">@Error</div> }
-                                @if (!string.IsNullOrEmpty(SelectedImageDataUrl) && SelectedDetailType != "videos") { <img @ref="DetailImageFrame" class="detail-image" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /> }
+                                @if (!string.IsNullOrEmpty(SelectedImageDataUrl) && SelectedDetailType != "videos") { <div class="detail-image-wrap"><img @ref="DetailImageFrame" class="detail-image" style="transform:scale(@DetailImageScale)" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /><div class="image-zoom-controls"><button class="secondary-button" @onclick="() => ZoomDetailImage(-0.2)">−</button><span>@Math.Round(DetailImageScale * 100)%</span><button class="secondary-button" @onclick="() => ZoomDetailImage(0.2)">+</button><button class="secondary-button" @onclick="ToggleDetailFullscreen">⛶</button></div></div> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
                                 @if (SelectedDetailType == "departments")
                                 {
@@ -229,7 +229,7 @@ else
                                         </div>
                                     </div>
                                 }
-                                @if (SelectedDetailFileType is "ppt" or "pptx") { <iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации"></iframe> }
+                                @if (SelectedDetailFileType is "ppt" or "pptx") { <div class="presentation-viewer"><iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации"></iframe><button class="secondary-button presentation-fullscreen" @onclick="ToggleDetailFullscreen">⛶ Во весь экран</button></div> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDocumentDataUrl)) { <iframe class="document-preview" src="@SelectedDocumentDataUrl" title="Просмотр PDF"></iframe> }
                                 @if (SelectedDetailType == "videos" && !SelectedVideoProcessing)
                                 {
@@ -355,7 +355,7 @@ else
                     <div class="page-heading"><div><div class="eyebrow">КОНФИГУРАЦИЯ</div><h1>Настройки</h1><p class="muted">Параметры музея, пароль администратора и расписание резервного копирования.</p></div></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                     <div class="settings-menu">
-                        <button class="settings-menu-card" @onclick="DownloadGuide"><strong>📖 Руководство пользователя</strong><span>Инструкция по работе с программой</span></button>
+                        <button class="settings-menu-card" @onclick="OpenGuide"><strong>📖 Руководство пользователя</strong><span>Открыть инструкцию для чтения</span></button>
                         @if (Session.IsAdmin)
                         {
                             <button class="settings-menu-card" @onclick='() => SelectPage("logs")'><strong>📜 Журнал действий</strong><span>История изменений в системе</span></button>
@@ -366,7 +366,7 @@ else
                     <article class="panel settings-panel"><h2>Система</h2><p>Версия сервера: <strong>@Version</strong></p><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать руководство пользователя (PDF)</button></div></article>
                     @if (Session.IsAdmin)
                     {
-                    <article class="panel settings-panel"><h2>Описание музея</h2><textarea rows="5" @bind="MuseumDescription"></textarea><div class="form-actions"><button class="primary-button" @onclick="SaveMuseumDescription" disabled="@Busy">Сохранить описание</button></div></article>
+                    
                     <article class="panel settings-panel"><h2>Смена пароля администратора</h2><div class="settings-grid"><div class="field"><label>Текущий пароль</label><input type="password" @bind="OldPassword" /></div><div class="field"><label>Новый пароль (не менее 6 символов)</label><input type="password" @bind="NewPassword" /></div><div class="field"><label>Повторите новый пароль</label><input type="password" @bind="ConfirmNewPassword" /></div></div><div class="form-actions"><button class="primary-button" @onclick="ChangePassword" disabled="@Busy">Изменить пароль</button></div></article>
                     <article class="panel settings-panel"><h2>Расписание резервного копирования</h2><div class="settings-grid"><div class="field"><label>День полной копии (0 — воскресенье)</label><input type="number" min="0" max="6" @bind="BackupDay" /></div><div class="field"><label>Время полной копии</label><input type="time" @bind="BackupFullTime" /></div><div class="field"><label>Время дифференциальной копии</label><input type="time" @bind="BackupDifferentialTime" /></div><div class="field"><label>Хранить (дней)</label><input type="number" min="1" @bind="BackupRetentionDays" /></div></div><div class="form-actions"><button class="primary-button" @onclick="SaveBackupSettings" disabled="@Busy">Сохранить расписание</button></div></article>
                     }
@@ -377,6 +377,11 @@ else
 }
 
 @code {
+    [Parameter] public string? PageName { get; set; }
+    private double DetailImageScale = 1;
+    private string GuidePdfUrl = "";
+    private bool ShowGuideViewer;
+    private bool IsEditingMuseumDescription;
     private string UserType = "guest";
     private string Password = "";
     private string Error = "";
@@ -544,6 +549,17 @@ else
     {
         Session.Changed += OnSessionChanged;
         return Task.CompletedTask;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var routePage = PageName switch
+        {
+            "search" or "articles" or "exhibits" or "departments" or "images" or "videos" or "settings" or "logs" or "backups" or "reports" => PageName,
+            _ => "overview"
+        };
+        if (routePage != CurrentPage)
+            await SelectPage(routePage!, updateUrl: false);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -872,9 +888,13 @@ else
 
     private async Task OpenCreateForm()
     {
+        ShowCreateForm = true;
+        IsEditing = false;
+        EditingId = 0;
+        CreateError = "";
+        await InvokeAsync(StateHasChanged);
         await LoadDepartmentOptions();
         if (CurrentPage == "articles") await LoadExhibitOptions();
-        ShowCreateForm = true;
         IsEditing = false;
         EditingId = 0;
         CreateError = "";
@@ -1164,6 +1184,7 @@ else
         await RevokeDetailObjectUrlsAsync();
         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
         SelectedDetailId = item.Id;
+        DetailImageScale = 1;
         SelectedDetailType = requestedPage;
         SelectedDetailTitle = item.Title;
         SelectedDetailDescription = item.Description;
@@ -1378,6 +1399,8 @@ else
         {
             if (SelectedDetailType == "videos")
                 await JS.InvokeVoidAsync("museumSpaceFullscreen", VideoFrame);
+            else if (SelectedDetailFileType is "ppt" or "pptx")
+                await JS.InvokeVoidAsync("museumSpaceFullscreen", PresentationFrame);
             else
                 await JS.InvokeVoidAsync("museumSpaceFullscreen", DetailImageFrame);
         }
@@ -1666,6 +1689,17 @@ else
         finally { Busy = false; }
     }
 
+    private async Task OpenGuide()
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(GuidePdfUrl))
+                GuidePdfUrl = await JS.InvokeAsync<string>("museumSpaceFetchObjectUrl", "api/System/guide", Session.Token, "application/pdf");
+            ShowGuideViewer = true;
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
     private async Task DownloadGuide()
     {
         try
@@ -1674,6 +1708,27 @@ else
                 "MuseumSpace_UserGuide.pdf", "application/pdf");
         }
         catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private async Task CloseGuide()
+    {
+        ShowGuideViewer = false;
+        if (!string.IsNullOrWhiteSpace(GuidePdfUrl))
+        {
+            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", GuidePdfUrl);
+            GuidePdfUrl = "";
+        }
+    }
+
+    private void SelectSearchSuggestion(string value)
+    {
+        Query = value;
+        _ = Search();
+    }
+
+    private void ZoomDetailImage(double delta)
+    {
+        DetailImageScale = Math.Clamp(DetailImageScale + delta, 0.25, 4);
     }
 
     private async Task LoadSettings()
@@ -1846,7 +1901,7 @@ else
 
     private async Task HandleLoginKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Login(); }
     private async Task HandleSearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Search(); }
-    private async Task SelectPage(string page, int? departmentId = null, string? departmentName = null)
+    private async Task SelectPage(string page, int? departmentId = null, string? departmentName = null, bool updateUrl = true)
     {
         Interlocked.Increment(ref _searchRequestVersion);
         Interlocked.Increment(ref _catalogLoadVersion);
@@ -1854,6 +1909,13 @@ else
         Busy = false;
         if (SelectedDetailId > 0) await CloseDetail();
         CurrentPage = page;
+        if (updateUrl)
+        {
+            var target = page == "overview" ? "/" : "/" + page;
+            var current = new Uri(Navigation.Uri).AbsolutePath;
+            if (!string.Equals(current.TrimEnd('/'), target.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                Navigation.NavigateTo(target);
+        }
         CatalogDepartmentFilter = departmentId;
         CatalogDepartmentFilterName = departmentId.HasValue ? departmentName ?? "" : "";
         Error = "";
