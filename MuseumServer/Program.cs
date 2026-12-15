@@ -129,13 +129,26 @@ namespace MuseumServer
             if (stoppingToken.IsCancellationRequested)
                 return;
 
-            // Не полагаемся на WebRootFileProvider, который может быть переопределён
-            // manifest-файлом Static Web Assets. Для файлов самого сервера используем
-            // физическую папку wwwroot относительно ContentRootPath.
-            var webRootPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
-            if (Directory.Exists(webRootPath))
+            // Ищем wwwroot рядом с опубликованным exe и в ContentRoot.
+            // При запуске из Visual Studio эти каталоги могут различаться.
+            var webRootCandidates = new[]
             {
-                startupLogger.LogInformation("Статические файлы сервера: {WebRootPath}", webRootPath);
+                Path.Combine(AppContext.BaseDirectory, "wwwroot"),
+                Path.Combine(app.Environment.ContentRootPath, "wwwroot"),
+                app.Environment.WebRootPath
+            }
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+            var webRootPath = webRootCandidates.FirstOrDefault(path =>
+                File.Exists(Path.Combine(path, "webclient.js")) &&
+                File.Exists(Path.Combine(path, "webclient.css")));
+
+            if (webRootPath is not null)
+            {
+                startupLogger.LogInformation("Статические файлы сервера загружаются из: {WebRootPath}", webRootPath);
                 app.UseStaticFiles(new StaticFileOptions
                 {
                     FileProvider = new PhysicalFileProvider(webRootPath)
@@ -143,7 +156,9 @@ namespace MuseumServer
             }
             else
             {
-                startupLogger.LogError("Папка статических файлов не найдена: {WebRootPath}", webRootPath);
+                startupLogger.LogCritical(
+                    "Не найдены обязательные статические файлы webclient.js и webclient.css. Проверены каталоги: {WebRootCandidates}",
+                    string.Join("; ", webRootCandidates));
             }
 
             app.UseSwagger();
