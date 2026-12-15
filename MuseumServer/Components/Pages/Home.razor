@@ -233,7 +233,7 @@ else
                                 @if (!string.IsNullOrWhiteSpace(SelectedDocumentDataUrl)) { <iframe class="document-preview" src="@SelectedDocumentDataUrl" title="Просмотр PDF"></iframe> }
                                 @if (SelectedDetailType == "videos" && !SelectedVideoProcessing)
                                 {
-                                    <video @ref="VideoFrame" class="video-preview" poster="@SelectedImageDataUrl" controls playsinline></video>
+                                    <iframe @ref="VideoPlayerFrame" class="video-player-frame" src="player.html" title="Видеоплеер" allow="autoplay; fullscreen"></iframe>
                                     <div id="video-playback-status" class="video-status" role="status">@SelectedVideoError</div>
                                 }
                                 @if (SelectedDetailType == "videos" && SelectedVideoProcessing)
@@ -453,7 +453,7 @@ else
     private string SelectedDocumentDataUrl = "";
     private string? PendingPresentationEndpoint;
     private ElementReference PresentationFrame;
-    private ElementReference VideoFrame;
+    private ElementReference VideoPlayerFrame;
     private ElementReference DetailImageFrame;
     private int PendingVideoId;
     private bool SelectedVideoProcessing;
@@ -610,7 +610,7 @@ else
             PendingVideoId = 0;
             try
             {
-                var playbackStatus = await JS.InvokeAsync<string>("museumSpacePlayHls", VideoFrame, id, Session.Token);
+                var playbackStatus = await JS.InvokeAsync<string>("museumSpaceLoadVideoPlayer", VideoPlayerFrame, id, Session.Token);
                 if (playbackStatus == "missing") SelectedVideoError = "Не удалось загрузить HLS-проигрыватель. Проверьте подключение к интернету.";
                 else if (playbackStatus == "unsupported") SelectedVideoError = "Этот браузер не поддерживает воспроизведение HLS.";
             }
@@ -1182,7 +1182,7 @@ else
         var requestedPage = CurrentPage;
         CancelVideoPolling();
         if (SelectedDetailType == "videos")
-            await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
+            await JS.InvokeVoidAsync("museumSpaceStopVideoPlayer", VideoPlayerFrame);
         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
         await RevokeDetailObjectUrlsAsync();
         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
@@ -1361,7 +1361,7 @@ else
         var requestId = Interlocked.Increment(ref _detailLoadVersion);
         CancelVideoPolling();
         if (SelectedDetailType == "videos")
-            await JS.InvokeVoidAsync("museumSpaceStopHls", VideoFrame);
+            await JS.InvokeVoidAsync("museumSpaceStopVideoPlayer", VideoPlayerFrame);
         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
         await RevokeDetailObjectUrlsAsync();
         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
@@ -1402,7 +1402,7 @@ else
         try
         {
             if (SelectedDetailType == "videos")
-                await JS.InvokeVoidAsync("museumSpaceFullscreen", VideoFrame);
+                await JS.InvokeVoidAsync("museumSpaceFullscreen", VideoPlayerFrame);
             else if (SelectedDetailFileType is "ppt" or "pptx")
                 await JS.InvokeVoidAsync("museumSpaceFullscreen", PresentationFrame);
             else
