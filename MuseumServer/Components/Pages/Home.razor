@@ -678,6 +678,8 @@ else
             Password = "";
             await JS.InvokeVoidAsync("museumSpaceSession.set", Session.Token, Session.UserType);
             CurrentPage = "overview";
+            SelectedSettingsSection = "";
+            ShowGuideViewer = false;
             Navigation.NavigateTo("/");
             await LoadDashboard();
         }
@@ -2076,6 +2078,8 @@ else
         SuccessMessage = "";
         Error = "";
         CurrentPage = "overview";
+        SelectedSettingsSection = "";
+        ShowGuideViewer = false;
         Navigation.NavigateTo("/");
     }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
