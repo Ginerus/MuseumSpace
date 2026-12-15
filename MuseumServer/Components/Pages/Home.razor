@@ -585,6 +585,7 @@ else
                     {
                         using var validation = await Api.GetJsonAsync("Session/validate");
                         await LoadDashboard();
+                        await SelectPage(CurrentPage, updateUrl: false);
                         StateHasChanged();
                     }
                     catch
@@ -660,6 +661,7 @@ else
             Password = "";
             await JS.InvokeVoidAsync("museumSpaceSession.set", Session.Token, Session.UserType);
             CurrentPage = "overview";
+            Navigation.NavigateTo("/");
             await LoadDashboard();
         }
         catch (Exception ex) { Error = "Не удалось подключиться к серверу: " + ex.Message; }
@@ -950,6 +952,7 @@ else
             await LoadDepartmentOptions();
             EditingId = id;
             IsEditing = true;
+            if (SelectedDetailId == id) await CloseDetail();
             ShowCreateForm = true;
         }
         catch (Exception ex) { CreateError = ex.Message; }
@@ -1138,6 +1141,7 @@ else
         try
         {
             using var response = await Api.SendJsonAsync(HttpMethod.Delete, $"{resource}/{id}");
+            if (SelectedDetailId == id) await CloseDetail();
             SuccessMessage = "Запись удалена.";
             await LoadCatalog();
         }
@@ -1781,6 +1785,7 @@ else
         {
             using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo", new { description = MuseumDescription });
             Error = "";
+            IsEditingMuseumDescription = false;
             SuccessMessage = "Описание музея сохранено.";
         }
         catch (Exception ex) { Error = ex.Message; }
@@ -1963,6 +1968,7 @@ else
         SuccessMessage = "";
         Error = "";
         CurrentPage = "overview";
+        Navigation.NavigateTo("/");
     }
     private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
     private static string StatIcon(string label) => label switch
