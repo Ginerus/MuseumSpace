@@ -151,7 +151,11 @@ namespace MuseumServer
                 startupLogger.LogInformation("Статические файлы сервера загружаются из: {WebRootPath}", webRootPath);
                 app.UseStaticFiles(new StaticFileOptions
                 {
-                    FileProvider = new PhysicalFileProvider(webRootPath)
+                    // Сохраняем стандартный провайдер ASP.NET Core: он также
+                    // содержит статические ресурсы SDK, включая модуль Blazor Hot Reload.
+                    FileProvider = new CompositeFileProvider(
+                        new PhysicalFileProvider(webRootPath),
+                        app.Environment.WebRootFileProvider)
                 });
             }
             else
