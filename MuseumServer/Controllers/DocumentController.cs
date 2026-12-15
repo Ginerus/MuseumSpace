@@ -3,6 +3,10 @@ using MuseumServer.Models;
 using MuseumServer.Services;
 using MuseumServer.DTOs;
 using MuseumServer.Attributes;
+using Syncfusion.DocIO;
+using Syncfusion.DocIO.DLS;
+using Syncfusion.DocIORenderer;
+using Syncfusion.Pdf;
 
 namespace MuseumServer.Controllers
 {
@@ -14,12 +18,22 @@ namespace MuseumServer.Controllers
         private readonly DocumentService _service;
         private readonly IFileService _fileService;
         private readonly LoggingService _logging;
+        private readonly IWebHostEnvironment _environment;
+        private readonly bool _syncfusionLicenseConfigured;
 
-        public DocumentController(DocumentService service, IFileService fileService, LoggingService logging)
+        public DocumentController(
+            DocumentService service,
+            IFileService fileService,
+            LoggingService logging,
+            IWebHostEnvironment environment,
+            IConfiguration configuration)
         {
             _service = service;
             _fileService = fileService;
             _logging = logging;
+            _environment = environment;
+            _syncfusionLicenseConfigured = !string.IsNullOrWhiteSpace(
+                configuration["Syncfusion:LicenseKey"] ?? Environment.GetEnvironmentVariable("SYNCFUSION_LICENSE_KEY"));
         }
 
         // GET: api/document
@@ -104,7 +118,10 @@ namespace MuseumServer.Controllers
 
         // GET: api/document/stream/{id}
         [HttpGet("stream/{id}")]
-        public async Task<IActionResult> Stream([FromHeader] string token, int id)
+        public async Task<IActionResult> Stream(
+            [FromHeader] string token,
+            int id,
+            [FromQuery] bool download = false)
         {
             var document = await _service.GetDocumentEntityAsync(id);
 
@@ -127,7 +144,66 @@ namespace MuseumServer.Controllers
 
             var contentType = GetContentType(fullPath);
 
-            return PhysicalFile(fullPath, contentType, enableRangeProcessing: true);
+            return download
+                ? PhysicalFile(fullPath, contentType, Path.GetFileName(fullPath), enableRangeProcessing: true)
+                : PhysicalFile(fullPath, contentType, enableRangeProcessing: true);
+        }
+
+        // GET: api/document/preview/{id}
+        // DOC/DOCX преобразуются на сервере в PDF для просмотра в браузере.
+        [HttpGet("preview/{id}")]
+        public async Task<IActionResult> Preview([FromHeader] string token, int id, CancellationToken cancellationToken)
+        {
+            var document = await _service.GetDocumentEntityAsync(id);
+            if (document == null || string.IsNullOrWhiteSpace(document.FilePath))
+                return NotFound(new { status = "error", message = "Document not found" });
+
+            if (!_syncfusionLicenseConfigured)
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    status = "error",
+                    message = "DOC/DOCX preview requires a Syncfusion license key. Configure SYNCFUSION_LICENSE_KEY on the server."
+                });
+
+            var fileType = document.FileType.Trim().TrimStart('.').ToLowerInvariant();
+            if (fileType is not ("doc" or "docx"))
+                return BadRequest(new { status = "error", message = "Preview is available only for DOC and DOCX files" });
+
+            var webRoot = Path.GetFullPath(_environment.WebRootPath);
+            var path = Path.IsPathRooted(document.FilePath)
+                ? Path.GetFullPath(document.FilePath)
+                : Path.GetFullPath(Path.Combine(webRoot, document.FilePath));
+
+            if (!IsPathWithinDirectory(webRoot, path))
+                return BadRequest(new { status = "error", message = "Invalid file path" });
+
+            if (!System.IO.File.Exists(path))
+                return NotFound(new { status = "error", message = "Document file not found on disk" });
+
+            var fileInfo = new FileInfo(path);
+            if (fileInfo.Length > 100L * 1024 * 1024)
+                return StatusCode(StatusCodes.Status413PayloadTooLarge,
+                    new { status = "error", message = "Document is too large to preview (maximum 100 MB)" });
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            await using var fileStream = new FileStream(
+                path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 81920, useAsync: true);
+
+            using var wordDocument = new WordDocument(
+                fileStream,
+                fileType == "doc" ? FormatType.Doc : FormatType.Docx);
+            using var renderer = new DocIORenderer();
+            using var pdfDocument = renderer.ConvertToPDF(wordDocument);
+
+            var output = new MemoryStream();
+            pdfDocument.Save(output);
+            output.Position = 0;
+
+            Response.Headers["Cache-Control"] = "private, no-store";
+            var safeTitle = string.Join("_", document.Title.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+            return File(output, "application/pdf", $"{(string.IsNullOrWhiteSpace(safeTitle) ? $"document_{id}" : safeTitle)}.pdf");
         }
 
         private static bool IsPathWithinDirectory(string rootPath, string filePath)

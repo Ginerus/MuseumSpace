@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Плеер</title>
+<style>
+  :root {
+    --accent: #4A90E2;
+    --accent-dark: #3B7FD0;
+    --ink: #fff;
+    --ink-dim: rgba(255, 255, 255, .78);
+    --panel: rgba(17, 24, 39, .94);
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #fff;               /* как карточка в WPF: углы плеера сливаются с фоном */
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  button {
+    font: inherit; color: inherit; background: none; border: 0; padding: 0;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  svg { display: block; }
+
+  /* ---------- Плеер ---------- */
+  #player {
+    position: absolute; inset: 0;
+    background: #000; color: var(--ink);
+    border-radius: var(--radius);
+    overflow: hidden; outline: none;
+  }
+  #player:fullscreen { border-radius: 0; }
+  #player.idle.playing { cursor: none; }
+
+  #v {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; background: #000;
+  }
+
+  /* ---------- Затемнения под элементами управления ---------- */
+  .shade {
+    position: absolute; left: 0; right: 0; pointer-events: none;
+    transition: opacity .25s ease;
+  }
+  #shadeBottom { bottom: 0; height: 160px; background: linear-gradient(to top, rgba(0,0,0,.8), rgba(0,0,0,0)); }
+  #shadeTop    { top: 0; height: 100px; background: linear-gradient(to bottom, rgba(0,0,0,.65), rgba(0,0,0,0)); display: none; }
+
+  #titlebar {
+    position: absolute; top: 0; left: 0; right: 0; padding: 18px 24px;
+    font-size: 19px; font-weight: 600; letter-spacing: .1px;
+    text-shadow: 0 1px 6px rgba(0,0,0,.6);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: none; transition: opacity .25s ease; pointer-events: none;
+  }
+  #player.fs #titlebar, #player.fs #shadeTop { display: block; }
+
+  /* ---------- Нижняя панель ---------- */
+  #controls {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px 8px;
+    transition: opacity .25s ease, transform .25s ease;
+  }
+  #player.idle.playing #controls   { opacity: 0; transform: translateY(8px); pointer-events: none; }
+  #player.idle.playing .shade,
+  #player.idle.playing #titlebar   { opacity: 0; }
+
+  /* Полоса перемотки */
+  #seek {
+    position: relative; height: 24px; display: flex; align-items: center;
+    cursor: pointer; touch-action: none; outline: none;
+  }
+  #seek .track {
+    position: relative; width: 100%; height: 4px; border-radius: 3px;
+    background: rgba(255,255,255,.28); transition: height .12s ease;
+  }
+  #seek:hover .track, #seek.drag .track, #seek:focus-visible .track { height: 6px; }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; width: 0; }
+  #buf  { background: rgba(255,255,255,.38); }
+  #prog { background: var(--accent); }
+  #thumb {
+    position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.55);
+    transform: scale(0); transition: transform .12s ease;
+  }
+  #seek:hover #thumb, #seek.drag #thumb, #seek:focus-visible #thumb { transform: scale(1); }
+  #tip {
+    position: absolute; bottom: 24px; left: 0; transform: translateX(-50%);
+    padding: 3px 9px; border-radius: 6px; background: var(--panel);
+    font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .1s ease;
+  }
+  #seek:hover #tip, #seek.drag #tip { opacity: 1; }
+
+  /* Ряд кнопок */
+  .row { display: flex; align-items: center; gap: 2px; height: 46px; }
+  .btn {
+    width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+    transition: background .12s ease, transform .12s ease;
+  }
+  .btn:hover { background: rgba(255,255,255,.16); }
+  .btn:active { transform: scale(.9); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .btn svg { width: 24px; height: 24px; }
+  #time {
+    margin-left: 8px; font-size: 13px; color: var(--ink-dim);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .spacer { flex: 1; }
+
+  /* Громкость */
+  .vol { display: flex; align-items: center; }
+  #vol {
+    width: 0; opacity: 0; margin: 0;
+    transition: width .18s ease, opacity .18s ease, margin .18s ease;
+  }
+  .vol:hover #vol, .vol:focus-within #vol { width: 86px; opacity: 1; margin: 0 8px 0 2px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; height: 22px; background: transparent; cursor: pointer; outline: none; }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, #fff var(--v, 100%), rgba(255,255,255,.3) var(--v, 100%));
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5);
+  }
+
+  /* Скорость */
+  .menuwrap { position: relative; }
+  #speedBtn {
+    width: auto; min-width: 48px; padding: 0 10px; border-radius: 20px;
+    font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  #speedMenu {
+    position: absolute; right: 0; bottom: 50px; min-width: 120px; padding: 6px;
+    border-radius: 10px; background: var(--panel); box-shadow: 0 10px 28px rgba(0,0,0,.5);
+    display: none;
+  }
+  #speedMenu.open { display: block; }
+  #speedMenu button {
+    display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 14px;
+    padding: 7px 12px; border-radius: 6px; font-size: 13px; text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+  #speedMenu button:hover { background: rgba(255,255,255,.12); }
+  #speedMenu button.on { color: var(--accent); font-weight: 700; }
+  #speedMenu button.on::after, #qualityMenu button.on::after { content: "✓"; }
+
+  #qualityBtn {
+    width: auto; min-width: 56px; padding: 0 10px; border-radius: 20px;
+    font-size: 13px; font-weight: 600;
+  }
+  #qualityMenu {
+    position: absolute; right: 0; bottom: 50px; min-width: 120px; padding: 6px;
+    border-radius: 10px; background: var(--panel); box-shadow: 0 10px 28px rgba(0,0,0,.5);
+    display: none;
+  }
+  #qualityMenu.open { display: block; }
+  #qualityMenu button {
+    display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 14px;
+    padding: 7px 12px; border-radius: 6px; font-size: 13px; text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+  #qualityMenu button:hover { background: rgba(255,255,255,.12); }
+  #qualityMenu button.on { color: var(--accent); font-weight: 700; }
+
+  /* ---------- Центр: кнопка, индикатор, подсказка ---------- */
+  #bigPlay {
+    position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px;
+    border-radius: 50%; background: rgba(17,24,39,.55); border: 2px solid rgba(255,255,255,.28);
+    display: grid; place-items: center; opacity: 0; pointer-events: none;
+    transition: transform .15s ease, opacity .2s ease, background .15s ease;
+  }
+  #bigPlay svg { width: 40px; height: 40px; margin-left: 4px; }
+  #bigPlay.replay svg { margin-left: 0; }
+  #player.paused:not(.busy):not(.failed) #bigPlay { opacity: 1; pointer-events: auto; }
+  #bigPlay:hover { background: var(--accent); transform: scale(1.07); }
+
+  #spinner {
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+    border-radius: 50%; border: 4px solid rgba(255,255,255,.2); border-top-color: #fff;
+    animation: spin .8s linear infinite; opacity: 0; pointer-events: none; transition: opacity .15s ease;
+  }
+  #player.busy:not(.failed) #spinner { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #toast {
+    position: absolute; left: 50%; top: 14%; padding: 8px 18px; border-radius: 20px;
+    background: var(--panel); font-size: 14px; font-weight: 600;
+    transform: translate(-50%, -6px); opacity: 0; pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Ошибка ---------- */
+  #error {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; padding: 32px;
+    text-align: center; background: rgba(0,0,0,.86);
+  }
+  #player.failed #error { display: flex; }
+  #player.failed #controls, #player.failed #bigPlay, #player.failed .shade { display: none; }
+  #error svg { width: 56px; height: 56px; color: #F59E0B; }
+  #error h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  #error p { margin: 0; max-width: 540px; font-size: 14px; line-height: 1.55; color: var(--ink-dim); }
+  .actions { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; justify-content: center; }
+  .pill {
+    padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 600;
+    background: rgba(255,255,255,.14); transition: background .12s ease;
+  }
+  .pill:hover { background: rgba(255,255,255,.26); }
+  .pill.primary { background: var(--accent); }
+  .pill.primary:hover { background: var(--accent-dark); }
+  .pill[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<div id="player" class="busy paused" tabindex="0">
+  <video id="v" preload="metadata" playsinline disablepictureinpicture disableremoteplayback></video>
+
+  <div class="shade" id="shadeTop"></div>
+  <div class="shade" id="shadeBottom"></div>
+  <div id="titlebar"></div>
+
+  <div id="spinner"></div>
+  <button id="bigPlay" aria-label="Воспроизвести"></button>
+  <div id="toast" role="status"></div>
+
+  <div id="controls">
+    <div id="seek" role="slider" tabindex="0" aria-label="Перемотка" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="track">
+        <div class="fill" id="buf"></div>
+        <div class="fill" id="prog"></div>
+        <div id="thumb"></div>
+      </div>
+      <div id="tip">0:00</div>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="playBtn"></button>
+      <button class="btn" id="backBtn" title="Назад на 10 секунд (J)" aria-label="Назад на 10 секунд"></button>
+      <button class="btn" id="fwdBtn" title="Вперёд на 10 секунд (L)" aria-label="Вперёд на 10 секунд"></button>
+      <div class="vol">
+        <button class="btn" id="muteBtn"></button>
+        <input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Громкость">
+      </div>
+      <div id="time">0:00 / 0:00</div>
+      <div class="spacer"></div>
+      <div class="menuwrap">
+        <button class="btn" id="speedBtn" title="Скорость воспроизведения" aria-label="Скорость воспроизведения">1×</button>
+        <div id="speedMenu" role="menu"></div>
+      </div>
+      <div class="menuwrap">
+         <button class="btn" id="qualityBtn" title="Качество видео" aria-label="Качество видео" hidden>Авто</button>
+         <div id="qualityMenu" role="menu"></div>
+       </div>
+       <button class="btn" id="fsBtn"></button>
+    </div>
+  </div>
+
+  <div id="error" role="alert">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3.2 2.6 19.4a1 1 0 0 0 .9 1.5h17a1 1 0 0 0 .9-1.5L12 3.2z"/><path d="M12 9.5v4.6M12 17.4v.1"/>
+    </svg>
+    <h2 id="errTitle"></h2>
+    <p id="errText"></p>
+    <div class="actions">
+      <button class="pill primary" id="retryBtn">Повторить</button>
+      <button class="pill" id="extBtn" hidden>Открыть во внешнем плеере</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.hlsLibraryReady = new Promise(resolve => {
+  const sources = [
+    'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.js',
+    'https://unpkg.com/hls.js@1.7.5/dist/hls.light.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.light.min.js'
+  ];
+
+  const loadLibrary = index => {
+    if (index >= sources.length) {
+      resolve(false);
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = sources[index];
+    script.onload = () => resolve(true);
+    script.onerror = () => loadLibrary(index + 1);
+    document.head.appendChild(script);
+  };
+
+  loadLibrary(0);
+});
+</script>
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const player = $('player'), v = $('v'), controls = $('controls');
+  const seek = $('seek'), bufEl = $('buf'), progEl = $('prog'), thumb = $('thumb'), tip = $('tip');
+  const playBtn = $('playBtn'), backBtn = $('backBtn'), fwdBtn = $('fwdBtn');
+  const muteBtn = $('muteBtn'), volEl = $('vol'), timeEl = $('time');
+  const speedBtn = $('speedBtn'), speedMenu = $('speedMenu'), fsBtn = $('fsBtn');
+  const qualityBtn = $('qualityBtn'), qualityMenu = $('qualityMenu');
+  const bigPlay = $('bigPlay'), toastEl = $('toast'), titleEl = $('titlebar');
+
+  const host = window.chrome && window.chrome.webview;
+  const send = msg => { try { if (host) host.postMessage(JSON.stringify(msg)); } catch (_) {} };
+
+  /* ---------- Иконки ---------- */
+  const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  const SPEAKER = '<path d="M4 9.5v5h3.6L13 19V5L7.6 9.5H4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>';
+  const ICONS = {
+    play:    '<svg viewBox="0 0 24 24"><path d="M8 5.2v13.6a.6.6 0 0 0 .92.5l10.4-6.8a.6.6 0 0 0 0-1L8.92 4.7a.6.6 0 0 0-.92.5z" fill="currentColor"/></svg>',
+    pause:   '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="currentColor"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="currentColor"/></svg>',
+    replay:  `<svg viewBox="0 0 24 24" ${S}><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5v4.6h4.6"/></svg>`,
+    back10:  `<svg viewBox="0 0 24 24" ${S}><path d="M5.5 8.2A8 8 0 1 1 4 13"/><path d="M5.8 3.6v4.8h4.8"/><text x="12.2" y="15.6" font-size="7.4" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="Segoe UI, sans-serif">10</text></svg>`,
+    fwd10:   `<svg viewBox="0 0 24 24" ${S}><path d="M18.5 8.2A8 8 0 1 0 20 13"/><path d="M18.2 3.6v4.8h-4.8"/><text x="11.8" y="15.6" font-size="7.4" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="Segoe UI, sans-serif">10</text></svg>`,
+    volHigh: `<svg viewBox="0 0 24 24">${SPEAKER}<path d="M16 8.6a4.6 4.6 0 0 1 0 6.8M18.6 6a8.2 8.2 0 0 1 0 12" ${S}/></svg>`,
+    volLow:  `<svg viewBox="0 0 24 24">${SPEAKER}<path d="M16 8.6a4.6 4.6 0 0 1 0 6.8" ${S}/></svg>`,
+    volOff:  `<svg viewBox="0 0 24 24">${SPEAKER}<path d="M16.5 9.5l5 5M21.5 9.5l-5 5" ${S}/></svg>`,
+    fsEnter: `<svg viewBox="0 0 24 24" ${S}><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>`,
+    fsExit:  `<svg viewBox="0 0 24 24" ${S}><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>`
+  };
+  const setIcon = (el, name) => { el.innerHTML = ICONS[name]; };
+
+  /* ---------- Утилиты ---------- */
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const fmt = t => {
+    if (!isFinite(t) || t < 0) t = 0;
+    t = Math.floor(t);
+    const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = String(t % 60).padStart(2, '0');
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+  };
+  const fmtRate = r => String(r).replace('.', ',') + '×';
+
+  let toastTimer = 0;
+  const toast = text => {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1100);
+  };
+
+  /* ---------- Состояние ---------- */
+  let src = '', hlsSrc = '', hlsToken = '', resumeAt = 0, hlsPlayer = null;
+  let dragging = false, dragTime = 0, seekTimer = 0;
+  let busyTimer = 0, idleTimer = 0, raf = 0;
+  let menuOpen = false, controlsHover = false;
+
+  /* ---------- Воспроизведение ---------- */
+  const play = () => { const p = v.play(); if (p && p.catch) p.catch(syncPlayState); };
+  const toggle = () => {
+    if (player.classList.contains('failed')) return;
+    if (v.paused || v.ended) play(); else v.pause();
+  };
+  const skip = sec => {
+    if (!(v.duration > 0)) return;
+    v.currentTime = clamp(v.currentTime + sec, 0, v.duration);
+    toast((sec > 0 ? '+' : '−') + Math.abs(sec) + ' с');
+    updateProgress();
+  };
+
+  function syncPlayState() {
+    const ended = v.ended;
+    player.classList.toggle('paused', v.paused);
+    player.classList.toggle('playing', !v.paused && !ended);
+    setIcon(playBtn, ended ? 'replay' : v.paused ? 'play' : 'pause');
+    playBtn.title = v.paused ? 'Воспроизвести (Пробел)' : 'Пауза (Пробел)';
+    playBtn.setAttribute('aria-label', v.paused ? 'Воспроизвести' : 'Пауза');
+    setIcon(bigPlay, ended ? 'replay' : 'play');
+    bigPlay.classList.toggle('replay', ended);
+    if (!v.paused) startTick();
+    activity();
+  }
+
+  /* ---------- Прогресс ---------- */
+  function updateProgress() {
+    const d = v.duration, t = dragging ? dragTime : v.currentTime;
+    const ratio = d > 0 && isFinite(d) ? clamp(t / d, 0, 1) : 0;
+    progEl.style.width = (ratio * 100) + '%';
+    thumb.style.left = (ratio * 100) + '%';
+    timeEl.textContent = fmt(t) + ' / ' + fmt(d);
+    seek.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+    seek.setAttribute('aria-valuetext', fmt(t));
+  }
+  function updateBuffered() {
+    const d = v.duration;
+    if (!(d > 0)) return;
+    const b = v.buffered, t = v.currentTime;
+    let end = 0;
+    for (let i = 0; i < b.length; i++) {
+      if (b.start(i) <= t + 0.5 && b.end(i) >= t) { end = b.end(i); break; }
+    }
+    bufEl.style.width = clamp(end / d * 100, 0, 100) + '%';
+  }
+  function tick() {
+    updateProgress();
+    raf = (!v.paused && !v.ended) ? requestAnimationFrame(tick) : 0;
+  }
+  function startTick() { if (!raf) raf = requestAnimationFrame(tick); }
+
+  /* ---------- Перемотка мышью ---------- */
+  const ratioOf = e => {
+    const r = seek.getBoundingClientRect();
+    return clamp((e.clientX - r.left) / r.width, 0, 1);
+  };
+  function hoverTip(e) {
+    const r = seek.getBoundingClientRect();
+    const x = clamp(e.clientX - r.left, 0, r.width);
+    tip.style.left = clamp(x, 28, Math.max(28, r.width - 28)) + 'px';
+    tip.textContent = fmt((x / r.width) * (v.duration || 0));
+  }
+  function moveDrag(e) {
+    dragTime = ratioOf(e) * v.duration;
+    updateProgress();
+    if (!seekTimer) {
+      // Во время перетаскивания не заваливаем сервер запросами: не чаще раза в 120 мс
+      seekTimer = setTimeout(() => { seekTimer = 0; if (dragging) v.currentTime = dragTime; }, 120);
+    }
+  }
+  function endDrag(e) {
+    if (!dragging) return;
+    moveDrag(e);
+    dragging = false;
+    seek.classList.remove('drag');
+    clearTimeout(seekTimer); seekTimer = 0;
+    v.currentTime = dragTime;
+    updateProgress();
+  }
+  seek.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !(v.duration > 0)) return;
+    dragging = true;
+    seek.classList.add('drag');
+    seek.setPointerCapture(e.pointerId);
+    moveDrag(e);
+  });
+  seek.addEventListener('pointermove', e => { hoverTip(e); if (dragging) moveDrag(e); });
+  seek.addEventListener('pointerup', endDrag);
+  seek.addEventListener('pointercancel', endDrag);
+
+  /* ---------- Громкость ---------- */
+  function syncVolume() {
+    const vol = v.muted ? 0 : v.volume;
+    volEl.value = vol;
+    volEl.style.setProperty('--v', (vol * 100) + '%');
+    setIcon(muteBtn, vol === 0 ? 'volOff' : vol < 0.5 ? 'volLow' : 'volHigh');
+    muteBtn.title = vol === 0 ? 'Включить звук (M)' : 'Выключить звук (M)';
+    muteBtn.setAttribute('aria-label', vol === 0 ? 'Включить звук' : 'Выключить звук');
+  }
+  function stepVolume(delta) {
+    v.muted = false;
+    v.volume = clamp(Math.round((v.volume + delta) * 100) / 100, 0, 1);
+    toast('Громкость ' + Math.round(v.volume * 100) + '%');
+  }
+  function toggleMute() {
+    if (v.muted && v.volume === 0) v.volume = 0.5;
+    v.muted = !v.muted;
+  }
+  volEl.addEventListener('input', () => { v.volume = +volEl.value; v.muted = v.volume === 0; });
+  muteBtn.addEventListener('click', toggleMute);
+  v.addEventListener('volumechange', () => {
+    syncVolume();
+    send({ type: 'volume', volume: v.volume, muted: v.muted });
+  });
+
+  /* ---------- Скорость ---------- */
+  const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  RATES.forEach(r => {
+    const b = document.createElement('button');
+    b.setAttribute('role', 'menuitemradio');
+    b.dataset.rate = r;
+    b.innerHTML = `<span>${r === 1 ? 'Обычная' : fmtRate(r)}</span>`;
+    b.addEventListener('click', () => { v.playbackRate = r; closeMenu(); });
+    speedMenu.appendChild(b);
+  });
+  function setMenu(open) {
+    menuOpen = open;
+    speedMenu.classList.toggle('open', open);
+    qualityMenu.classList.remove('open');
+    if (open) activity();
+  }
+  function setQualityMenu(open) {
+    menuOpen = open;
+    speedMenu.classList.remove('open');
+    qualityMenu.classList.toggle('open', open);
+    if (open) activity();
+  }
+  const closeMenu = () => {
+    setMenu(false);
+    qualityMenu.classList.remove('open');
+    menuOpen = false;
+  };
+  speedBtn.addEventListener('click', e => { e.stopPropagation(); setMenu(!menuOpen); });
+  qualityBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    setQualityMenu(!qualityMenu.classList.contains('open'));
+  });
+  document.addEventListener('pointerdown', e => {
+    if (menuOpen &&
+        !speedMenu.contains(e.target) && e.target !== speedBtn &&
+        !qualityMenu.contains(e.target) && e.target !== qualityBtn)
+      closeMenu();
+  });
+  v.addEventListener('ratechange', () => {
+    speedBtn.textContent = fmtRate(v.playbackRate);
+    [...speedMenu.children].forEach(b => b.classList.toggle('on', +b.dataset.rate === v.playbackRate));
+  });
+
+  /* ---------- Полный экран ---------- */
+  function toggleFs() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else player.requestFullscreen().catch(() => {});
+  }
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    player.classList.toggle('fs', on);
+    setIcon(fsBtn, on ? 'fsExit' : 'fsEnter');
+    fsBtn.title = on ? 'Выйти из полноэкранного режима (F)' : 'На весь экран (F)';
+    fsBtn.setAttribute('aria-label', on ? 'Выйти из полноэкранного режима' : 'На весь экран');
+    activity();
+  });
+
+  /* ---------- Автоскрытие панели ---------- */
+  function activity() {
+    player.classList.remove('idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (!menuOpen && !dragging && !controlsHover) player.classList.add('idle');
+    }, 2600);
+  }
+  ['mousemove', 'mousedown', 'touchstart', 'keydown'].forEach(n => player.addEventListener(n, activity, { passive: true }));
+  player.addEventListener('mouseleave', () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { if (!menuOpen && !dragging) player.classList.add('idle'); }, 700);
+  });
+  controls.addEventListener('mouseenter', () => { controlsHover = true; });
+  controls.addEventListener('mouseleave', () => { controlsHover = false; activity(); });
+
+  /* ---------- Индикатор загрузки ---------- */
+  function setBusy(on, delay) {
+    clearTimeout(busyTimer);
+    if (!on) { player.classList.remove('busy'); return; }
+    if (delay) busyTimer = setTimeout(() => player.classList.add('busy'), delay);
+    else player.classList.add('busy');
+  }
+  v.addEventListener('waiting', () => setBusy(true, 300));
+  v.addEventListener('seeking', () => setBusy(true, 250));
+  ['playing', 'canplay', 'seeked', 'loadeddata'].forEach(n => v.addEventListener(n, () => setBusy(false)));
+
+  /* ---------- Ошибки ---------- */
+  const ERRORS = {
+    2: ['Не удалось загрузить видео',
+        'Соединение с сервером прервано. Проверьте сеть и повторите попытку.', false],
+    3: ['Не удалось декодировать видео',
+        'Файл повреждён или записан в формате, который встроенный плеер не воспроизводит.', true],
+    4: ['Не удалось воспроизвести видео',
+        'Возможно, формат файла (например, AVI или HEVC) не поддерживается встроенным плеером, либо файл недоступен на сервере.', true]
+  };
+  function showError(code) {
+    destroyHls();
+    const [title, text, external] = ERRORS[code] || ERRORS[4];
+    resumeAt = v.currentTime || 0;
+    $('errTitle').textContent = title;
+    $('errText').textContent = text;
+    $('extBtn').hidden = !external;
+    setBusy(false);
+    player.classList.add('failed');
+    player.classList.remove('idle');
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    send({ type: 'error', code });
+  }
+  const clearError = () => player.classList.remove('failed');
+
+  v.addEventListener('error', () => {
+    const e = v.error;
+    if (!e || e.code === 1 || !v.getAttribute('src')) return;   // 1 — отмена загрузки, не ошибка
+    showError(e.code);
+  });
+  function destroyHls() {
+    if (hlsPlayer) {
+      hlsPlayer.destroy();
+      hlsPlayer = null;
+    }
+    qualityMenu.innerHTML = '';
+    qualityBtn.hidden = true;
+  }
+
+  function startFallback(at = 0) {
+    destroyHls();
+    if (!src) return;
+    v.src = src;
+    v.load();
+    if (at > 0) {
+      v.addEventListener('loadedmetadata', () => {
+        try { v.currentTime = at; } catch (_) {}
+      }, { once: true });
+    }
+    play();
+  }
+
+  function buildQualityMenu() {
+    qualityMenu.innerHTML = '';
+
+    const addOption = (label, level, selected) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.classList.toggle('on', selected);
+      button.addEventListener('click', () => {
+        if (!hlsPlayer) return;
+        hlsPlayer.currentLevel = level;
+        qualityBtn.textContent = label;
+        [...qualityMenu.children].forEach(item => item.classList.toggle('on', item === button));
+        closeMenu();
+      });
+      qualityMenu.appendChild(button);
+    };
+
+    addOption('Авто', -1, true);
+
+    const bestByHeight = new Map();
+    hlsPlayer.levels.forEach((level, index) => {
+      const previous = bestByHeight.get(level.height);
+      if (!previous || level.bitrate > previous.bitrate)
+        bestByHeight.set(level.height, { index, bitrate: level.bitrate });
+    });
+
+    [...bestByHeight.entries()].sort((a, b) => a[0] - b[0]).forEach(([height, item]) => {
+      addOption(`${height}p`, item.index, false);
+    });
+
+    qualityBtn.hidden = hlsPlayer.levels.length === 0;
+    qualityBtn.textContent = 'Авто';
+  }
+
+  function startHls(at = 0) {
+    if (!hlsSrc || !window.Hls || !Hls.isSupported())
+      return false;
+
+    destroyHls();
+    v.removeAttribute('src');
+    v.load();
+
+    hlsPlayer = new Hls({
+      enableWorker: true,
+      lowLatencyMode: false,
+      capLevelToPlayerSize: true,
+      maxBufferLength: 30,
+      backBufferLength: 60,
+      xhrSetup: xhr => {
+        if (hlsToken)
+          xhr.setRequestHeader('token', hlsToken);
+      }
+    });
+
+    hlsPlayer.on(Hls.Events.MANIFEST_PARSED, () => {
+      buildQualityMenu();
+      if (at > 0) {
+        try { v.currentTime = at; } catch (_) {}
+      }
+      play();
+    });
+
+    hlsPlayer.on(Hls.Events.ERROR, (event, data) => {
+      if (data.fatal) {
+        const position = v.currentTime || at;
+        startFallback(position);
+      }
+    });
+
+    hlsPlayer.loadSource(hlsSrc);
+    hlsPlayer.attachMedia(v);
+    return true;
+  }
+
+  $('retryBtn').addEventListener('click', () => {
+    if (!src) return;
+    const at = resumeAt;
+    clearError();
+    setBusy(true);
+    if (!startHls(at))
+      startFallback(at);
+  });
+  $('extBtn').addEventListener('click', () => send({ type: 'external' }));
+
+  /* ---------- События видео ---------- */
+  v.addEventListener('play', syncPlayState);
+  v.addEventListener('pause', syncPlayState);
+  v.addEventListener('ended', syncPlayState);
+  v.addEventListener('timeupdate', updateProgress);
+  v.addEventListener('durationchange', () => { updateProgress(); updateBuffered(); });
+  v.addEventListener('loadedmetadata', () => { updateProgress(); updateBuffered(); });
+  v.addEventListener('progress', updateBuffered);
+  v.addEventListener('seeked', updateBuffered);
+
+  /* ---------- Кнопки и мышь ---------- */
+  setIcon(backBtn, 'back10');
+  setIcon(fwdBtn, 'fwd10');
+  setIcon(fsBtn, 'fsEnter');
+  fsBtn.title = 'На весь экран (F)';
+  playBtn.addEventListener('click', toggle);
+  bigPlay.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+  backBtn.addEventListener('click', () => skip(-10));
+  fwdBtn.addEventListener('click', () => skip(10));
+  fsBtn.addEventListener('click', toggleFs);
+  v.addEventListener('click', toggle);
+  v.addEventListener('dblclick', toggleFs);
+  player.addEventListener('contextmenu', e => e.preventDefault());
+  player.addEventListener('wheel', e => {
+    e.preventDefault();
+    stepVolume(e.deltaY < 0 ? 0.05 : -0.05);
+  }, { passive: false });
+
+  /* ---------- Клавиатура (по физическим клавишам: работает и в русской раскладке) ---------- */
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const tag = e.target && e.target.tagName;
+    const onField = tag === 'INPUT';
+    const onButton = tag === 'BUTTON';
+    let handled = true;
+
+    switch (e.code) {
+      case 'Space':
+        // На кнопке или поле пробел обрабатывает сам браузер, иначе будет двойное переключение
+        if (onButton || onField) { handled = false; break; }
+        toggle(); break;
+      case 'KeyK': toggle(); break;
+      case 'ArrowLeft':  if (onField) { handled = false; break; } skip(-5); break;
+      case 'ArrowRight': if (onField) { handled = false; break; } skip(5); break;
+      case 'KeyJ': skip(-10); break;
+      case 'KeyL': skip(10); break;
+      case 'ArrowUp':   if (onField) { handled = false; break; } stepVolume(0.05); break;
+      case 'ArrowDown': if (onField) { handled = false; break; } stepVolume(-0.05); break;
+      case 'KeyM': toggleMute(); toast(v.muted ? 'Звук выключен' : 'Звук включён'); break;
+      case 'KeyF': toggleFs(); break;
+      case 'Home': if (v.duration > 0) v.currentTime = 0; break;
+      case 'End':  if (v.duration > 0) v.currentTime = Math.max(0, v.duration - 0.1); break;
+      case 'Escape': if (menuOpen) closeMenu(); else handled = false; break;
+      case 'Comma': case 'Period': {
+        if (!e.shiftKey) { handled = false; break; }
+        const i = RATES.indexOf(v.playbackRate);
+        const next = clamp((i < 0 ? 2 : i) + (e.code === 'Period' ? 1 : -1), 0, RATES.length - 1);
+        v.playbackRate = RATES[next];
+        toast('Скорость ' + fmtRate(v.playbackRate));
+        break;
+      }
+      default:
+        if (/^Digit[0-9]$/.test(e.code) && v.duration > 0) {
+          v.currentTime = v.duration * (+e.code.slice(5)) / 10;
+        } else handled = false;
+    }
+    if (handled) e.preventDefault();
+  });
+
+  /* ---------- Обмен с программой ---------- */
+  async function load(m) {
+    if (!m.src && !m.hlsSrc) return;
+    clearError();
+    destroyHls();
+    src = m.src;
+    hlsSrc = m.hlsSrc || '';
+    hlsToken = m.hlsToken || '';
+    resumeAt = 0;
+    titleEl.textContent = m.title || '';
+    v.poster = m.poster || '';
+    if (typeof m.volume === 'number') v.volume = clamp(m.volume, 0, 1);
+    v.muted = !!m.muted;
+    syncVolume();
+    setBusy(true);
+    await window.hlsLibraryReady;
+    if (!startHls()) {
+      if (src) startFallback();
+      else showError(4);
+    }
+  }
+
+  if (host) {
+    host.addEventListener('message', e => {
+      let m = e.data;
+      if (typeof m === 'string') { try { m = JSON.parse(m); } catch (_) { return; } }
+      if (m && m.type === 'load') load(m);
+    });
+  }
+
+  window.addEventListener('message', e => {
+    if (e.origin !== window.location.origin || !e.data) return;
+    if (e.data.type === 'museum-video-load') load(e.data);
+    if (e.data.type === 'museum-video-stop') {
+      destroyHls();
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+      src = '';
+      hlsSrc = '';
+      hlsToken = '';
+      setBusy(false);
+    }
+  });
+
+  /* ---------- Старт ---------- */
+  syncVolume();
+  syncPlayState();
+  updateProgress();
+  v.dispatchEvent(new Event('ratechange'));
+  send({ type: 'ready' });
+
+  // Для проверки страницы вне программы
+  window.__player = { load, toggle, v };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2145 @@
+@implements IDisposable
+@page "/"
+@page "/{PageName:nonfile}"
+@page "/{PageName}/{DetailId:int}"
+@inject WebSession Session
+@inject WebApiClient Api
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Museum Space</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-screen">
+        <section class="login-brand-panel">
+            <div class="login-brand-content">
+                <img class="login-museum-logo" src="images/museum-logo.png" alt="Логотип музея" />
+                <h1>Добро пожаловать</h1>
+                <h2>Музей "Память времён"</h2>
+                <p>Система управления экспонатами</p>
+            </div>
+        </section>
+        <section class="login-form-panel">
+            <div class="login-form">
+                <h2>Вход в музей</h2>
+                <div class="field">
+                    <label for="role">Тип пользователя</label>
+                    <select id="role" @bind="UserType">
+                        <option value="guest">Гость</option>
+                        <option value="admin">Администратор</option>
+                    </select>
+                </div>
+                @if (UserType == "admin")
+                {
+                    <div class="field">
+                        <label for="password">Пароль администратора</label>
+                        <input id="password" type="password" @bind="Password" @bind:event="oninput" @onkeydown="HandleLoginKey" placeholder="Введите пароль" />
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Error))
+                {
+                    <div class="alert error">@Error</div>
+                }
+                <button class="primary-button login-submit" @onclick="Login" disabled="@Busy">
+                    @(Busy ? "Подключение..." : "Войти")
+                </button>
+                @if (Busy) { <div class="login-loading"></div> }
+                <div class="login-foot">Веб-клиент · @Version</div>
+            </div>
+        </section>
+    </main>
+}
+else
+{
+    <div class="workspace">
+        <aside class="sidebar">
+            <div class="sidebar-museum-card">
+                <div class="sidebar-museum-icon">🏛</div>
+                <strong>Память времён</strong>
+                <span>Школьный музей</span>
+            </div>
+            <div class="sidebar-role">@(Session.IsAdmin ? "Администратор" : "Гость")</div>
+            <nav class="sidebar-navigation">
+                <button class='@NavClass("search")' @onclick='() => SelectPage("search")'><span>🔎</span> Поиск по музею</button>
+                <button class='@NavClass("overview")' @onclick='() => SelectPage("overview")'><span>🏠</span> О музее</button>
+                <button class='@NavClass("articles")' @onclick='() => SelectPage("articles")'><span>📰</span> Статьи</button>
+                <button class='@NavClass("exhibits")' @onclick='() => SelectPage("exhibits")'><span>🏺</span> Экспонаты</button>
+                <button class='@NavClass("departments")' @onclick='() => SelectPage("departments")'><span>🏢</span> Отделы</button>
+                <button class='@NavClass("images")' @onclick='() => SelectPage("images")'><span>🖼</span> Иллюстрации</button>
+                <button class='@NavClass("videos")' @onclick='() => SelectPage("videos")'><span>🎥</span> Видео</button>
+                <button class='@NavClass("settings")' @onclick='() => SelectPage("settings")'><span>⚙</span> Настройки</button>
+            </nav>
+            <div class="sidebar-bottom">
+                <div class="sidebar-status @(ServerConnected ? (DatabaseConnected ? "online" : "warning") : "offline")"><span class="status-dot"></span> @(ServerConnected ? (DatabaseConnected ? "Подключено к серверу" : "Сервер доступен · БД недоступна") : "Нет связи с сервером")</div>
+                <button class="logout-button" @onclick="Logout">Выйти</button>
+            </div>
+        </aside>
+
+        <main class="main-area">
+            <section class="page-content page-content-@CurrentPage">
+                @if (!string.IsNullOrWhiteSpace(SuccessMessage)) { <div class="alert success">@SuccessMessage</div> }
+                @if (CurrentPage == "overview")
+                {
+                    <div class="page-heading"><div><h1>Статистика</h1></div></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <div class="stats-grid">
+                        @foreach (var stat in Stats)
+                        {
+                            <article class="stat-card">
+                                <div class="stat-accent @StatAccentClass(stat.Label)"></div>
+                                <div class="stat-icon">@StatIcon(stat.Label)</div>
+                                <div class="stat-value">@stat.Value</div>
+                                <div class="stat-label">@StatDisplayLabel(stat.Label)</div>
+                            </article>
+                        }
+                    </div>
+                    <article class="panel welcome-panel"><div class="museum-description-heading"><h2>О музее</h2>@if (Session.IsAdmin) { <button class="secondary-button museum-description-edit-button" title="Редактировать описание" aria-label="Редактировать описание" @onclick="() => IsEditingMuseumDescription = !IsEditingMuseumDescription">✏️</button> }</div>@if (IsEditingMuseumDescription && Session.IsAdmin) { <textarea class="museum-description-editor" rows="5" @bind="MuseumDescription"></textarea><div class="form-actions"><button class="primary-button" @onclick="SaveMuseumDescription" disabled="@Busy">Сохранить описание</button></div> } else { <p>@(string.IsNullOrWhiteSpace(MuseumDescription) ? "Управляйте коллекциями, изучайте материалы музея и находите нужные сведения с помощью общего поиска." : MuseumDescription)</p> }</article>
+                }
+                else if (CurrentPage == "search")
+                {
+                    <div class="page-heading"><div><h1>Поиск по музею</h1></div></div>
+                    <div class="search-panel suggestion-host"><input autocomplete="off" placeholder="Введите не менее двух символов..." @bind="Query" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleSearchKey" /><button class="primary-button" @onclick="Search" disabled="@Busy">Найти</button>@if (Suggestions.Any(x => !string.IsNullOrWhiteSpace(Query) && x.Contains(Query, StringComparison.OrdinalIgnoreCase))) { <div class="suggestion-list">@foreach (var suggestion in Suggestions.Where(x => !string.IsNullOrWhiteSpace(Query) && x.Contains(Query, StringComparison.OrdinalIgnoreCase)).Take(8)) { <button type="button" class="suggestion-item" @onmousedown:preventDefault="true" @onclick="() => SelectSearchSuggestion(suggestion)">@suggestion</button> }</div> }</div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    @if (SearchResults.Count > 0)
+                    {
+                        <div class="results-list search-results-grid">
+                            @foreach (var item in SearchResults)
+                            {
+                                <article class="catalog-row search-result-card search-result-@item.Type"><button class="catalog-card-open search-result-open" @onclick="() => OpenSearchResult(item)">@if (item.Type == "article") { <div class="catalog-card-file">@item.FileType.ToUpperInvariant()</div><div class="catalog-main"><strong>@item.Title</strong></div> } else { <div class="search-result-media">@if (!string.IsNullOrWhiteSpace(item.Thumbnail)) { <img src="@item.Thumbnail" alt="" loading="lazy" /> } else { <span>@TypeLabel(item.Type)</span> }@if (item.Type == "video") { <span class="search-result-video-label">Видео</span> }</div><div class="catalog-main"><strong>@item.Title</strong></div> }</button></article>
+                            }
+                        </div>
+                    }
+                    else if (HasSearched) { <div class="empty-state">Ничего не найдено.</div> }
+                }
+                else if (IsCatalogPage)
+                {
+                    <div class="catalog-header">
+                        <h1>@PageTitleText</h1>
+                        <div class="catalog-header-controls">
+                            <div class="catalog-search-host"><input class="catalog-search" autocomplete="off" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />@if (Suggestions.Any(x => !string.IsNullOrWhiteSpace(CatalogQuery) && x.Contains(CatalogQuery, StringComparison.OrdinalIgnoreCase))) { <div class="suggestion-list catalog-suggestion-list">@foreach (var suggestion in Suggestions.Where(x => !string.IsNullOrWhiteSpace(CatalogQuery) && x.Contains(CatalogQuery, StringComparison.OrdinalIgnoreCase)).Take(8)) { <button type="button" class="suggestion-item" @onmousedown:preventDefault="true" @onclick="() => SelectCatalogSuggestion(suggestion)">@suggestion</button> }</div> }</div>
+                            <button class="catalog-search-button" @onclick="SearchCatalog" disabled="@string.IsNullOrWhiteSpace(CatalogQuery)">Найти</button>
+                            @if (CatalogDepartmentFilter.HasValue) { <button class="catalog-plain-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }
+                            @if (Session.IsAdmin) { <button class="catalog-add-button" @onclick="OpenCreateForm">Добавить @(CurrentPage == "articles" ? "статью" : CurrentPage == "exhibits" ? "экспонат" : CurrentPage == "departments" ? "отдел" : CurrentPage == "images" ? "изображение" : "видео")</button> }
+                            <button class="catalog-plain-button" @onclick="() => LoadCatalog()">Обновить</button>
+                        </div>
+                    </div>
+                    <div class="catalog-count">@(CatalogDepartmentFilter.HasValue ? $"Отдел: {CatalogDepartmentFilterName} · " : "")Записей: <strong>@TotalCount</strong></div>
+                    @if (ShowCreateForm && Session.IsAdmin)
+                    {
+                        <article class="panel create-panel">
+                            <h2>@(IsEditing ? "Редактирование записи" : "Новая запись: " + PageTitleText.ToLowerInvariant())</h2>
+                            <div class="create-grid">
+                                <div class="field"><label>Название</label><input @bind="NewTitle" placeholder="Название записи" /></div>
+                                @if (CurrentPage != "departments")
+                                {
+                                    <div class="field"><label>Отдел</label><select @bind="NewDepartmentId"><option value="">Выберите отдел</option>@foreach (var department in DepartmentOptions) { <option value="@department.Id">@department.Name</option> }</select></div>
+                                }
+                                @if (CurrentPage == "articles")
+                                {
+                                    <div class="field"><label>Связанный экспонат (необязательно)</label><select @bind="NewExhibitId"><option value="">Не связывать с экспонатом</option>@foreach (var exhibit in ExhibitOptions) { <option value="@exhibit.Id">@exhibit.Name</option> }</select></div>
+                                }
+                                @if (CurrentPage is "exhibits" or "departments" or "images" or "videos")
+                                {
+                                    <div class="field wide"><label>Описание</label><textarea @bind="NewDescription" rows="3"></textarea></div>
+                                }
+                                @if (CurrentPage == "exhibits")
+                                {
+                                    <div class="field"><label>Материалы</label><input @bind="NewMaterials" /></div>
+                                    <label class="check-field"><input type="checkbox" @bind="NewIsPermanent" /> Постоянная экспозиция</label>
+                                }
+                                <div class="field wide"><label>@(CurrentPage == "articles" || CurrentPage is "images" or "videos" ? "Файл" : "Изображение (необязательно для отдела)")</label><InputFile accept="@FileAccept" OnChange="OnFileSelected" /></div>
+                                @if (!string.IsNullOrWhiteSpace(NewFilePreviewUrl)) { <div class="field wide"><img class="edit-image-preview" src="@NewFilePreviewUrl" alt="Предпросмотр изображения" /></div> }
+                            </div>
+                            @if (!string.IsNullOrEmpty(CreateError)) { <div class="alert error">@CreateError</div> }
+                            @if (Busy && CurrentPage == "videos" && SelectedFile != null)
+                            {
+                                <div class="upload-progress">
+                                    <div class="upload-progress-heading"><span>Загрузка видео на сервер...</span><strong>@UploadProgress.ToString("0")%</strong></div>
+                                    <div class="upload-progress-track"><div class="upload-progress-fill" style="@UploadProgressStyle"></div></div>
+                                </div>
+                            }
+                            <div class="form-actions"><button class="secondary-button" @onclick="CloseCreateForm">Отмена</button><button class="primary-button" @onclick="CreateCatalogItem" disabled="@Busy">Сохранить</button></div>
+                        </article>
+                    }
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    @if (Busy) { <div class="empty-state">Загрузка данных...</div> }
+                    else if (CatalogItems.Count == 0) { <div class="empty-state">В этом разделе пока нет записей.</div> }
+                    else
+                    {
+                        @foreach (var group in CatalogGroups)
+                        {
+                            @if (!string.IsNullOrWhiteSpace(group.Name)) { <h3 class="catalog-group-title">@group.Name</h3> }
+                            <div class="catalog-list catalog-list-@CurrentPage">
+                                @foreach (var item in group.Items)
+                                {
+                                    <article class="catalog-row">
+                                        <button class="catalog-card-open" @onclick="() => OpenCatalogItem(item)">
+                                            @if (CurrentPage == "videos")
+                                            {
+                                                <div class="catalog-card-image"><video class="catalog-thumbnail catalog-video-preview" data-video-id="@item.Id" data-processing="@item.IsProcessing.ToString().ToLowerInvariant()" poster="@item.Thumbnail" muted playsinline preload="none"></video></div>
+                                            }
+                                            else if (!string.IsNullOrWhiteSpace(item.Thumbnail))
+                                            {
+                                                <div class="catalog-card-image"><img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /></div>
+                                            }
+                                            else if (CurrentPage == "articles")
+                                            {
+                                                <div class="catalog-card-file">@item.Kind</div>
+                                            }
+                                            <div class="catalog-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div>
+                                            @if (!string.IsNullOrWhiteSpace(item.Description)) { <div class="catalog-description">@item.Description</div> }
+                                        </button>
+                                        <div class="catalog-card-actions">
+                                            @if (CurrentPage == "exhibits") { <button class="secondary-button" @onclick="() => DownloadExhibitReport(item.Id)">PDF</button> }
+                                            
+                                            @if (Session.IsAdmin && item.Id > 0)
+                                            {
+                                                @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" title="Редактировать" @onclick="() => EditCatalogItem(item.Id)">✎</button> }
+                                                <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">×</button>
+                                            }
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+                        }
+                    }
+                    @if (SelectedDetailId > 0)
+                    {
+                        <div class="detail-backdrop">
+                            <article class="detail-card detail-card-@SelectedDetailType">
+                                <div class="detail-header"><div><div class="eyebrow">@(SelectedDetailType == "exhibits" ? "ЭКСПОНАТ" : "ПРОСМОТР ЗАПИСИ")</div><h2>@SelectedDetailTitle</h2>@if (SelectedDetailType == "exhibits") { <div class="exhibit-department-label">@SelectedDetailMeta</div> } @if (SelectedDetailType is "images" or "videos") { <div class="detail-meta-header">@SelectedDetailMeta</div> }</div><div class="detail-header-actions">@if (SelectedDetailType == "exhibits") { <button class="primary-button" @onclick="() => DownloadExhibitReport(SelectedDetailId)">Скачать</button>@if (Session.IsAdmin) { <button class="secondary-button" @onclick="() => EditCatalogItem(SelectedDetailId)">Редактировать</button><button class="danger-button" @onclick="() => DeleteCatalogItem(SelectedDetailId)">Удалить</button> } } @if (SelectedDetailType == "articles") { <button class="primary-button" @onclick="() => DownloadDocument(SelectedDetailId)">Скачать</button> } @if (SelectedDetailType is "images" or "videos") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать</button> }<button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div></div>
+                                @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert error">@Error</div> }
+                                @if (!string.IsNullOrEmpty(SelectedImageDataUrl) && SelectedDetailType != "videos") { <div class="detail-image-wrap"><img @ref="DetailImageFrame" class="detail-image" style="transform:scale(@DetailImageScale)" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /><div class="image-zoom-controls"><button class="secondary-button" @onclick="() => ZoomDetailImage(-0.2)">−</button><span>@Math.Round(DetailImageScale * 100)%</span><button class="secondary-button" @onclick="() => ZoomDetailImage(0.2)">+</button><button class="secondary-button" @onclick="ToggleDetailFullscreen">⛶</button></div></div> }
+                                @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta) && SelectedDetailType is not ("exhibits" or "images" or "videos")) { <div class="detail-meta">@SelectedDetailMeta</div> }
+                                @if (SelectedDetailType == "departments")
+                                {
+                                    <div class="department-content">
+                                        <h3>Содержимое отдела</h3>
+                                        <div class="department-section">
+                                            <strong>Экспонаты · @DepartmentExhibitCount</strong>
+                                            <button class="department-entry" disabled="@(DepartmentExhibitCount == 0)" @onclick='() => OpenDepartmentSection("exhibits")'>Открыть экспонаты отдела</button>
+                                        </div>
+                                        <div class="department-section">
+                                            <strong>Статьи · @DepartmentDocumentCount</strong>
+                                            <button class="department-entry" disabled="@(DepartmentDocumentCount == 0)" @onclick='() => OpenDepartmentSection("articles")'>Открыть статьи отдела</button>
+                                        </div>
+                                        <div class="department-section">
+                                            <strong>Изображения · @DepartmentImageCount</strong>
+                                            <button class="department-entry" disabled="@(DepartmentImageCount == 0)" @onclick='() => OpenDepartmentSection("images")'>Открыть изображения отдела</button>
+                                        </div>
+                                        <div class="department-section">
+                                            <strong>Видео · @DepartmentVideoCount</strong>
+                                            <button class="department-entry" disabled="@(DepartmentVideoCount == 0)" @onclick='() => OpenDepartmentSection("videos")'>Открыть видео отдела</button>
+                                        </div>
+                                    </div>
+                                }
+                                @if (SelectedDetailFileType is "ppt" or "pptx") { <div class="presentation-viewer"><iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации" allowfullscreen></iframe><button class="secondary-button presentation-fullscreen" @onclick="ToggleDetailFullscreen">⛶ Во весь экран</button></div> }
+                                @if (!string.IsNullOrWhiteSpace(SelectedDocumentDataUrl)) { <iframe class="document-preview" src="@SelectedDocumentDataUrl" title="Просмотр PDF"></iframe> }
+                                @if (SelectedDetailType == "videos" && !SelectedVideoProcessing)
+                                {
+                                    <iframe @ref="VideoPlayerFrame" class="video-player-frame" src="player.html" title="Видеоплеер" allow="autoplay; fullscreen" allowfullscreen></iframe>
+                                    <div id="video-playback-status" class="video-status" role="status">@SelectedVideoError</div>
+                                }
+                                @if (SelectedDetailType == "videos" && SelectedVideoProcessing)
+                                {
+                                    <div class="alert">Видео обрабатывается сервером. Статус обновляется автоматически.</div>
+                                    <button class="secondary-button" @onclick="RefreshVideoProcessingStatus">Проверить ещё раз</button>
+                                }
+                                @if (SelectedIsMarkdown && !string.IsNullOrWhiteSpace(SelectedMarkdownHtml.Value)) { <div class="markdown-preview">@SelectedMarkdownHtml</div> }
+                                else if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { @if (SelectedDetailType == "exhibits") { <section class="detail-description"><h3>Описание</h3><p>@SelectedDetailDescription</p></section> } else { <p class="detail-description">@SelectedDetailDescription</p> } }
+                                @if (SelectedDetailType == "exhibits") { <div class="exhibit-attributes">@if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы</strong><span>@SelectedDetailMaterials</span></div> } @if (!string.IsNullOrWhiteSpace(SelectedDetailStorageType)) { <div class="detail-storage-type"><strong>Тип хранения</strong><span>@SelectedDetailStorageType</span></div> }</div> } else if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
+
+                            </article>
+                        </div>
+                    }
+                    @if (TotalPages > 1)
+                    {
+                        <div class="pagination"><button class="secondary-button" disabled="@(CatalogPage <= 1 || Busy)" @onclick="() => ChangeCatalogPage(-1)">Назад</button><span>Страница @CatalogPage из @TotalPages</span><button class="secondary-button" disabled="@(CatalogPage >= TotalPages || Busy)" @onclick="() => ChangeCatalogPage(1)">Далее</button></div>
+                    }
+                }
+                else if (CurrentPage == "reports")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">ОТЧЁТНОСТЬ</div><h1>PDF-отчёты</h1><p class="muted">Формирование документов на сервере Museum Space.</p></div></div>
+                    <div class="report-grid">
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("exhibits")'><strong>Экспонаты</strong><span>Карточки музейных предметов</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("documents")'><strong>Статьи и документы</strong><span>Список материалов каталога</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("images")'><strong>Изображения</strong><span>Галерея изображений</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("videos")'><strong>Видео</strong><span>Каталог видеоматериалов</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("statistics")'><strong>Статистика музея</strong><span>Сводные показатели и отделы</span></button>
+                        <button class="report-card" disabled="@Busy" @onclick='() => SelectReport("logs")'><strong>Журнал действий</strong><span>История действий пользователей</span></button>
+                        <button class="report-card featured" disabled="@Busy" @onclick='() => SelectReport("combined")'><strong>Сводный отчёт</strong><span>Выберите разделы для одного PDF</span></button>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(SelectedReportKind))
+                    {
+                        <article class="panel report-options">
+                            <div class="report-options-heading"><div><div class="eyebrow">ПАРАМЕТРЫ ОТЧЁТА</div><h2>@SelectedReportTitle</h2></div><button class="secondary-button" @onclick="CloseReportOptions">Закрыть</button></div>
+                            @if (SelectedReportKind is "exhibits" or "documents" or "images" or "videos" or "logs" or "combined")
+                            {
+                                <div class="field"><label>Максимальное количество записей (пусто — без ограничения)</label><input type="number" min="1" @bind="CurrentReportLimitText" placeholder="Все записи" /></div>
+                            }
+                            @if (SelectedReportKind == "exhibits") { <label class="check-field"><input type="checkbox" @bind="ExhibitsCompact" /> Компактное оформление</label><label class="check-field"><input type="checkbox" @bind="ExhibitsIncludeImages" /> Включать изображения экспонатов</label> }
+                            @if (SelectedReportKind == "documents") { <label class="check-field"><input type="checkbox" @bind="DocumentsCompact" /> Компактное оформление</label> }
+                            @if (SelectedReportKind == "images") { <label class="check-field"><input type="checkbox" @bind="ImagesCompact" /> Компактное оформление</label><label class="check-field"><input type="checkbox" @bind="ImagesIncludeImages" /> Включать изображения</label> }
+                            @if (SelectedReportKind == "videos") { <label class="check-field"><input type="checkbox" @bind="VideosCompact" /> Компактное оформление</label> }
+                            @if (SelectedReportKind == "combined") { <label class="check-field"><input type="checkbox" @bind="CombinedCompact" /> Компактное оформление</label> }
+                            @if (ReportTotalCount.HasValue) { <div class="detail-meta">Всего записей: <strong>@ReportTotalCount.Value.ToString("N0")</strong></div> }
+                            @if (SelectedReportKind == "statistics" || (SelectedReportKind == "combined" && CombinedIncludeStatistics))
+                            {
+                                <div class="report-check-grid">
+                                    @if (SelectedReportKind == "combined")
+                                    {
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeExhibits" /> Раздел «Экспонаты»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeDocuments" /> Раздел «Статьи и документы»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeImagesSection" /> Раздел «Изображения»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeVideos" /> Раздел «Видео»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeStatistics" /> Раздел «Статистика»</label>
+                                        <label class="check-field"><input type="checkbox" @bind="CombinedIncludeLogs" /> Раздел «Журнал действий»</label>
+                                        @if (CombinedIncludeImagesSection) { <label class="check-field"><input type="checkbox" @bind="CombinedIncludeThumbnails" /> Миниатюры изображений</label> }
+                                        @if (CombinedIncludeExhibits) { <label class="check-field"><input type="checkbox" @bind="CombinedIncludeExhibitImages" /> Изображения экспонатов</label> }
+                                    }
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeDepartments" /> Учитывать отделы</label>
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeExhibits" /> Учитывать экспонаты</label>
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeDocuments" /> Учитывать документы</label>
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeMediaFiles" /> Учитывать медиафайлы</label>
+                                    <label class="check-field"><input type="checkbox" @bind="StatIncludeExhibitBreakdown" /> Детализация экспонатов по отделам</label>
+                                </div>
+                            }
+                            @if (Busy) { <div class="alert">Формирование PDF…</div> }
+                            <div class="form-actions"><button class="primary-button" @onclick="() => GenerateReport(SelectedReportKind)" disabled="@Busy">Сформировать PDF</button></div>
+                        </article>
+                    }
+                    @if (Busy) { <div class="alert">Формирование PDF. Пожалуйста, подождите...</div> }
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    @if (!string.IsNullOrWhiteSpace(ReportPdfUrl))
+                    {
+                        <article class="panel report-preview-panel">
+                            <div class="page-heading"><div><div class="eyebrow">ПРЕДПРОСМОТР</div><h2>PDF-отчёт</h2><p class="muted">@ReportPdfName</p></div>
+                                <div class="toolbar-actions"><button class="primary-button compact" @onclick="DownloadReportPdf">Скачать PDF</button><button class="secondary-button" @onclick="CloseReportPreview">Закрыть</button></div>
+                            </div>
+                            <iframe class="document-preview" src="@ReportPdfUrl" title="Предпросмотр PDF-отчёта"></iframe>
+                        </article>
+                    }
+                }
+                else if (CurrentPage == "backups")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">ЗАЩИТА ДАННЫХ</div><h1>Резервные копии</h1><p class="muted">Создание, скачивание, удаление и восстановление резервных копий.</p></div><div class="toolbar-actions"><button class="secondary-button" @onclick="() => CreateBackup(false)" disabled="@Busy">Полная копия</button><button class="primary-button compact" @onclick="() => CreateBackup(true)" disabled="@Busy">Дифференциальная</button></div></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <label class="check-field restore-media-option"><input type="checkbox" @bind="RestoreMedia" /> Восстанавливать медиафайлы вместе с базой данных</label>
+                    @if (Busy) { <div class="empty-state">Выполняется операция...</div> }
+                    <div class="backup-list">
+                        @foreach (var backup in Backups)
+                        {
+                            <article class="backup-row"><div class="backup-icon">▣</div><div class="backup-main"><strong>@backup.BaseName</strong><span>@(backup.BackupType == "Full" ? "Полная копия" : "Дифференциальная копия") · @backup.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span></div><div class="backup-files"><span>@(backup.HasDatabaseBackup ? $"База данных · {FormatSize(backup.DatabaseSizeBytes)}" : "База данных —")</span><span>@(backup.HasMediaArchive ? $"Медиа · {FormatSize(backup.MediaSizeBytes ?? 0)}" : "Медиа —")</span></div><div class="backup-actions"><button class="secondary-button" @onclick="() => DownloadBackup(backup.BaseName, false)">БД</button><button class="secondary-button" disabled="@(!backup.HasMediaArchive)" @onclick="() => DownloadBackup(backup.BaseName, true)">Медиа</button><button class="secondary-button" @onclick="() => RestoreBackup(backup.BaseName)">Восстановить</button><button class="danger-button" @onclick="() => DeleteBackup(backup.BaseName)">Удалить</button></div></article>
+                        }
+                        @if (Backups.Count == 0 && !Busy) { <div class="empty-state">Резервных копий пока нет.</div> }
+                    </div>
+                }
+                else if (CurrentPage == "logs")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">АДМИНИСТРИРОВАНИЕ</div><h1>Журнал действий</h1><p class="muted">История операций пользователей в системе.</p></div><button class="secondary-button" @onclick="LoadLogs">Обновить</button></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    <div class="log-list">
+                        @foreach (var entry in Logs)
+                        {
+                            <article class="log-row"><span class="log-date">@entry.Timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</span><span class="log-user">@entry.UserType</span><strong>@entry.Action</strong><span class="log-entity">@entry.EntityType @entry.EntityName</span></article>
+                        }
+                        @if (Logs.Count == 0) { <div class="empty-state">Записей в журнале нет.</div> }
+                    </div>
+                }
+                else if (CurrentPage == "settings")
+                {
+                    <div class="page-heading"><div><div class="eyebrow">КОНФИГУРАЦИЯ</div><h1>Настройки</h1><p class="muted">Параметры музея, пароль администратора и расписание резервного копирования.</p></div></div>
+                    @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
+                    @if (string.IsNullOrWhiteSpace(SelectedSettingsSection))
+                    {
+                        <div class="settings-menu">
+                            <button class="settings-menu-card" @onclick="FocusSystemSettings"><strong>🖥 Информация о системе</strong><span>Версии клиента и сервера</span></button>
+                            <button class="settings-menu-card" @onclick="OpenGuide"><strong>📖 Руководство пользователя</strong><span>Открыть инструкцию для чтения</span></button>
+                            @if (Session.IsAdmin)
+                            {
+                                <button class="settings-menu-card" @onclick="FocusPasswordSettings"><strong>🔒 Смена пароля</strong><span>Изменить пароль администратора</span></button>
+                                <button class="settings-menu-card" @onclick='() => SelectPage("logs")'><strong>📜 Журнал действий</strong><span>История изменений в системе</span></button>
+                                <button class="settings-menu-card" @onclick="FocusBackupSettings"><strong>💾 Резервное копирование</strong><span>Настройка расписания и управление копиями</span></button>
+                                <button class="settings-menu-card" @onclick='() => SelectPage("reports")'><strong>📊 Отчёты</strong><span>Формирование PDF-отчётов</span></button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <button class="secondary-button settings-back-button" @onclick="BackToSettingsMenu">← Назад</button>
+                        @if (SelectedSettingsSection == "system")
+                        {
+                            <article class="panel settings-panel"><h2>🖥 Информация о системе</h2><p>Версия сервера: <strong>@Version</strong></p></article>
+                        }
+                        @if (SelectedSettingsSection == "guide" && ShowGuideViewer && !string.IsNullOrWhiteSpace(GuidePdfUrl))
+                        {
+                            <article class="panel guide-viewer"><div class="guide-viewer-header"><strong>Руководство пользователя</strong></div><iframe src="@GuidePdfUrl" title="Руководство пользователя"></iframe><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать PDF</button></div></article>
+                        }
+                        @if (SelectedSettingsSection == "password" && Session.IsAdmin)
+                        {
+                            <article id="settings-password-panel" class="panel settings-panel"><h2>🔒 Смена пароля администратора</h2><div class="settings-grid"><div class="field"><label>Текущий пароль</label><input type="password" @bind="OldPassword" /></div><div class="field"><label>Новый пароль (не менее 6 символов)</label><input type="password" @bind="NewPassword" /></div><div class="field"><label>Повторите новый пароль</label><input type="password" @bind="ConfirmNewPassword" /></div></div><div class="form-actions"><button class="primary-button" @onclick="ChangePassword" disabled="@Busy">Изменить пароль</button></div></article>
+                        }
+                        @if (SelectedSettingsSection == "backup" && Session.IsAdmin)
+                        {
+                            <article id="settings-backup-panel" class="panel settings-panel"><h2>💾 Расписание резервного копирования</h2><div class="settings-grid"><div class="field"><label>День полной копии (0 — воскресенье)</label><input type="number" min="0" max="6" @bind="BackupDay" /></div><div class="field"><label>Время полной копии</label><input type="time" @bind="BackupFullTime" /></div><div class="field"><label>Время дифференциальной копии</label><input type="time" @bind="BackupDifferentialTime" /></div><div class="field"><label>Хранить (дней)</label><input type="number" min="1" @bind="BackupRetentionDays" /></div></div><div class="form-actions"><button class="primary-button" @onclick="SaveBackupSettings" disabled="@Busy">Сохранить расписание</button><button class="secondary-button" @onclick='() => SelectPage("backups")'>Управление резервными копиями</button></div></article>
+                        }
+                    }
+                }
+            </section>
+        </main>
+    </div>
+}
+
+@code {
+    [Parameter] public string? PageName { get; set; }
+    [Parameter] public int? DetailId { get; set; }
+    private double DetailImageScale = 1;
+    private string GuidePdfUrl = "";
+    private bool ShowGuideViewer;
+    private string SelectedSettingsSection = "";
+    private bool IsEditingMuseumDescription;
+    private string UserType = "guest";
+    private string Password = "";
+    private string Error = "";
+    private string SuccessMessage = "";
+    private string Query = "";
+    private string SearchTypeFilter = "";
+    private string CatalogQuery = "";
+    private bool Busy;
+    private double UploadProgress;
+    private string UploadProgressStyle => $"width:{UploadProgress:0.##}%";
+    private bool HasSearched;
+    private int CatalogPage = 1;
+    private int _catalogLoadVersion;
+    private int _detailLoadVersion;
+    private int _searchRequestVersion;
+    private int _reportCountRequestVersion;
+    private int TotalPages = 1;
+    private int TotalCount;
+    private List<CatalogItem> CatalogItems = new();
+    private IEnumerable<CatalogGroup> CatalogGroups =>
+        CurrentPage == "departments"
+            ? new[] { new CatalogGroup("", CatalogItems) }
+            : CatalogItems
+                .GroupBy(item => string.IsNullOrWhiteSpace(item.DepartmentName) ? "Без отдела" : item.DepartmentName)
+                .OrderBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase)
+                .Select(group => new CatalogGroup(group.Key, group.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ToList()));
+    private bool ShowCreateForm;
+    private bool IsEditing;
+    private int EditingId;
+    private string CreateError = "";
+    private string NewTitle = "";
+    private string NewDescription = "";
+    private string NewMaterials = "";
+    private string NewDepartmentId = "";
+    private bool NewIsPermanent = true;
+    private IBrowserFile? SelectedFile;
+    private string NewFilePreviewUrl = "";
+    private List<DepartmentOption> DepartmentOptions = new();
+    private List<DepartmentOption> ExhibitOptions = new();
+    private string NewExhibitId = "";
+    private bool IsCatalogPage => CurrentPage is "articles" or "exhibits" or "departments" or "images" or "videos";
+    private string CurrentPage = "overview";
+    private string Version = "1.1";
+    private bool ServerConnected;
+    private bool DatabaseConnected;
+    private List<StatItem> Stats = new();
+    private List<SearchItem> SearchResults = new();
+    private List<string> Suggestions = new();
+    private List<BackupItem> Backups = new();
+    private bool RestoreMedia = true;
+    private List<LogItem> Logs = new();
+    private int DepartmentExhibitCount;
+    private int DepartmentDocumentCount;
+    private int DepartmentImageCount;
+    private int DepartmentVideoCount;
+    private int? CatalogDepartmentFilter;
+    private string CatalogDepartmentFilterName = "";
+    private int SelectedDetailId;
+    private string SelectedDetailType = "";
+    private string SelectedDetailTitle = "";
+    private string SelectedDetailDescription = "";
+    private string SelectedDetailMaterials = "";
+    private string SelectedDetailMeta = "";
+    private string SelectedDetailStorageType = "";
+    private string SelectedImageDataUrl = "";
+    private string SelectedDetailFileType = "";
+    private bool SelectedIsMarkdown;
+    private MarkupString SelectedMarkdownHtml;
+    private string SelectedDocumentDataUrl = "";
+    private string? PendingPresentationEndpoint;
+    private ElementReference PresentationFrame;
+    private ElementReference VideoPlayerFrame;
+    private ElementReference DetailImageFrame;
+    private int PendingVideoId;
+    private bool SelectedVideoProcessing;
+    private string SelectedVideoError = "";
+    private CancellationTokenSource? _videoPollingCts;
+    private string MuseumDescription = "";
+    private string OldPassword = "";
+    private string NewPassword = "";
+    private string ConfirmNewPassword = "";
+    private int BackupDay;
+    private TimeOnly BackupFullTime = new(3, 0);
+    private TimeOnly BackupDifferentialTime = new(3, 0);
+    private int BackupRetentionDays = 30;
+    private string SelectedReportKind = "";
+    private string ReportPdfUrl = "";
+    private string ReportPdfName = "";
+    private string ExhibitsLimitText = "";
+    private string DocumentsLimitText = "";
+    private string ImagesLimitText = "";
+    private string VideosLimitText = "";
+    private string LogsLimitText = "";
+    private string CombinedLimitText = "";
+    private string CurrentReportLimitText
+    {
+        get => SelectedReportKind switch
+        {
+            "exhibits" => ExhibitsLimitText,
+            "documents" => DocumentsLimitText,
+            "images" => ImagesLimitText,
+            "videos" => VideosLimitText,
+            "logs" => LogsLimitText,
+            "combined" => CombinedLimitText,
+            _ => ""
+        };
+        set
+        {
+            switch (SelectedReportKind)
+            {
+                case "exhibits": ExhibitsLimitText = value; break;
+                case "documents": DocumentsLimitText = value; break;
+                case "images": ImagesLimitText = value; break;
+                case "videos": VideosLimitText = value; break;
+                case "logs": LogsLimitText = value; break;
+                case "combined": CombinedLimitText = value; break;
+            }
+        }
+    }
+    private bool ExhibitsCompact = true;
+    private bool DocumentsCompact = true;
+    private bool ImagesCompact = true;
+    private bool VideosCompact = true;
+    private bool ExhibitsIncludeImages;
+    private bool ImagesIncludeImages = true;
+    private bool CombinedCompact = true;
+    private int? ReportTotalCount;
+    private bool CombinedIncludeExhibits = true;
+    private bool CombinedIncludeDocuments = true;
+    private bool CombinedIncludeImagesSection = true;
+    private bool CombinedIncludeVideos = true;
+    private bool CombinedIncludeStatistics = true;
+    private bool CombinedIncludeLogs = true;
+    private bool CombinedIncludeThumbnails = true;
+    private bool CombinedIncludeExhibitImages = true;
+    private bool StatIncludeDepartments = true;
+    private bool StatIncludeExhibits = true;
+    private bool StatIncludeDocuments = true;
+    private bool StatIncludeMediaFiles = true;
+    private bool StatIncludeExhibitBreakdown = true;
+    private string SelectedReportTitle => SelectedReportKind switch
+    {
+        "exhibits" => "Отчёт по экспонатам", "documents" => "Отчёт по статьям и документам",
+        "images" => "Отчёт по изображениям", "videos" => "Отчёт по видео",
+        "statistics" => "Статистика музея", "logs" => "Журнал действий",
+        "combined" => "Сводный отчёт", _ => "Отчёт"
+    };
+
+    private string FileAccept => CurrentPage switch
+    {
+        "articles" => ".pdf,.doc,.docx,.txt,.md,.ppt,.pptx",
+        "exhibits" or "departments" or "images" => ".png,.jpg,.jpeg,.gif",
+        "videos" => ".mp4,.mov,.avi",
+        _ => ""
+    };
+
+    private string PageTitleText => CurrentPage switch
+    {
+        "search" => "Поиск", "articles" => "Статьи", "exhibits" => "Экспонаты",
+        "departments" => "Отделы", "images" => "Изображения", "videos" => "Видео",
+        "reports" => "Отчёты", "backups" => "Резервные копии", "settings" => "Настройки", "logs" => "Журнал действий",
+        _ => "Обзор музея"
+    };
+
+    protected override Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        return Task.CompletedTask;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var routePage = PageName switch
+        {
+            "search" or "articles" or "exhibits" or "departments" or "images" or "videos" or "settings" or "logs" or "backups" or "reports" => PageName,
+            _ => "overview"
+        };
+        if (routePage != CurrentPage)
+            await SelectPage(routePage!, updateUrl: false);
+        await OpenRouteDetailIfNeeded();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (CurrentPage == "videos" && Session.IsAuthenticated)
+        {
+            try { await JS.InvokeVoidAsync("museumSpaceInitVideoHoverPreviews", Session.Token); }
+            catch { }
+        }
+
+        if (firstRender && !Session.IsAuthenticated)
+        {
+            try
+            {
+                var saved = await JS.InvokeAsync<SavedSession?>("museumSpaceSession.get");
+                if (saved != null && !string.IsNullOrWhiteSpace(saved.Token))
+                {
+                    Session.SignIn(saved.Token, saved.UserType);
+                    try
+                    {
+                        using var validation = await Api.GetJsonAsync("Session/validate");
+                        await LoadDashboard();
+                        await SelectPage(CurrentPage, updateUrl: false);
+                        await OpenRouteDetailIfNeeded();
+                        StateHasChanged();
+                    }
+                    catch
+                    {
+                        Session.SignOut();
+                        await JS.InvokeVoidAsync("museumSpaceSession.clear");
+                    }
+                }
+            }
+            catch { }
+        }
+
+        if (!string.IsNullOrWhiteSpace(PendingPresentationEndpoint))
+        {
+            var endpoint = PendingPresentationEndpoint;
+            PendingPresentationEndpoint = null;
+            try
+            {
+                await JS.InvokeVoidAsync("museumSpaceLoadPresentationFromApi", PresentationFrame, endpoint, Session.Token);
+            }
+            catch (Exception ex)
+            {
+                Error = "Не удалось открыть презентацию: " + ex.Message;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+
+        if (PendingVideoId > 0 && !string.IsNullOrWhiteSpace(Session.Token))
+        {
+            var id = PendingVideoId;
+            PendingVideoId = 0;
+            try
+            {
+                var playbackStatus = await JS.InvokeAsync<string>("museumSpaceLoadVideoPlayer", VideoPlayerFrame, id, Session.Token, SelectedDetailTitle, SelectedImageDataUrl);
+                if (playbackStatus == "missing") SelectedVideoError = "Не удалось загрузить HLS-проигрыватель. Проверьте подключение к интернету.";
+                else if (playbackStatus == "unsupported") SelectedVideoError = "Этот браузер не поддерживает воспроизведение HLS.";
+            }
+            catch (Exception ex) { SelectedVideoError = "Ошибка запуска видео: " + ex.Message; }
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task Login()
+    {
+        if (Busy) return;
+        Busy = true;
+        Error = "";
+        SuccessMessage = "";
+        try
+        {
+            var result = await JS.InvokeAsync<LoginResult>(
+                "museumSpaceLogin",
+                UserType,
+                UserType == "admin" ? Password : " ");
+            if (!result.Success)
+            {
+                Error = result.Message switch
+                {
+                    "ADMIN_AUTH_FAIL" => "Неверный пароль администратора.",
+                    "TOO_MANY_LOGIN_ATTEMPTS" => "Слишком много попыток. Попробуйте через 15 минут.",
+                    "DATABASE_UNAVAILABLE" => "База данных временно недоступна. Попробуйте позже.",
+                    "INVALID_USER_TYPE" => "Выбран неизвестный тип пользователя.",
+                    _ => result.Message
+                };
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(result.Token))
+            {
+                Error = "Сервер не вернул токен сессии.";
+                return;
+            }
+            Session.SignIn(result.Token, result.UserType ?? UserType);
+            Password = "";
+            await JS.InvokeVoidAsync("museumSpaceSession.set", Session.Token, Session.UserType);
+            CurrentPage = "overview";
+            SelectedSettingsSection = "";
+            ShowGuideViewer = false;
+            Navigation.NavigateTo("/");
+            await LoadDashboard();
+        }
+        catch (Exception ex) { Error = "Не удалось подключиться к серверу: " + ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task LoadDashboard()
+    {
+        ServerConnected = false;
+        DatabaseConnected = false;
+        try
+        {
+            using var version = await Api.GetJsonAsync("System/version");
+            ServerConnected = true;
+            if (version.RootElement.TryGetProperty("data", out var versionData) &&
+                versionData.TryGetProperty("version", out var versionValue))
+                Version = versionValue.GetString() ?? Version;
+        }
+        catch { }
+
+        var endpoints = new[] { ("Отделы", "Department/count", "структурных подразделений"), ("Статьи", "Document/count", "документов"), ("Экспонаты", "Exhibit/count", "предметов коллекции"), ("Медиафайлы", "MediaFile/count", "изображений и видео") };
+        var stats = new List<StatItem>();
+        foreach (var endpoint in endpoints)
+        {
+            try
+            {
+                using var json = await Api.GetJsonAsync(endpoint.Item2);
+                ServerConnected = true;
+                DatabaseConnected = true;
+                var count = json.RootElement.TryGetProperty("count", out var value) ? value.GetInt32().ToString("N0") : "—";
+                stats.Add(new StatItem(endpoint.Item1, count, endpoint.Item3));
+            }
+            catch { stats.Add(new StatItem(endpoint.Item1, "—", "нет данных")); }
+        }
+        Stats = stats;
+        try
+        {
+            using var museum = await Api.GetJsonAsync("MuseumInfo");
+            ServerConnected = true;
+            MuseumDescription = museum.RootElement.GetProperty("data").GetProperty("description").GetString() ?? "";
+        }
+        catch { }
+    }
+
+    private async Task LoadSuggestions()
+    {
+        if (Suggestions.Count > 0 || !Session.IsAuthenticated) return;
+        try
+        {
+            using var json = await Api.GetJsonAsync("Search/suggestions");
+            Suggestions = json.RootElement.GetProperty("data").EnumerateArray()
+                .Where(x => x.ValueKind == JsonValueKind.String)
+                .Select(x => x.GetString() ?? "")
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Take(200)
+                .ToList();
+        }
+        catch { }
+    }
+
+    private async Task OpenSearchResult(SearchItem item)
+    {
+        var page = item.Type switch
+        {
+            "article" => "articles",
+            "exhibit" => "exhibits",
+            "department" => "departments",
+            "image" => "images",
+            "video" => "videos",
+            _ => "search"
+        };
+        await SelectPage(page);
+        Query = item.Title;
+        await OpenCatalogItem(new CatalogItem(item.Id, item.Title, item.Subtitle, "", TypeLabel(item.Type), false));
+    }
+
+    private async Task SearchCatalog()
+    {
+        if (string.IsNullOrWhiteSpace(CatalogQuery)) return;
+        Query = CatalogQuery.Trim();
+        SearchTypeFilter = CurrentPage switch
+        {
+            "articles" => "article", "exhibits" => "exhibit", "departments" => "department",
+            "images" => "image", "videos" => "video", _ => ""
+        };
+        await SelectPage("search");
+        await Search();
+    }
+
+    private async Task LoadSearchThumbnailsAsync(int requestId)
+    {
+        using var semaphore = new SemaphoreSlim(4);
+        var searchItems = SearchResults.ToList();
+        var tasks = searchItems.Select(async item =>
+        {
+            var endpoint = item.Type switch
+            {
+                "exhibit" => $"Exhibit/thumbnail/{item.Id}",
+                "department" => $"Department/image/{item.Id}",
+                "image" or "video" => $"MediaFile/stream/{item.Id}?size=thumb",
+                _ => null
+            };
+            if (endpoint == null || item.Id <= 0) return;
+            await semaphore.WaitAsync();
+            try
+            {
+                var bytes = await Api.GetFileAsync(endpoint);
+                var thumbnail = $"data:{GetImageMime(bytes)};base64,{Convert.ToBase64String(bytes)}";
+                if (requestId == Volatile.Read(ref _searchRequestVersion) && CurrentPage == "search")
+                {
+                    var index = SearchResults.FindIndex(x => x.Id == item.Id && x.Type == item.Type);
+                    if (index >= 0) SearchResults[index] = item with { Thumbnail = thumbnail };
+                }
+            }
+            catch { }
+            finally { semaphore.Release(); }
+        });
+        await Task.WhenAll(tasks);
+    }
+
+    private async Task HandleCatalogSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SearchCatalog();
+    }
+
+    private async Task Search()
+    {
+        var requestId = Interlocked.Increment(ref _searchRequestVersion);
+        var requestedQuery = Query.Trim();
+        if (requestedQuery.Length < 2)
+        {
+            HasSearched = false;
+            SearchResults.Clear();
+            Error = "Введите не менее двух символов.";
+            return;
+        }
+
+        var requestedType = SearchTypeFilter;
+        Busy = true;
+        Error = "";
+        HasSearched = true;
+        try
+        {
+            var endpoint = "Search?q=" + Uri.EscapeDataString(requestedQuery);
+            if (!string.IsNullOrWhiteSpace(requestedType))
+                endpoint += "&type=" + Uri.EscapeDataString(requestedType);
+            using var json = await Api.GetJsonAsync(endpoint);
+            if (requestId != Volatile.Read(ref _searchRequestVersion) || CurrentPage != "search") return;
+            SearchResults = json.RootElement.GetProperty("data").EnumerateArray().Select(x => new SearchItem(
+                x.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "",
+                x.TryGetProperty("id", out var id) ? id.GetInt32() : 0,
+                x.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
+                x.TryGetProperty("subtitle", out var sub) ? sub.GetString() ?? "" : "",
+                x.TryGetProperty("fileType", out var fileType) ? fileType.GetString() ?? "" : "")).ToList();
+            await LoadSearchThumbnailsAsync(requestId);
+        }
+        catch (Exception ex)
+        {
+            if (requestId == Volatile.Read(ref _searchRequestVersion))
+            {
+                Error = ex.Message;
+                SearchResults.Clear();
+            }
+        }
+        finally
+        {
+            if (requestId == Volatile.Read(ref _searchRequestVersion))
+                Busy = false;
+        }
+    }
+
+    private async Task LoadCatalog()
+    {
+        if (!IsCatalogPage || !Session.IsAuthenticated) return;
+        var requestId = Interlocked.Increment(ref _catalogLoadVersion);
+        var requestedPage = CurrentPage;
+        var requestedCatalogPage = CatalogPage;
+        Busy = true;
+        Error = "";
+        try
+        {
+            var resource = requestedPage switch
+            {
+                "articles" => "Document",
+                "exhibits" => "Exhibit",
+                "departments" => "Department",
+                _ => "MediaFile"
+            };
+            var endpoint = $"{resource}?page={requestedCatalogPage}&pageSize=30";
+            if (requestedPage == "images") endpoint += "&mediaType=image";
+            if (requestedPage == "videos") endpoint += "&mediaType=video";
+            if (CatalogDepartmentFilter.HasValue)
+                endpoint += "&departmentId=" + CatalogDepartmentFilter.Value;
+
+            using var json = await Api.GetJsonAsync(endpoint);
+            if (requestId != Volatile.Read(ref _catalogLoadVersion)) return;
+            var root = json.RootElement;
+            var data = root.GetProperty("data");
+            CatalogItems = data.EnumerateArray().Select(x =>
+            {
+                var id = ReadInt(x, "documentId", "exhibitId", "departmentId", "mediaFileId");
+                var title = ReadString(x, "title", "name");
+                var departmentName = ReadString(x, "departmentName", "department");
+                var subtitle = string.IsNullOrWhiteSpace(departmentName)
+                    ? ReadString(x, "fileType", "mediaType")
+                    : departmentName;
+                var description = ReadString(x, "description", "materials");
+                var kind = requestedPage == "articles"
+                    ? ReadString(x, "fileType").Trim().TrimStart('.').ToUpperInvariant()
+                    : requestedPage switch { "exhibits" => "ЭКСПОНАТ", "departments" => "ОТДЕЛ", "images" => "ИЗОБРАЖЕНИЕ", "videos" => "ВИДЕО", _ => "" };
+                var isProcessing = x.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
+                return new CatalogItem(id, title, subtitle, description, kind, isProcessing, departmentName);
+            }).ToList();
+
+            TotalCount = root.TryGetProperty("totalCount", out var count) ? count.GetInt32() : CatalogItems.Count;
+            TotalPages = root.TryGetProperty("totalPages", out var pages) ? Math.Max(1, pages.GetInt32()) : 1;
+            if (requestedCatalogPage > TotalPages)
+            {
+                CatalogPage = TotalPages;
+                await LoadCatalog();
+                return;
+            }
+
+            await LoadCatalogThumbnailsAsync(requestId, requestedPage);
+        }
+        catch (Exception ex)
+        {
+            if (requestId == Volatile.Read(ref _catalogLoadVersion))
+            {
+                Error = ex.Message;
+                CatalogItems.Clear();
+            }
+        }
+        finally
+        {
+            if (requestId == Volatile.Read(ref _catalogLoadVersion))
+                Busy = false;
+        }
+    }
+
+    private async Task LoadCatalogThumbnailsAsync(int requestId, string page)
+    {
+        using var semaphore = new SemaphoreSlim(4);
+        var tasks = CatalogItems.Select(async item =>
+        {
+            var endpoint = page switch
+            {
+                "exhibits" => $"Exhibit/thumbnail/{item.Id}",
+                "departments" => $"Department/image/{item.Id}",
+                "images" or "videos" => $"MediaFile/stream/{item.Id}?size=thumb",
+                _ => null
+            };
+            if (endpoint == null || item.Id <= 0) return;
+            await semaphore.WaitAsync();
+            try
+            {
+                var bytes = await Api.GetFileAsync(endpoint);
+                var thumbnail = $"data:{GetImageMime(bytes)};base64,{Convert.ToBase64String(bytes)}";
+                if (requestId == Volatile.Read(ref _catalogLoadVersion))
+                {
+                    var index = CatalogItems.FindIndex(x => x.Id == item.Id);
+                    if (index >= 0) CatalogItems[index] = item with { Thumbnail = thumbnail };
+                }
+            }
+            catch { }
+            finally { semaphore.Release(); }
+        });
+        await Task.WhenAll(tasks);
+    }
+
+    private async Task OpenCreateForm()
+    {
+        ShowCreateForm = true;
+        IsEditing = false;
+        EditingId = 0;
+        CreateError = "";
+        NewTitle = "";
+        NewDescription = "";
+        NewMaterials = "";
+        NewDepartmentId = "";
+        NewExhibitId = "";
+        NewIsPermanent = true;
+        SelectedFile = null;
+        NewFilePreviewUrl = "";
+        await InvokeAsync(StateHasChanged);
+        await LoadDepartmentOptions();
+        if (CurrentPage == "articles") await LoadExhibitOptions();
+    }
+
+    private void CloseCreateForm() { ShowCreateForm = false; IsEditing = false; EditingId = 0; NewFilePreviewUrl = ""; }
+
+    private async Task EditCatalogItem(int id)
+    {
+        if (!Session.IsAdmin || CurrentPage is not ("exhibits" or "departments")) return;
+        Busy = true;
+        CreateError = "";
+        try
+        {
+            var endpoint = CurrentPage == "exhibits"
+                ? $"Exhibit/{id}"
+                : $"Department/{id}/summary";
+            using var json = await Api.GetJsonAsync(endpoint);
+            var data = json.RootElement.GetProperty("data");
+            if (CurrentPage == "departments" && data.TryGetProperty("department", out var department))
+                data = department;
+
+            NewTitle = ReadString(data, "name");
+            NewDescription = ReadString(data, "description");
+            NewMaterials = ReadString(data, "materials");
+            NewIsPermanent = !data.TryGetProperty("isPermanent", out var permanent) || permanent.GetBoolean();
+            NewDepartmentId = data.TryGetProperty("departmentId", out var departmentId)
+                ? departmentId.GetInt32().ToString()
+                : data.TryGetProperty("department", out var linkedDepartment) && linkedDepartment.TryGetProperty("departmentId", out var nestedDepartmentId)
+                    ? nestedDepartmentId.GetInt32().ToString()
+                    : "";
+            SelectedFile = null;
+            NewFilePreviewUrl = CatalogItems.FirstOrDefault(x => x.Id == id)?.Thumbnail ?? "";
+            await LoadDepartmentOptions();
+            EditingId = id;
+            IsEditing = true;
+            if (SelectedDetailId == id) await CloseDetail();
+            ShowCreateForm = true;
+        }
+        catch (Exception ex) { CreateError = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task LoadDepartmentOptions()
+    {
+        try
+        {
+            using var json = await Api.GetJsonAsync("Department");
+            DepartmentOptions = json.RootElement.GetProperty("data").EnumerateArray()
+                .Select(x => new DepartmentOption(ReadInt(x, "departmentId"), ReadString(x, "name")))
+                .Where(x => x.Id > 0)
+                .ToList();
+        }
+        catch { DepartmentOptions.Clear(); }
+    }
+
+    private async Task LoadExhibitOptions()
+    {
+        try
+        {
+            var options = new List<DepartmentOption>();
+            using var firstPage = await Api.GetJsonAsync("Exhibit?page=1&pageSize=100");
+            var root = firstPage.RootElement;
+            foreach (var item in root.GetProperty("data").EnumerateArray())
+            {
+                var id = ReadInt(item, "exhibitId");
+                if (id > 0) options.Add(new DepartmentOption(id, ReadString(item, "name")));
+            }
+
+            var totalPages = root.TryGetProperty("totalPages", out var pages) ? pages.GetInt32() : 1;
+            for (var page = 2; page <= totalPages; page++)
+            {
+                using var next = await Api.GetJsonAsync($"Exhibit?page={page}&pageSize=100");
+                foreach (var item in next.RootElement.GetProperty("data").EnumerateArray())
+                {
+                    var id = ReadInt(item, "exhibitId");
+                    if (id > 0) options.Add(new DepartmentOption(id, ReadString(item, "name")));
+                }
+            }
+            ExhibitOptions = options;
+        }
+        catch { ExhibitOptions.Clear(); }
+    }
+
+    private async Task OnFileSelected(InputFileChangeEventArgs args)
+    {
+        SelectedFile = args.File;
+        NewFilePreviewUrl = "";
+        CreateError = "";
+
+        if (CurrentPage is not ("exhibits" or "departments" or "images") ||
+            !args.File.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ||
+            args.File.Size > 10L * 1024 * 1024)
+            return;
+
+        try
+        {
+            await using var stream = args.File.OpenReadStream(10L * 1024 * 1024);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            var bytes = memory.ToArray();
+            NewFilePreviewUrl = $"data:{GetImageMime(bytes)};base64,{Convert.ToBase64String(bytes)}";
+        }
+        catch (Exception ex) { CreateError = "Не удалось показать предпросмотр: " + ex.Message; }
+    }
+
+    private async Task CreateCatalogItem()
+    {
+        if (!Session.IsAdmin || string.IsNullOrWhiteSpace(NewTitle))
+        {
+            CreateError = "Укажите название записи.";
+            return;
+        }
+
+        var fields = new Dictionary<string, string>();
+        string endpoint;
+        string fileField;
+        switch (CurrentPage)
+        {
+            case "articles":
+                endpoint = "Document";
+                fileField = "File";
+                fields["Title"] = NewTitle.Trim();
+                if (int.TryParse(NewDepartmentId, out var articleDepartment)) fields["DepartmentId"] = articleDepartment.ToString();
+                if (int.TryParse(NewExhibitId, out var linkedExhibit)) fields["ExhibitId"] = linkedExhibit.ToString();
+                break;
+            case "exhibits":
+                endpoint = "Exhibit";
+                fileField = "Image";
+                fields["Name"] = NewTitle.Trim();
+                fields["Description"] = NewDescription;
+                fields["Materials"] = NewMaterials;
+                fields["IsPermanent"] = NewIsPermanent.ToString();
+                if (!int.TryParse(NewDepartmentId, out var exhibitDepartment)) { CreateError = "Укажите корректный ID отдела."; return; }
+                fields["DepartmentId"] = exhibitDepartment.ToString();
+                break;
+            case "departments":
+                endpoint = "Department";
+                fileField = "Image";
+                fields["Name"] = NewTitle.Trim();
+                fields["Description"] = NewDescription;
+                break;
+            case "images":
+            case "videos":
+                endpoint = "MediaFile";
+                fileField = "File";
+                fields["Title"] = NewTitle.Trim();
+                fields["Description"] = NewDescription;
+                if (!int.TryParse(NewDepartmentId, out var mediaDepartment)) { CreateError = "Укажите корректный ID отдела."; return; }
+                fields["DepartmentId"] = mediaDepartment.ToString();
+                break;
+            default:
+                return;
+        }
+
+        if ((CurrentPage is "articles" or "exhibits" or "images" or "videos") && !int.TryParse(NewDepartmentId, out _))
+        {
+            CreateError = "Выберите отдел.";
+            return;
+        }
+
+        if (!IsEditing && CurrentPage != "departments" && SelectedFile == null)
+        {
+            CreateError = "Выберите файл для загрузки.";
+            return;
+        }
+
+        if (SelectedFile != null && SelectedFile.Size > 500L * 1024 * 1024)
+        {
+            CreateError = "Размер файла превышает допустимые 500 МБ.";
+            return;
+        }
+
+        Busy = true;
+        UploadProgress = 0;
+        CreateError = "";
+        SuccessMessage = "";
+        try
+        {
+            var wasEditing = IsEditing;
+            var method = IsEditing ? HttpMethod.Put : HttpMethod.Post;
+            if (IsEditing) endpoint += "/" + EditingId;
+            IProgress<long>? uploadProgress = null;
+            var uploadFileSize = SelectedFile?.Size ?? 0;
+            if (CurrentPage == "videos" && uploadFileSize > 0)
+            {
+                uploadProgress = new Progress<long>(bytesRead =>
+                {
+                    _ = InvokeAsync(() =>
+                    {
+                        UploadProgress = Math.Clamp(bytesRead * 100d / uploadFileSize, 0, 100);
+                        StateHasChanged();
+                    });
+                });
+            }
+            using var result = await Api.SendFormAsync(method, endpoint, fields, SelectedFile, fileField, uploadProgress: uploadProgress);
+            if (uploadProgress != null) UploadProgress = 100;
+            ShowCreateForm = false;
+            IsEditing = false;
+            EditingId = 0;
+            NewFilePreviewUrl = "";
+            SuccessMessage = wasEditing ? "Изменения сохранены." : "Запись добавлена.";
+            await LoadCatalog();
+        }
+        catch (Exception ex) { CreateError = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task ChangeCatalogPage(int delta)
+    {
+        CatalogPage = Math.Clamp(CatalogPage + delta, 1, TotalPages);
+        await LoadCatalog();
+    }
+
+    private async Task DeleteCatalogItem(int id)
+    {
+        if (!Session.IsAdmin || Busy) return;
+        if (!await JS.InvokeAsync<bool>("confirm", "Удалить выбранную запись? Это действие нельзя отменить.")) return;
+        var resource = CurrentPage switch { "articles" => "Document", "exhibits" => "Exhibit", "departments" => "Department", _ => "MediaFile" };
+        Busy = true;
+        Error = "";
+        SuccessMessage = "";
+        try
+        {
+            using var response = await Api.SendJsonAsync(HttpMethod.Delete, $"{resource}/{id}");
+            if (SelectedDetailId == id) await CloseDetail();
+            SuccessMessage = "Запись удалена.";
+            await LoadCatalog();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private static int ReadInt(JsonElement element, params string[] names)
+    {
+        foreach (var name in names)
+            if (element.TryGetProperty(name, out var value) && value.TryGetInt32(out var result)) return result;
+        return 0;
+    }
+
+    private static string ReadString(JsonElement element, params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (!element.TryGetProperty(name, out var value)) continue;
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                var text = value.GetString();
+                if (!string.IsNullOrWhiteSpace(text)) return text;
+            }
+            if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty("name", out var nested))
+            {
+                var text = nested.GetString();
+                if (!string.IsNullOrWhiteSpace(text)) return text;
+            }
+        }
+        return "";
+    }
+
+    private async Task OpenRouteDetailIfNeeded()
+    {
+        if (!Session.IsAuthenticated || !IsCatalogPage || !DetailId.HasValue || DetailId.Value <= 0 || SelectedDetailId == DetailId.Value)
+        {
+            if (!DetailId.HasValue && SelectedDetailId > 0)
+                await CloseDetail(updateUrl: false);
+            return;
+        }
+
+        var item = CatalogItems.FirstOrDefault(x => x.Id == DetailId.Value)
+            ?? new CatalogItem(DetailId.Value, "", "", "", "", false);
+        await OpenCatalogItem(item);
+    }
+
+    private async Task OpenDepartmentSection(string page)
+    {
+        var departmentId = SelectedDetailId;
+        var departmentName = SelectedDetailTitle;
+        await CloseDetail(updateUrl: false);
+        await SelectPage(page, departmentId, departmentName);
+    }
+
+    private async Task ClearDepartmentFilter()
+    {
+        await SelectPage(CurrentPage);
+    }
+
+    private async Task OpenCatalogItem(CatalogItem item)
+    {
+        var requestId = Interlocked.Increment(ref _detailLoadVersion);
+        var requestedPage = CurrentPage;
+        CancelVideoPolling();
+        if (SelectedDetailType == "videos")
+            await JS.InvokeVoidAsync("museumSpaceStopVideoPlayer", VideoPlayerFrame);
+        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+        await RevokeDetailObjectUrlsAsync();
+        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+        SelectedDetailId = item.Id;
+        var detailPath = $"/{requestedPage}/{item.Id}";
+        if (!string.Equals(new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/'), detailPath, StringComparison.OrdinalIgnoreCase))
+            Navigation.NavigateTo(detailPath);
+        DetailImageScale = 1;
+        SelectedDetailType = requestedPage;
+        SelectedDetailTitle = item.Title;
+        SelectedDetailDescription = item.Description;
+        SelectedDetailMaterials = "";
+        SelectedDetailStorageType = "";
+        SelectedDetailMeta = item.Subtitle;
+        Error = "";
+        SelectedImageDataUrl = "";
+        SelectedDetailFileType = "";
+        SelectedIsMarkdown = false;
+        SelectedMarkdownHtml = new MarkupString("");
+        SelectedDocumentDataUrl = "";
+        PendingPresentationEndpoint = null;
+        PendingVideoId = 0;
+        SelectedVideoError = "";
+        SelectedVideoProcessing = item.IsProcessing;
+        Busy = true;
+        try
+        {
+            var endpoint = requestedPage switch
+            {
+                "articles" => $"Document/{item.Id}",
+                "exhibits" => $"Exhibit/{item.Id}",
+                "departments" => $"Department/{item.Id}/summary",
+                _ => $"MediaFile/{item.Id}"
+            };
+            using var json = await Api.GetJsonAsync(endpoint);
+            if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+            var data = json.RootElement.GetProperty("data");
+            var departmentLabel = string.IsNullOrWhiteSpace(item.Subtitle) ? ReadString(data, "departmentName", "department") : item.Subtitle;
+            if (requestedPage == "departments")
+            {
+                var department = data.TryGetProperty("department", out var nestedDepartment) ? nestedDepartment : data;
+                SelectedDetailTitle = ReadString(department, "name") is { Length: > 0 } departmentTitle ? departmentTitle : item.Title;
+                SelectedDetailDescription = ReadString(department, "description");
+                DepartmentExhibitCount = ReadInt(data, "exhibitCount");
+                DepartmentDocumentCount = ReadInt(data, "documentCount");
+                DepartmentImageCount = ReadInt(data, "imageCount");
+                DepartmentVideoCount = ReadInt(data, "videoCount");
+                SelectedDetailMeta = "Структурное подразделение музея";
+            }
+            else
+            {
+                SelectedDetailTitle = ReadString(data, "title", "name") is { Length: > 0 } title ? title : item.Title;
+                SelectedDetailDescription = ReadString(data, "description") is { Length: > 0 } description ? description : item.Description;
+                SelectedDetailMaterials = ReadString(data, "materials");
+                var fileType = ReadString(data, "fileType").Trim().TrimStart('.').ToLowerInvariant();
+                SelectedDetailFileType = fileType;
+                var mediaType = ReadString(data, "mediaType");
+                var permanent = data.TryGetProperty("isPermanent", out var permanentValue) && permanentValue.GetBoolean();
+                if (requestedPage == "articles" && !string.IsNullOrWhiteSpace(fileType))
+                {
+                    SelectedDetailMeta = "Формат: " + fileType +
+                        (string.IsNullOrWhiteSpace(departmentLabel) ? "" : " · " + departmentLabel);
+                    if (fileType is "ppt" or "pptx")
+                    {
+                        PendingPresentationEndpoint = $"api/Document/stream/{item.Id}";
+                    }
+                    else if (fileType == "pdf")
+                    {
+                        var objectUrl = await JS.InvokeAsync<string>(
+                            "museumSpaceFetchObjectUrl", $"api/Document/stream/{item.Id}", Session.Token, "application/pdf");
+                        if (requestId != Volatile.Read(ref _detailLoadVersion))
+                        {
+                            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", objectUrl);
+                            return;
+                        }
+                        SelectedDocumentDataUrl = objectUrl;
+                    }
+                    else if (fileType is "doc" or "docx")
+                    {
+                        var objectUrl = await JS.InvokeAsync<string>(
+                            "museumSpaceFetchObjectUrl", $"api/Document/preview/{item.Id}", Session.Token, "application/pdf");
+                        if (requestId != Volatile.Read(ref _detailLoadVersion))
+                        {
+                            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", objectUrl);
+                            return;
+                        }
+                        SelectedDocumentDataUrl = objectUrl;
+                    }
+                    else if (fileType == "md")
+                    {
+                        var markdown = await JS.InvokeAsync<string>(
+                            "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
+                        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+                        var pipeline = new MarkdownPipelineBuilder()
+                            .UseAdvancedExtensions()
+                            .Build();
+                        var renderedMarkdown = Markdig.Markdown.ToHtml(markdown, pipeline);
+                        var sanitizer = new Ganss.Xss.HtmlSanitizer();
+                        sanitizer.AllowedTags.Clear();
+                        foreach (var tag in new[]
+                        {
+                            "a", "abbr", "blockquote", "br", "code", "del", "div", "em",
+                            "h1", "h2", "h3", "h4", "h5", "h6", "hr", "img", "li",
+                            "ol", "p", "pre", "s", "span", "strong", "sub", "sup",
+                            "table", "tbody", "td", "th", "thead", "tr", "ul"
+                        })
+                            sanitizer.AllowedTags.Add(tag);
+                        sanitizer.AllowedAttributes.Clear();
+                        sanitizer.AllowedSchemes.Clear();
+                        foreach (var scheme in new[] { "http", "https", "mailto" })
+                            sanitizer.AllowedSchemes.Add(scheme);
+                        foreach (var attribute in new[] { "href", "src", "alt", "title", "colspan", "rowspan", "align" })
+                            sanitizer.AllowedAttributes.Add(attribute);
+                        SelectedMarkdownHtml = new MarkupString(sanitizer.Sanitize(renderedMarkdown));
+                        SelectedIsMarkdown = true;
+                    }
+                    else if (fileType == "txt")
+                    {
+                        var textContent = await JS.InvokeAsync<string>(
+                            "museumSpaceFetchText", $"api/Document/stream/{item.Id}", Session.Token);
+                        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+                        SelectedDetailDescription = textContent;
+                    }
+                }
+                if (requestedPage == "exhibits")
+                {
+                    SelectedDetailMeta = departmentLabel;
+                    SelectedDetailStorageType = ReadString(data, "storageType");
+                    if (string.IsNullOrWhiteSpace(SelectedDetailStorageType))
+                        SelectedDetailStorageType = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
+                }
+                if (requestedPage is "images" or "videos")
+                    SelectedDetailMeta = (mediaType == "video" ? "Видеоматериал" : "Изображение") +
+                        (string.IsNullOrWhiteSpace(departmentLabel) ? "" : " · " + departmentLabel);
+                if (requestedPage == "videos")
+                {
+                    SelectedVideoProcessing = data.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
+                    if (SelectedVideoProcessing) StartVideoPolling(item.Id);
+                    else PendingVideoId = item.Id;
+                }
+            }
+
+            if ((requestedPage is "exhibits" or "images" or "departments" or "videos") &&
+                !(requestedPage == "videos" && SelectedVideoProcessing))
+            {
+                var imageEndpoint = requestedPage switch
+                {
+                    "exhibits" => $"api/Exhibit/image/{item.Id}",
+                    "departments" => $"api/Department/image/{item.Id}",
+                    "videos" => $"api/MediaFile/stream/{item.Id}?size=thumb",
+                    _ => $"api/MediaFile/stream/{item.Id}"
+                };
+                try
+                {
+                    var imageUrl = await JS.InvokeAsync<string>(
+                        "museumSpaceFetchObjectUrl", imageEndpoint, Session.Token, "image/*");
+                    if (requestId != Volatile.Read(ref _detailLoadVersion))
+                    {
+                        await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", imageUrl);
+                        return;
+                    }
+                    SelectedImageDataUrl = imageUrl;
+                }
+                catch
+                {
+                    // Изображение является необязательным для карточки.
+                    if (requestId == Volatile.Read(ref _detailLoadVersion))
+                        SelectedImageDataUrl = "";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (requestId == Volatile.Read(ref _detailLoadVersion))
+                Error = ex.Message;
+        }
+        finally
+        {
+            if (requestId == Volatile.Read(ref _detailLoadVersion))
+                Busy = false;
+        }
+    }
+
+    private Task CloseDetail() => CloseDetail(updateUrl: true);
+
+    private async Task CloseDetail(bool updateUrl)
+    {
+        var requestId = Interlocked.Increment(ref _detailLoadVersion);
+        CancelVideoPolling();
+        if (SelectedDetailType == "videos")
+            await JS.InvokeVoidAsync("museumSpaceStopVideoPlayer", VideoPlayerFrame);
+        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+        await RevokeDetailObjectUrlsAsync();
+        if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
+        Busy = false;
+        Error = "";
+        PendingVideoId = 0;
+        SelectedDetailId = 0;
+        SelectedDetailType = "";
+        SelectedDetailTitle = "";
+        SelectedDetailMeta = "";
+        SelectedDetailStorageType = "";
+        DepartmentExhibitCount = 0;
+        DepartmentDocumentCount = 0;
+        DepartmentImageCount = 0;
+        DepartmentVideoCount = 0;
+        SelectedImageDataUrl = "";
+        SelectedDetailFileType = "";
+        SelectedIsMarkdown = false;
+        SelectedMarkdownHtml = new MarkupString("");
+        SelectedDocumentDataUrl = "";
+        PendingPresentationEndpoint = null;
+        SelectedVideoProcessing = false;
+        SelectedVideoError = "";
+        SelectedDetailDescription = "";
+        SelectedDetailMaterials = "";
+        if (updateUrl)
+        {
+            var target = CurrentPage == "overview" ? "/" : "/" + CurrentPage;
+            if (!string.Equals(new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/'), target.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                Navigation.NavigateTo(target);
+        }
+    }
+
+    private static string GetImageMime(byte[] bytes)
+    {
+        if (bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50) return "image/png";
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) return "image/jpeg";
+        if (bytes.Length >= 6 && bytes[0] == 0x47 && bytes[1] == 0x49) return "image/gif";
+        if (bytes.Length >= 12 && bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[8] == 0x57 && bytes[9] == 0x45) return "image/webp";
+        return "application/octet-stream";
+    }
+
+    private async Task ToggleDetailFullscreen()
+    {
+        try
+        {
+            if (SelectedDetailType == "videos")
+                await JS.InvokeVoidAsync("museumSpaceFullscreen", VideoPlayerFrame);
+            else if (SelectedDetailFileType is "ppt" or "pptx")
+                await JS.InvokeVoidAsync("museumSpaceFullscreen", PresentationFrame);
+            else
+                await JS.InvokeVoidAsync("museumSpaceFullscreen", DetailImageFrame);
+        }
+        catch (Exception ex) { Error = "Не удалось открыть полноэкранный режим: " + ex.Message; }
+    }
+
+    private async Task DownloadMediaFile(int id)
+    {
+        try
+        {
+            var query = SelectedDetailType == "videos" ? "?size=video&download=true" : "?download=true";
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/MediaFile/stream/{id}{query}", Session.Token, null);
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private async Task DownloadExhibitReport(int id)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/Exhibit/report/{id}", Session.Token, $"exhibit_{id}_report.pdf");
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private async Task DownloadDocument(int id)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", $"api/Document/stream/{id}?download=true", Session.Token, null);
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private void CloseReportOptions()
+    {
+        Interlocked.Increment(ref _reportCountRequestVersion);
+        SelectedReportKind = "";
+        ReportTotalCount = null;
+    }
+
+    private async Task SelectReport(string kind)
+    {
+        if (Busy) return;
+        SelectedReportKind = kind;
+        ReportTotalCount = null;
+        Error = "";
+        var endpoint = kind switch
+        {
+            "exhibits" => "Exhibit/count",
+            "documents" => "Document/count",
+            "images" => "Report/images/count",
+            "videos" => "Report/videos/count",
+            "logs" => "Report/logs/count",
+            _ => null
+        };
+        if (endpoint == null) return;
+
+        var requestId = Interlocked.Increment(ref _reportCountRequestVersion);
+        Busy = true;
+        try
+        {
+            using var json = await Api.GetJsonAsync(endpoint);
+            if (requestId == Volatile.Read(ref _reportCountRequestVersion) &&
+                SelectedReportKind == kind &&
+                json.RootElement.TryGetProperty("count", out var count))
+                ReportTotalCount = count.GetInt32();
+        }
+        catch (Exception ex)
+        {
+            if (requestId == Volatile.Read(ref _reportCountRequestVersion))
+                Error = ex.Message;
+        }
+        finally
+        {
+            if (requestId == Volatile.Read(ref _reportCountRequestVersion))
+                Busy = false;
+        }
+    }
+
+    private async Task GenerateReport(string kind)
+    {
+        if (!Session.IsAdmin || Busy) return;
+        int? limit = null;
+        var limitText = kind switch
+        {
+            "exhibits" => ExhibitsLimitText,
+            "documents" => DocumentsLimitText,
+            "images" => ImagesLimitText,
+            "videos" => VideosLimitText,
+            "logs" => LogsLimitText,
+            "combined" => CombinedLimitText,
+            _ => ""
+        };
+        if (kind is "exhibits" or "documents" or "images" or "videos" or "logs" or "combined")
+        {
+            if (!string.IsNullOrWhiteSpace(limitText))
+            {
+                if (!int.TryParse(limitText.Trim(), out var parsedLimit) || parsedLimit <= 0)
+                {
+                    Error = "Укажите положительное целое число или оставьте поле пустым.";
+                    return;
+                }
+                limit = parsedLimit;
+            }
+        }
+
+        var endpoint = kind switch
+        {
+            "exhibits" => "Report/exhibits",
+            "documents" => "Report/documents",
+            "images" => "Report/images",
+            "videos" => "Report/videos",
+            "statistics" => "Report/statistics",
+            "logs" => "Report/logs",
+            _ => "Report/combined"
+        };
+
+        object statistics = new
+        {
+            includeDepartments = StatIncludeDepartments,
+            includeExhibits = StatIncludeExhibits,
+            includeDocuments = StatIncludeDocuments,
+            includeMediaFiles = StatIncludeMediaFiles,
+            includeExhibitBreakdown = StatIncludeExhibitBreakdown
+        };
+
+        object payload = kind switch
+        {
+            "exhibits" => new { limit, compact = ExhibitsCompact, includeImages = ExhibitsIncludeImages },
+            "documents" => new { limit, compact = DocumentsCompact },
+            "images" => new { limit, compact = ImagesCompact, includeImages = ImagesIncludeImages },
+            "videos" => new { limit, compact = VideosCompact },
+            "statistics" => statistics,
+            "logs" => new { limit },
+            _ => new
+            {
+                exhibits = CombinedIncludeExhibits ? new { limit, compact = CombinedCompact, includeImages = CombinedIncludeExhibitImages } : null,
+                documents = CombinedIncludeDocuments ? new { limit, compact = CombinedCompact } : null,
+                images = CombinedIncludeImagesSection ? new { limit, compact = CombinedCompact, includeImages = CombinedIncludeThumbnails } : null,
+                videos = CombinedIncludeVideos ? new { limit, compact = CombinedCompact } : null,
+                statistics = CombinedIncludeStatistics ? statistics : null,
+                logs = CombinedIncludeLogs ? new { limit } : null
+            }
+        };
+
+        if (kind == "combined" &&
+            !CombinedIncludeExhibits && !CombinedIncludeDocuments && !CombinedIncludeImagesSection &&
+            !CombinedIncludeVideos && !CombinedIncludeStatistics && !CombinedIncludeLogs)
+        {
+            Error = "Выберите хотя бы один раздел сводного отчёта.";
+            return;
+        }
+
+        Busy = true;
+        Error = "";
+        SuccessMessage = "";
+        try
+        {
+            await CloseReportPreview();
+            ReportPdfName = $"museumspace_{kind}_{DateTime.Now:yyyyMMdd_HHmm}.pdf";
+            ReportPdfUrl = await JS.InvokeAsync<string>(
+                "museumSpaceFetchObjectUrl", $"api/{endpoint}", Session.Token, "application/pdf", "POST", payload);
+            SuccessMessage = "PDF-отчёт сформирован. Он открыт в окне предпросмотра.";
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task DownloadReportPdf()
+    {
+        if (!string.IsNullOrWhiteSpace(ReportPdfUrl))
+            await JS.InvokeVoidAsync("museumSpaceDownloadObjectUrl", ReportPdfUrl, ReportPdfName);
+    }
+
+    private async Task CloseReportPreview()
+    {
+        if (!string.IsNullOrWhiteSpace(ReportPdfUrl))
+        {
+            try { await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", ReportPdfUrl); }
+            catch { }
+        }
+        ReportPdfUrl = "";
+        ReportPdfName = "";
+    }
+
+    private async Task LoadBackups()
+    {
+        if (!Session.IsAdmin) return;
+        Busy = true;
+        try
+        {
+            using var json = await Api.GetJsonAsync("Backup");
+            Backups = json.RootElement.GetProperty("data").EnumerateArray().Select(x => new BackupItem(
+                x.GetProperty("baseName").GetString() ?? "",
+                x.GetProperty("createdAt").GetDateTime(),
+                x.GetProperty("backupType").GetString() ?? "",
+                x.TryGetProperty("hasDatabaseBackup", out var db) && db.GetBoolean(),
+                x.TryGetProperty("hasMediaArchive", out var media) && media.GetBoolean(),
+                x.TryGetProperty("databaseSizeBytes", out var dbSize) ? dbSize.GetInt64() : 0,
+                x.TryGetProperty("mediaSizeBytes", out var mediaSize) && mediaSize.ValueKind == JsonValueKind.Number ? mediaSize.GetInt64() : null)).ToList();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task CreateBackup(bool differential)
+    {
+        if (!Session.IsAdmin || Busy) return;
+        Busy = true;
+        Error = "";
+        SuccessMessage = "";
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Post, differential ? "Backup/differential" : "Backup/full");
+            SuccessMessage = differential ? "Дифференциальная копия создана." : "Полная резервная копия создана.";
+            await LoadBackups();
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message.Contains("FULL_BACKUP_REQUIRED", StringComparison.OrdinalIgnoreCase)
+                ? "Сначала необходимо создать хотя бы одну полную резервную копию."
+                : ex.Message;
+        }
+        finally { Busy = false; }
+    }
+
+    private async Task RestoreBackup(string baseName)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Восстановить резервную копию {baseName}? Текущая база данных будет заменена.")) return;
+        Busy = true;
+        SuccessMessage = "";
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Post, "Backup/restore", new { baseName, restoreMedia = RestoreMedia });
+            await LoadBackups();
+            Error = "";
+            SuccessMessage = "Восстановление завершено. Возможно, потребуется повторный вход.";
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task DeleteBackup(string baseName)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Удалить резервную копию {baseName}?")) return;
+        Busy = true;
+        SuccessMessage = "";
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Delete, "Backup/" + Uri.EscapeDataString(baseName));
+            SuccessMessage = "Резервная копия удалена.";
+            await LoadBackups();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task DownloadBackup(string baseName, bool media)
+    {
+        try
+        {
+            var endpoint = media ? $"Backup/download/media/{Uri.EscapeDataString(baseName)}" : $"Backup/download/database/{Uri.EscapeDataString(baseName)}";
+            var ext = media ? ".zip" : ".bak";
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", "api/" + endpoint, Session.Token,
+                baseName + (media ? "_media" : "_database") + ext);
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private async Task LoadLogs()
+    {
+        if (!Session.IsAdmin) return;
+        Busy = true;
+        try
+        {
+            using var json = await Api.GetJsonAsync("Log");
+            Logs = json.RootElement.GetProperty("data").EnumerateArray().Select(x => new LogItem(
+                x.TryGetProperty("timestamp", out var time) ? time.GetDateTime() : DateTime.MinValue,
+                ReadString(x, "userType"),
+                ReadString(x, "action"),
+                ReadString(x, "entityType"),
+                ReadString(x, "entityName"))).ToList();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private Task FocusSystemSettings()
+    {
+        SelectedSettingsSection = "system";
+        return Task.CompletedTask;
+    }
+
+    private Task FocusPasswordSettings()
+    {
+        SelectedSettingsSection = "password";
+        return Task.CompletedTask;
+    }
+
+    private Task FocusBackupSettings()
+    {
+        SelectedSettingsSection = "backup";
+        return Task.CompletedTask;
+    }
+
+    private async Task BackToSettingsMenu()
+    {
+        if (SelectedSettingsSection == "guide")
+            await CloseGuide();
+        else
+            SelectedSettingsSection = "";
+    }
+
+    private async Task OpenGuide()
+    {
+        SelectedSettingsSection = "guide";
+        try
+        {
+            if (string.IsNullOrWhiteSpace(GuidePdfUrl))
+                GuidePdfUrl = await JS.InvokeAsync<string>("museumSpaceFetchObjectUrl", "api/System/guide", Session.Token, "application/pdf");
+            ShowGuideViewer = true;
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private async Task DownloadGuide()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("museumSpaceDownloadApi", "api/System/guide", Session.Token,
+                "MuseumSpace_UserGuide.pdf", "application/pdf");
+        }
+        catch (Exception ex) { Error = ex.Message; }
+    }
+
+    private async Task CloseGuide()
+    {
+        ShowGuideViewer = false;
+        SelectedSettingsSection = "";
+        if (!string.IsNullOrWhiteSpace(GuidePdfUrl))
+        {
+            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", GuidePdfUrl);
+            GuidePdfUrl = "";
+        }
+    }
+
+    private async Task SelectCatalogSuggestion(string value)
+    {
+        CatalogQuery = value;
+        await SearchCatalog();
+    }
+
+    private void SelectSearchSuggestion(string value)
+    {
+        Query = value;
+        _ = Search();
+    }
+
+    private void ZoomDetailImage(double delta)
+    {
+        DetailImageScale = Math.Clamp(DetailImageScale + delta, 0.25, 4);
+    }
+
+    private async Task LoadSettings()
+    {
+        if (!Session.IsAdmin) return;
+        Busy = true;
+        try
+        {
+            using var info = await Api.GetJsonAsync("MuseumInfo");
+            MuseumDescription = info.RootElement.GetProperty("data").GetProperty("description").GetString() ?? "";
+            using var backup = await Api.GetJsonAsync("Backup/settings");
+            var data = backup.RootElement.GetProperty("data");
+            BackupDay = data.GetProperty("backupFullDayOfWeek").GetInt32();
+            BackupFullTime = TimeOnly.TryParse(data.GetProperty("backupFullTime").GetString(), out var fullTime) ? fullTime : new TimeOnly(3, 0);
+            BackupDifferentialTime = TimeOnly.TryParse(data.GetProperty("backupDifferentialTime").GetString(), out var differentialTime) ? differentialTime : new TimeOnly(3, 0);
+            BackupRetentionDays = data.GetProperty("backupRetentionDays").GetInt32();
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task SaveMuseumDescription()
+    {
+        Busy = true;
+        SuccessMessage = "";
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo", new { description = MuseumDescription });
+            Error = "";
+            IsEditingMuseumDescription = false;
+            SuccessMessage = "Описание музея сохранено.";
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private async Task ChangePassword()
+    {
+        if (string.IsNullOrWhiteSpace(OldPassword)) { Error = "Введите текущий пароль."; return; }
+        if (string.IsNullOrWhiteSpace(NewPassword)) { Error = "Введите новый пароль."; return; }
+        if (NewPassword.Length < 6) { Error = "Новый пароль должен быть не короче 6 символов."; return; }
+        if (NewPassword != ConfirmNewPassword) { Error = "Новый пароль и подтверждение не совпадают."; return; }
+        Busy = true;
+        Error = "";
+        SuccessMessage = "";
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Put, "MuseumInfo/password", new { oldPassword = OldPassword, newPassword = NewPassword });
+            OldPassword = "";
+            NewPassword = "";
+            ConfirmNewPassword = "";
+            Error = "";
+            SuccessMessage = "Пароль администратора изменён.";
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message.Contains("OLD_PASSWORD_INVALID", StringComparison.OrdinalIgnoreCase)
+                ? "Текущий пароль указан неверно."
+                : ex.Message.Contains("NEW_PASSWORD_TOO_SHORT", StringComparison.OrdinalIgnoreCase)
+                    ? "Новый пароль должен быть не короче 6 символов."
+                    : ex.Message.Contains("NEW_PASSWORD_EMPTY", StringComparison.OrdinalIgnoreCase)
+                        ? "Новый пароль не может быть пустым."
+                        : ex.Message;
+        }
+        finally { Busy = false; }
+    }
+
+    private async Task SaveBackupSettings()
+    {
+        if (BackupDay is < 0 or > 6 || BackupRetentionDays < 1) { Error = "Проверьте день недели и срок хранения."; return; }
+        Busy = true;
+        SuccessMessage = "";
+        try
+        {
+            using var result = await Api.SendJsonAsync(HttpMethod.Put, "Backup/settings", new
+            {
+                backupFullDayOfWeek = BackupDay,
+                backupFullTime = BackupFullTime.ToString("HH:mm") + ":00",
+                backupDifferentialTime = BackupDifferentialTime.ToString("HH:mm") + ":00",
+                backupRetentionDays = BackupRetentionDays
+            });
+            Error = "";
+            SuccessMessage = "Расписание резервного копирования сохранено.";
+        }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+
+    private void StartVideoPolling(int id)
+    {
+        CancelVideoPolling();
+        var source = new CancellationTokenSource();
+        _videoPollingCts = source;
+        _ = PollVideoProcessingAsync(id, source);
+    }
+
+    private void CancelVideoPolling()
+    {
+        var source = _videoPollingCts;
+        _videoPollingCts = null;
+        source?.Cancel();
+    }
+
+    private async Task PollVideoProcessingAsync(int id, CancellationTokenSource source)
+    {
+        var cancellationToken = source.Token;
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (SelectedDetailId != id || SelectedDetailType != "videos") return;
+                try
+                {
+                    using var json = await Api.GetJsonAsync($"MediaFile/{id}", cancellationToken);
+                    var data = json.RootElement.GetProperty("data");
+                    var isProcessing = data.TryGetProperty("isProcessing", out var value) && value.GetBoolean();
+                    if (!isProcessing)
+                    {
+                        await InvokeAsync(() =>
+                        {
+                            SelectedVideoProcessing = false;
+                            PendingVideoId = id;
+                            StateHasChanged();
+                        });
+                        return;
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+                catch
+                {
+                    // Временная ошибка сети не должна останавливать обновление статуса.
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(_videoPollingCts, source))
+                _videoPollingCts = null;
+            source.Dispose();
+        }
+    }
+
+    private async Task RefreshVideoProcessingStatus()
+    {
+        if (SelectedDetailId <= 0 || SelectedDetailType != "videos") return;
+        try
+        {
+            using var json = await Api.GetJsonAsync($"MediaFile/{SelectedDetailId}");
+            var data = json.RootElement.GetProperty("data");
+            SelectedVideoProcessing = data.TryGetProperty("isProcessing", out var value) && value.GetBoolean();
+            if (SelectedVideoProcessing) StartVideoPolling(SelectedDetailId);
+            else
+            {
+                CancelVideoPolling();
+                PendingVideoId = SelectedDetailId;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) { Error = "Не удалось проверить обработку видео: " + ex.Message; }
+    }
+
+    private async Task RevokeDetailObjectUrlsAsync()
+    {
+        if (SelectedImageDataUrl.StartsWith("blob:", StringComparison.Ordinal))
+            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", SelectedImageDataUrl);
+        if (SelectedDocumentDataUrl.StartsWith("blob:", StringComparison.Ordinal))
+            await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", SelectedDocumentDataUrl);
+    }
+
+    private async Task HandleLoginKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Login(); }
+    private async Task HandleSearchKey(KeyboardEventArgs e) { if (e.Key == "Enter") await Search(); }
+    private async Task SelectPage(string page, int? departmentId = null, string? departmentName = null, bool updateUrl = true)
+    {
+        Interlocked.Increment(ref _searchRequestVersion);
+        Interlocked.Increment(ref _catalogLoadVersion);
+        Interlocked.Increment(ref _reportCountRequestVersion);
+        Busy = false;
+        if (SelectedDetailId > 0) await CloseDetail(updateUrl: false);
+        CurrentPage = page;
+        if (page != "settings")
+        {
+            SelectedSettingsSection = "";
+            ShowGuideViewer = false;
+        }
+        if (updateUrl)
+        {
+            var target = page == "overview" ? "/" : "/" + page;
+            var current = new Uri(Navigation.Uri).AbsolutePath;
+            if (!string.Equals(current.TrimEnd('/'), target.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                Navigation.NavigateTo(target);
+        }
+        CatalogDepartmentFilter = departmentId;
+        CatalogDepartmentFilterName = departmentId.HasValue ? departmentName ?? "" : "";
+        Error = "";
+        SuccessMessage = "";
+        CatalogPage = 1;
+        if (page != "reports")
+        {
+            SelectedReportKind = "";
+            if (!string.IsNullOrWhiteSpace(ReportPdfUrl)) await CloseReportPreview();
+        }
+        if (IsCatalogPage) await LoadCatalog();
+        else if (page == "backups") await LoadBackups();
+        else if (page == "settings") await LoadSettings();
+        else if (page == "logs") await LoadLogs();
+    }
+    private async Task Logout()
+    {
+        if (SelectedDetailId > 0) await CloseDetail(updateUrl: false);
+        await JS.InvokeVoidAsync("museumSpaceSession.clear");
+        Session.SignOut();
+        SearchResults.Clear();
+        SuccessMessage = "";
+        Error = "";
+        CurrentPage = "overview";
+        SelectedSettingsSection = "";
+        ShowGuideViewer = false;
+        Navigation.NavigateTo("/");
+    }
+    private string NavClass(string page) => CurrentPage == page ? "nav-item active" : "nav-item";
+    private static string StatIcon(string label) => label switch
+    {
+        "Отделы" => "🏢",
+        "Статьи" => "📄",
+        "Экспонаты" => "🏺",
+        _ => "🖼"
+    };
+    private static string StatAccentClass(string label) => label switch
+    {
+        "Отделы" => "blue",
+        "Статьи" => "green",
+        "Экспонаты" => "amber",
+        _ => "purple"
+    };
+    private static string StatDisplayLabel(string label) => label == "Медиафайлы" ? "Медиафайлов" : label;
+    private static string FormatSize(long bytes)
+    {
+        string[] units = { "Б", "КБ", "МБ", "ГБ", "ТБ" };
+        double size = bytes;
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            unit++;
+        }
+        return $"{size:0.##} {units[unit]}";
+    }
+
+    private static string TypeLabel(string type) => type switch { "article" => "СТАТЬЯ", "exhibit" => "ЭКСПОНАТ", "department" => "ОТДЕЛ", "image" => "ИЗОБРАЖЕНИЕ", "video" => "ВИДЕО", _ => type.ToUpperInvariant() };
+    private void OnSessionChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (!Session.IsAuthenticated)
+            {
+                if (SelectedDetailId > 0) await CloseDetail(updateUrl: false);
+                await CloseReportPreview();
+                try { await JS.InvokeVoidAsync("museumSpaceSession.clear"); }
+                catch { }
+            }
+            StateHasChanged();
+        });
+    }
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        CancelVideoPolling();
+    }
+
+    private sealed record LoginResult(bool Success, string Message, string? Token, string? UserType);
+    private sealed record SavedSession(string Token, string UserType);
+    private sealed record StatItem(string Label, string Value, string Note);
+    private sealed record CatalogItem(int Id, string Title, string Subtitle, string Description, string Kind, bool IsProcessing, string DepartmentName = "", string Thumbnail = "");
+    private sealed record CatalogGroup(string Name, List<CatalogItem> Items);
+
+    private sealed record DepartmentOption(int Id, string Name);
+    private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive, long DatabaseSizeBytes, long? MediaSizeBytes);
+    private sealed record LogItem(DateTime Timestamp, string UserType, string Action, string EntityType, string EntityName);
+    private sealed record SearchItem(string Type, int Id, string Title, string Subtitle, string FileType = "", string Thumbnail = "");
+}

@@ -19,6 +19,19 @@
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageReference Include="Syncfusion.DocIORenderer.Net.Core" Version="34.2.9" />
+    <PackageReference Include="Syncfusion.Licensing" Version="34.2.9" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.0.1" />
+    <PackageReference Include="Markdig" Version="1.2.0" />
+    <PackageReference Include="HtmlSanitizer" Version="11.0.88" />
+  </ItemGroup>
+
+  <!-- Статические ресурсы должны находиться рядом с exe при запуске из bin (например, Ctrl+F5). -->
+  <ItemGroup>
+    <Content Update="wwwroot\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,19 @@
+@inject Microsoft.AspNetCore.Components.NavigationManager Navigation
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="@Navigation.BaseUri" />
+    <title>Museum Space</title>
+    <link rel="icon" href="favicon.ico" type="image/x-icon" />
+    <link rel="stylesheet" href="webclient.css" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+<body>
+    <Routes @rendermode="InteractiveServer" />
+    <script src="webclient.js"></script>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>

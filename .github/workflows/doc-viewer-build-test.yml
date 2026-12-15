@@ -8,6 +8,7 @@ on:
     branches:
       - feature/doc-docx-viewer-test
       - feature/doc-docx-syncfusion-test
+      - feature/web-client
 
 jobs:
   build:

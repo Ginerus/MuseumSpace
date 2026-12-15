@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.EntityFrameworkCore;
 using MuseumServer.Data;
 using MuseumServer.Services;
+using MuseumServer.Components;
+using MuseumServer.Web;
 
 
 namespace MuseumServer
@@ -14,6 +17,11 @@ namespace MuseumServer
             QuestPDF.Settings.UseEnvironmentFonts = true;
 
             var builder = WebApplication.CreateBuilder(args);
+
+            var syncfusionLicenseKey = builder.Configuration["Syncfusion:LicenseKey"]
+                ?? Environment.GetEnvironmentVariable("SYNCFUSION_LICENSE_KEY");
+            if (!string.IsNullOrWhiteSpace(syncfusionLicenseKey))
+                Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(syncfusionLicenseKey);
 
             builder.WebHost.ConfigureKestrel(options =>
             {
@@ -49,6 +57,13 @@ namespace MuseumServer
             });
 
             builder.Services.AddControllers();
+
+            // Встроенный веб-клиент Blazor Server
+            builder.Services.AddRazorComponents()
+                .AddInteractiveServerComponents();
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<WebSession>();
+            builder.Services.AddHttpClient<WebApiClient>();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
 
@@ -114,12 +129,51 @@ namespace MuseumServer
             if (stoppingToken.IsCancellationRequested)
                 return;
 
+            // Ищем wwwroot рядом с опубликованным exe и в ContentRoot.
+            // При запуске из Visual Studio эти каталоги могут различаться.
+            var webRootCandidates = new[]
+            {
+                Path.Combine(AppContext.BaseDirectory, "wwwroot"),
+                Path.Combine(app.Environment.ContentRootPath, "wwwroot"),
+                app.Environment.WebRootPath
+            }
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(Path.GetFullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+            var webRootPath = webRootCandidates.FirstOrDefault(path =>
+                File.Exists(Path.Combine(path, "webclient.js")) &&
+                File.Exists(Path.Combine(path, "webclient.css")));
+
+            if (webRootPath is not null)
+            {
+                startupLogger.LogInformation("Статические файлы сервера загружаются из: {WebRootPath}", webRootPath);
+                app.UseStaticFiles(new StaticFileOptions
+                {
+                    // Сохраняем стандартный провайдер ASP.NET Core: он также
+                    // содержит статические ресурсы SDK, включая модуль Blazor Hot Reload.
+                    FileProvider = new CompositeFileProvider(
+                        new PhysicalFileProvider(webRootPath),
+                        app.Environment.WebRootFileProvider)
+                });
+            }
+            else
+            {
+                startupLogger.LogCritical(
+                    "Не найдены обязательные статические файлы webclient.js и webclient.css. Проверены каталоги: {WebRootCandidates}",
+                    string.Join("; ", webRootCandidates));
+            }
+
             app.UseSwagger();
             app.UseSwaggerUI();
 
             app.UseCors("AllowAll");
 
             app.MapControllers();
+            app.UseAntiforgery();
+            app.MapRazorComponents<App>()
+                .AddInteractiveServerRenderMode();
 
             await app.RunAsync();
         }
