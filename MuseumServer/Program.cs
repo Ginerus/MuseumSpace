@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.EntityFrameworkCore;
 using MuseumServer.Data;
 using MuseumServer.Services;
@@ -128,7 +129,22 @@ namespace MuseumServer
             if (stoppingToken.IsCancellationRequested)
                 return;
 
-            app.UseStaticFiles();
+            // Не полагаемся на WebRootFileProvider, который может быть переопределён
+            // manifest-файлом Static Web Assets. Для файлов самого сервера используем
+            // физическую папку wwwroot относительно ContentRootPath.
+            var webRootPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+            if (Directory.Exists(webRootPath))
+            {
+                startupLogger.LogInformation("Статические файлы сервера: {WebRootPath}", webRootPath);
+                app.UseStaticFiles(new StaticFileOptions
+                {
+                    FileProvider = new PhysicalFileProvider(webRootPath)
+                });
+            }
+            else
+            {
+                startupLogger.LogError("Папка статических файлов не найдена: {WebRootPath}", webRootPath);
+            }
 
             app.UseSwagger();
             app.UseSwaggerUI();
