@@ -116,7 +116,7 @@ else
                     <div class="catalog-header">
                         <h1>@PageTitleText</h1>
                         <div class="catalog-header-controls">
-                            <div class="catalog-search-host"><input class="catalog-search" autocomplete="off" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />@if (Suggestions.Any(x => !string.IsNullOrWhiteSpace(CatalogQuery) && x.Contains(CatalogQuery, StringComparison.OrdinalIgnoreCase))) { <div class="suggestion-list catalog-suggestion-list">@foreach (var suggestion in Suggestions.Where(x => !string.IsNullOrWhiteSpace(CatalogQuery) && x.Contains(CatalogQuery, StringComparison.OrdinalIgnoreCase)).Take(8)) { <button type="button" class="suggestion-item" @onmousedown:preventDefault="true" @onclick="() => { CatalogQuery = suggestion; SearchCatalog(); }">@suggestion</button> }</div> }</div>
+                            <div class="catalog-search-host"><input class="catalog-search" autocomplete="off" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />@if (Suggestions.Any(x => !string.IsNullOrWhiteSpace(CatalogQuery) && x.Contains(CatalogQuery, StringComparison.OrdinalIgnoreCase))) { <div class="suggestion-list catalog-suggestion-list">@foreach (var suggestion in Suggestions.Where(x => !string.IsNullOrWhiteSpace(CatalogQuery) && x.Contains(CatalogQuery, StringComparison.OrdinalIgnoreCase)).Take(8)) { <button type="button" class="suggestion-item" @onmousedown:preventDefault="true" @onclick="() => SelectCatalogSuggestion(suggestion)">@suggestion</button> }</div> }</div>
                             <button class="catalog-search-button" @onclick="SearchCatalog" disabled="@string.IsNullOrWhiteSpace(CatalogQuery)">Найти</button>
                             @if (CatalogDepartmentFilter.HasValue) { <button class="catalog-plain-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }
                             @if (Session.IsAdmin) { <button class="catalog-add-button" @onclick="OpenCreateForm">Добавить @(CurrentPage == "articles" ? "статью" : CurrentPage == "exhibits" ? "экспонат" : CurrentPage == "departments" ? "отдел" : CurrentPage == "images" ? "изображение" : "видео")</button> }
@@ -191,7 +191,7 @@ else
                                             @if (Session.IsAdmin && item.Id > 0)
                                             {
                                                 @if (CurrentPage is "exhibits" or "departments") { <button class="secondary-button" title="Редактировать" @onclick="() => EditCatalogItem(item.Id)">✎</button> }
-                                                <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">@(CurrentPage == "articles" ? "×" : "Удалить")</button>
+                                                <button class="danger-button" title="Удалить запись" @onclick="() => DeleteCatalogItem(item.Id)">×</button>
                                             }
                                         </div>
                                     </article>
@@ -242,7 +242,8 @@ else
                                     <button class="secondary-button" @onclick="RefreshVideoProcessingStatus">Проверить ещё раз</button>
                                 }
                                 @if (SelectedIsMarkdown && !string.IsNullOrWhiteSpace(SelectedMarkdownHtml.Value)) { <div class="markdown-preview">@SelectedMarkdownHtml</div> }
-                                else if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { <p class="detail-description">@SelectedDetailDescription</p> }
+                                else if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { @if (SelectedDetailType == "exhibits") { <section class="detail-description"><h3>Описание</h3><p>@SelectedDetailDescription</p></section> } else { <p class="detail-description">@SelectedDetailDescription</p> } }
+                                @if (SelectedDetailType == "exhibits" && !string.IsNullOrWhiteSpace(SelectedDetailStorageType)) { <div class="detail-storage-type"><strong>Тип хранения</strong><span>@SelectedDetailStorageType</span></div> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
                                 <div class="form-actions">
                                     
@@ -446,6 +447,7 @@ else
     private string SelectedDetailDescription = "";
     private string SelectedDetailMaterials = "";
     private string SelectedDetailMeta = "";
+    private string SelectedDetailStorageType = "";
     private string SelectedImageDataUrl = "";
     private string SelectedDetailFileType = "";
     private bool SelectedIsMarkdown;
@@ -1308,8 +1310,12 @@ else
                     }
                 }
                 if (requestedPage == "exhibits")
-                    SelectedDetailMeta = (permanent ? "Постоянная экспозиция" : "Временная экспозиция") +
-                        (string.IsNullOrWhiteSpace(item.Subtitle) ? "" : " · " + item.Subtitle);
+                {
+                    SelectedDetailMeta = item.Subtitle;
+                    SelectedDetailStorageType = ReadString(data, "storageType");
+                    if (string.IsNullOrWhiteSpace(SelectedDetailStorageType))
+                        SelectedDetailStorageType = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
+                }
                 if (requestedPage is "images" or "videos")
                     SelectedDetailMeta = (mediaType == "video" ? "Видеоматериал" : "Изображение") +
                         (string.IsNullOrWhiteSpace(item.Subtitle) ? "" : " · " + item.Subtitle);
@@ -1378,6 +1384,7 @@ else
         SelectedDetailType = "";
         SelectedDetailTitle = "";
         SelectedDetailMeta = "";
+        SelectedDetailStorageType = "";
         DepartmentExhibitCount = 0;
         DepartmentDocumentCount = 0;
         DepartmentImageCount = 0;
@@ -1728,6 +1735,12 @@ else
             await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", GuidePdfUrl);
             GuidePdfUrl = "";
         }
+    }
+
+    private async Task SelectCatalogSuggestion(string value)
+    {
+        CatalogQuery = value;
+        await SearchCatalog();
     }
 
     private void SelectSearchSuggestion(string value)
