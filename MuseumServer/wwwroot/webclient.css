@@ -353,3 +353,9 @@ body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
 #settings-password-panel .settings-grid{grid-template-columns:1fr;max-width:560px}
 #settings-backup-panel .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:620px){#settings-backup-panel .settings-grid{grid-template-columns:1fr}}
+
+
+/* Кнопка редактирования описания музея в правом верхнем углу панели */
+.welcome-panel{position:relative;padding-top:42px}
+.museum-description-heading{display:block}
+.museum-description-edit-button{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:32px;height:32px;min-width:32px;padding:0;border-radius:8px;font-size:18px;line-height:1}
