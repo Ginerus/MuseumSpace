@@ -760,7 +760,8 @@ else
     private async Task LoadSearchThumbnailsAsync(int requestId)
     {
         using var semaphore = new SemaphoreSlim(4);
-        var tasks = SearchResults.Select(async item =>
+        var searchItems = SearchResults.ToList();
+        var tasks = searchItems.Select(async item =>
         {
             var endpoint = item.Type switch
             {
