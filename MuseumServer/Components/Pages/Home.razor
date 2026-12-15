@@ -351,24 +351,39 @@ else
                 {
                     <div class="page-heading"><div><div class="eyebrow">КОНФИГУРАЦИЯ</div><h1>Настройки</h1><p class="muted">Параметры музея, пароль администратора и расписание резервного копирования.</p></div></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
-                    <div class="settings-menu">
-                        <button class="settings-menu-card" @onclick="FocusSystemSettings"><strong>🖥 Информация о системе</strong><span>Версии клиента и сервера</span></button>
-                        <button class="settings-menu-card" @onclick="OpenGuide"><strong>📖 Руководство пользователя</strong><span>Открыть инструкцию для чтения</span></button>
-                        @if (Session.IsAdmin)
-                        {
-                            <button class="settings-menu-card" @onclick="FocusPasswordSettings"><strong>🔒 Смена пароля</strong><span>Изменить пароль администратора</span></button>
-                            <button class="settings-menu-card" @onclick='() => SelectPage("logs")'><strong>📜 Журнал действий</strong><span>История изменений в системе</span></button>
-                            <button class="settings-menu-card" @onclick='() => SelectPage("backups")'><strong>💾 Резервное копирование</strong><span>Создание и восстановление резервных копий</span></button>
-                            <button class="settings-menu-card" @onclick='() => SelectPage("reports")'><strong>📊 Отчёты</strong><span>Формирование PDF-отчётов</span></button>
-                        }
-                    </div>
-                    @if (ShowGuideViewer && !string.IsNullOrWhiteSpace(GuidePdfUrl)) { <article class="panel guide-viewer"><div class="guide-viewer-header"><strong>Руководство пользователя</strong><button class="close-button" @onclick="CloseGuide">×</button></div><iframe src="@GuidePdfUrl" title="Руководство пользователя"></iframe></article> }
-                    <article id="settings-system-panel" class="panel settings-panel"><h2>🖥 Информация о системе</h2><p>Версия сервера: <strong>@Version</strong></p><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать руководство пользователя (PDF)</button></div></article>
-                    @if (Session.IsAdmin)
+                    @if (string.IsNullOrWhiteSpace(SelectedSettingsSection))
                     {
-                    
-                    <article id="settings-password-panel" class="panel settings-panel"><h2>🔒 Смена пароля администратора</h2><div class="settings-grid"><div class="field"><label>Текущий пароль</label><input type="password" @bind="OldPassword" /></div><div class="field"><label>Новый пароль (не менее 6 символов)</label><input type="password" @bind="NewPassword" /></div><div class="field"><label>Повторите новый пароль</label><input type="password" @bind="ConfirmNewPassword" /></div></div><div class="form-actions"><button class="primary-button" @onclick="ChangePassword" disabled="@Busy">Изменить пароль</button></div></article>
-                    <article class="panel settings-panel"><h2>💾 Расписание резервного копирования</h2><div class="settings-grid"><div class="field"><label>День полной копии (0 — воскресенье)</label><input type="number" min="0" max="6" @bind="BackupDay" /></div><div class="field"><label>Время полной копии</label><input type="time" @bind="BackupFullTime" /></div><div class="field"><label>Время дифференциальной копии</label><input type="time" @bind="BackupDifferentialTime" /></div><div class="field"><label>Хранить (дней)</label><input type="number" min="1" @bind="BackupRetentionDays" /></div></div><div class="form-actions"><button class="primary-button" @onclick="SaveBackupSettings" disabled="@Busy">Сохранить расписание</button></div></article>
+                        <div class="settings-menu">
+                            <button class="settings-menu-card" @onclick="FocusSystemSettings"><strong>🖥 Информация о системе</strong><span>Версии клиента и сервера</span></button>
+                            <button class="settings-menu-card" @onclick="OpenGuide"><strong>📖 Руководство пользователя</strong><span>Открыть инструкцию для чтения</span></button>
+                            @if (Session.IsAdmin)
+                            {
+                                <button class="settings-menu-card" @onclick="FocusPasswordSettings"><strong>🔒 Смена пароля</strong><span>Изменить пароль администратора</span></button>
+                                <button class="settings-menu-card" @onclick='() => SelectPage("logs")'><strong>📜 Журнал действий</strong><span>История изменений в системе</span></button>
+                                <button class="settings-menu-card" @onclick="FocusBackupSettings"><strong>💾 Резервное копирование</strong><span>Настройка расписания и управление копиями</span></button>
+                                <button class="settings-menu-card" @onclick='() => SelectPage("reports")'><strong>📊 Отчёты</strong><span>Формирование PDF-отчётов</span></button>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <button class="secondary-button settings-back-button" @onclick="BackToSettingsMenu">← Назад</button>
+                        @if (SelectedSettingsSection == "system")
+                        {
+                            <article class="panel settings-panel"><h2>🖥 Информация о системе</h2><p>Версия сервера: <strong>@Version</strong></p></article>
+                        }
+                        @if (SelectedSettingsSection == "guide" && ShowGuideViewer && !string.IsNullOrWhiteSpace(GuidePdfUrl))
+                        {
+                            <article class="panel guide-viewer"><div class="guide-viewer-header"><strong>Руководство пользователя</strong></div><iframe src="@GuidePdfUrl" title="Руководство пользователя"></iframe><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать PDF</button></div></article>
+                        }
+                        @if (SelectedSettingsSection == "password" && Session.IsAdmin)
+                        {
+                            <article class="panel settings-panel"><h2>🔒 Смена пароля администратора</h2><div class="settings-grid"><div class="field"><label>Текущий пароль</label><input type="password" @bind="OldPassword" /></div><div class="field"><label>Новый пароль (не менее 6 символов)</label><input type="password" @bind="NewPassword" /></div><div class="field"><label>Повторите новый пароль</label><input type="password" @bind="ConfirmNewPassword" /></div></div><div class="form-actions"><button class="primary-button" @onclick="ChangePassword" disabled="@Busy">Изменить пароль</button></div></article>
+                        }
+                        @if (SelectedSettingsSection == "backup" && Session.IsAdmin)
+                        {
+                            <article class="panel settings-panel"><h2>💾 Расписание резервного копирования</h2><div class="settings-grid"><div class="field"><label>День полной копии (0 — воскресенье)</label><input type="number" min="0" max="6" @bind="BackupDay" /></div><div class="field"><label>Время полной копии</label><input type="time" @bind="BackupFullTime" /></div><div class="field"><label>Время дифференциальной копии</label><input type="time" @bind="BackupDifferentialTime" /></div><div class="field"><label>Хранить (дней)</label><input type="number" min="1" @bind="BackupRetentionDays" /></div></div><div class="form-actions"><button class="primary-button" @onclick="SaveBackupSettings" disabled="@Busy">Сохранить расписание</button><button class="secondary-button" @onclick='() => SelectPage("backups")'>Управление резервными копиями</button></div></article>
+                        }
                     }
                 }
             </section>
@@ -382,6 +397,7 @@ else
     private double DetailImageScale = 1;
     private string GuidePdfUrl = "";
     private bool ShowGuideViewer;
+    private string SelectedSettingsSection = "";
     private bool IsEditingMuseumDescription;
     private string UserType = "guest";
     private string Password = "";
@@ -1769,18 +1785,35 @@ else
         finally { Busy = false; }
     }
 
-    private async Task FocusSystemSettings()
+    private Task FocusSystemSettings()
     {
-        await JS.InvokeVoidAsync("museumSpaceScrollTo", "settings-system-panel");
+        SelectedSettingsSection = "system";
+        return Task.CompletedTask;
     }
 
-    private async Task FocusPasswordSettings()
+    private Task FocusPasswordSettings()
     {
-        await JS.InvokeVoidAsync("museumSpaceScrollTo", "settings-password-panel");
+        SelectedSettingsSection = "password";
+        return Task.CompletedTask;
+    }
+
+    private Task FocusBackupSettings()
+    {
+        SelectedSettingsSection = "backup";
+        return Task.CompletedTask;
+    }
+
+    private async Task BackToSettingsMenu()
+    {
+        if (SelectedSettingsSection == "guide")
+            await CloseGuide();
+        else
+            SelectedSettingsSection = "";
     }
 
     private async Task OpenGuide()
     {
+        SelectedSettingsSection = "guide";
         try
         {
             if (string.IsNullOrWhiteSpace(GuidePdfUrl))
@@ -1803,6 +1836,7 @@ else
     private async Task CloseGuide()
     {
         ShowGuideViewer = false;
+        SelectedSettingsSection = "";
         if (!string.IsNullOrWhiteSpace(GuidePdfUrl))
         {
             await JS.InvokeVoidAsync("museumSpaceRevokeObjectUrl", GuidePdfUrl);
