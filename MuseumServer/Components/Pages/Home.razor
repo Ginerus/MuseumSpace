@@ -248,8 +248,7 @@ else
                                 }
                                 @if (SelectedIsMarkdown && !string.IsNullOrWhiteSpace(SelectedMarkdownHtml.Value)) { <div class="markdown-preview">@SelectedMarkdownHtml</div> }
                                 else if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { @if (SelectedDetailType == "exhibits") { <section class="detail-description"><h3>Описание</h3><p>@SelectedDetailDescription</p></section> } else { <p class="detail-description">@SelectedDetailDescription</p> } }
-                                @if (SelectedDetailType == "exhibits" && !string.IsNullOrWhiteSpace(SelectedDetailStorageType)) { <div class="detail-storage-type"><strong>Тип хранения</strong><span>@SelectedDetailStorageType</span></div> }
-                                @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
+                                @if (SelectedDetailType == "exhibits") { <div class="exhibit-attributes">@if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы</strong><span>@SelectedDetailMaterials</span></div> } @if (!string.IsNullOrWhiteSpace(SelectedDetailStorageType)) { <div class="detail-storage-type"><strong>Тип хранения</strong><span>@SelectedDetailStorageType</span></div> }</div> } else if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
 
                             </article>
                         </div>
