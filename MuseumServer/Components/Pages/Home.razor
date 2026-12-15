@@ -948,12 +948,6 @@ else
         IsEditing = false;
         EditingId = 0;
         CreateError = "";
-        await InvokeAsync(StateHasChanged);
-        await LoadDepartmentOptions();
-        if (CurrentPage == "articles") await LoadExhibitOptions();
-        IsEditing = false;
-        EditingId = 0;
-        CreateError = "";
         NewTitle = "";
         NewDescription = "";
         NewMaterials = "";
@@ -962,6 +956,9 @@ else
         NewIsPermanent = true;
         SelectedFile = null;
         NewFilePreviewUrl = "";
+        await InvokeAsync(StateHasChanged);
+        await LoadDepartmentOptions();
+        if (CurrentPage == "articles") await LoadExhibitOptions();
     }
 
     private void CloseCreateForm() { ShowCreateForm = false; IsEditing = false; EditingId = 0; NewFilePreviewUrl = ""; }
