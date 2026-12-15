@@ -116,7 +116,7 @@ else
                     <div class="catalog-header">
                         <h1>@PageTitleText</h1>
                         <div class="catalog-header-controls">
-                            <input class="catalog-search" autocomplete="off" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />
+                            <div class="catalog-search-host"><input class="catalog-search" autocomplete="off" @bind="CatalogQuery" @bind:event="oninput" @onfocus="LoadSuggestions" @onkeydown="HandleCatalogSearchKey" placeholder="Поиск в каталоге…" />@if (Suggestions.Any(x => !string.IsNullOrWhiteSpace(CatalogQuery) && x.Contains(CatalogQuery, StringComparison.OrdinalIgnoreCase))) { <div class="suggestion-list catalog-suggestion-list">@foreach (var suggestion in Suggestions.Where(x => !string.IsNullOrWhiteSpace(CatalogQuery) && x.Contains(CatalogQuery, StringComparison.OrdinalIgnoreCase)).Take(8)) { <button type="button" class="suggestion-item" @onmousedown:preventDefault="true" @onclick="() => { CatalogQuery = suggestion; SearchCatalog(); }">@suggestion</button> }</div> }</div>
                             <button class="catalog-search-button" @onclick="SearchCatalog" disabled="@string.IsNullOrWhiteSpace(CatalogQuery)">Найти</button>
                             @if (CatalogDepartmentFilter.HasValue) { <button class="catalog-plain-button" @onclick="ClearDepartmentFilter">Сбросить фильтр</button> }
                             @if (Session.IsAdmin) { <button class="catalog-add-button" @onclick="OpenCreateForm">Добавить @(CurrentPage == "articles" ? "статью" : CurrentPage == "exhibits" ? "экспонат" : CurrentPage == "departments" ? "отдел" : CurrentPage == "images" ? "изображение" : "видео")</button> }
@@ -176,7 +176,7 @@ else
                                         <button class="catalog-card-open" @onclick="() => OpenCatalogItem(item)">
                                             @if (!string.IsNullOrWhiteSpace(item.Thumbnail))
                                             {
-                                                <div class="catalog-card-image"><img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /></div>
+                                                <div class="catalog-card-image">@if (CurrentPage == "videos") { <video class="catalog-thumbnail catalog-video-preview" data-video-id="@item.Id" data-processing="@item.IsProcessing.ToString().ToLowerInvariant()" poster="@item.Thumbnail" muted playsinline preload="none"></video> } else { <img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /> }</div>
                                             }
                                             else if (CurrentPage == "articles")
                                             {
@@ -565,6 +565,12 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (CurrentPage == "videos" && Session.IsAuthenticated)
+        {
+            try { await JS.InvokeVoidAsync("museumSpaceInitVideoHoverPreviews", Session.Token); }
+            catch { }
+        }
+
         if (firstRender && !Session.IsAuthenticated)
         {
             try
@@ -610,7 +616,7 @@ else
             PendingVideoId = 0;
             try
             {
-                var playbackStatus = await JS.InvokeAsync<string>("museumSpaceLoadVideoPlayer", VideoPlayerFrame, id, Session.Token);
+                var playbackStatus = await JS.InvokeAsync<string>("museumSpaceLoadVideoPlayer", VideoPlayerFrame, id, Session.Token, SelectedDetailTitle, SelectedImageDataUrl);
                 if (playbackStatus == "missing") SelectedVideoError = "Не удалось загрузить HLS-проигрыватель. Проверьте подключение к интернету.";
                 else if (playbackStatus == "unsupported") SelectedVideoError = "Этот браузер не поддерживает воспроизведение HLS.";
             }
