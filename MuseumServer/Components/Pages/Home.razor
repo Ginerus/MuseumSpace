@@ -208,7 +208,7 @@ else
                     {
                         <div class="detail-backdrop">
                             <article class="detail-card detail-card-@SelectedDetailType">
-                                <div class="detail-header"><div><div class="eyebrow">@(SelectedDetailType == "exhibits" ? "ЭКСПОНАТ" : "ПРОСМОТР ЗАПИСИ")</div><h2>@SelectedDetailTitle</h2>@if (SelectedDetailType == "exhibits") { <div class="exhibit-department-label">@SelectedDetailMeta</div> }</div><div class="detail-header-actions">@if (SelectedDetailType == "exhibits") { <button class="primary-button" @onclick="() => DownloadExhibitReport(SelectedDetailId)">Скачать</button>@if (Session.IsAdmin) { <button class="secondary-button" @onclick="() => EditCatalogItem(SelectedDetailId)">Редактировать</button><button class="danger-button" @onclick="() => DeleteCatalogItem(SelectedDetailId)">Удалить</button> } }<button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div></div>
+                                <div class="detail-header"><div><div class="eyebrow">@(SelectedDetailType == "exhibits" ? "ЭКСПОНАТ" : "ПРОСМОТР ЗАПИСИ")</div><h2>@SelectedDetailTitle</h2>@if (SelectedDetailType == "exhibits") { <div class="exhibit-department-label">@SelectedDetailMeta</div> }</div><div class="detail-header-actions">@if (SelectedDetailType == "exhibits") { <button class="primary-button" @onclick="() => DownloadExhibitReport(SelectedDetailId)">Скачать</button>@if (Session.IsAdmin) { <button class="secondary-button" @onclick="() => EditCatalogItem(SelectedDetailId)">Редактировать</button><button class="danger-button" @onclick="() => DeleteCatalogItem(SelectedDetailId)">Удалить</button> } } @if (SelectedDetailType == "articles") { <button class="primary-button" @onclick="() => DownloadDocument(SelectedDetailId)">Скачать</button> } @if (SelectedDetailType is "images" or "videos") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать</button> }<button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div></div>
                                 @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert error">@Error</div> }
                                 @if (!string.IsNullOrEmpty(SelectedImageDataUrl) && SelectedDetailType != "videos") { <div class="detail-image-wrap"><img @ref="DetailImageFrame" class="detail-image" style="transform:scale(@DetailImageScale)" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /><div class="image-zoom-controls"><button class="secondary-button" @onclick="() => ZoomDetailImage(-0.2)">−</button><span>@Math.Round(DetailImageScale * 100)%</span><button class="secondary-button" @onclick="() => ZoomDetailImage(0.2)">+</button><button class="secondary-button" @onclick="ToggleDetailFullscreen">⛶</button></div></div> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
@@ -250,14 +250,7 @@ else
                                 else if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { @if (SelectedDetailType == "exhibits") { <section class="detail-description"><h3>Описание</h3><p>@SelectedDetailDescription</p></section> } else { <p class="detail-description">@SelectedDetailDescription</p> } }
                                 @if (SelectedDetailType == "exhibits" && !string.IsNullOrWhiteSpace(SelectedDetailStorageType)) { <div class="detail-storage-type"><strong>Тип хранения</strong><span>@SelectedDetailStorageType</span></div> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
-                                <div class="form-actions">
-                                    
-                                    @if (SelectedDetailType == "articles") { <button class="primary-button" @onclick="() => DownloadDocument(SelectedDetailId)">Скачать документ</button> }
-                                    @if (SelectedDetailType == "videos") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать видео</button> }
-                                    @if (SelectedDetailType == "images") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать изображение</button> }
-                                    
-                                    <button class="secondary-button" @onclick="CloseDetail">Закрыть</button>
-                                </div>
+
                             </article>
                         </div>
                     }
