@@ -1288,6 +1288,7 @@ else
             using var json = await Api.GetJsonAsync(endpoint);
             if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
             var data = json.RootElement.GetProperty("data");
+            var departmentLabel = string.IsNullOrWhiteSpace(item.Subtitle) ? ReadString(data, "departmentName", "department") : item.Subtitle;
             if (requestedPage == "departments")
             {
                 var department = data.TryGetProperty("department", out var nestedDepartment) ? nestedDepartment : data;
@@ -1311,7 +1312,7 @@ else
                 if (requestedPage == "articles" && !string.IsNullOrWhiteSpace(fileType))
                 {
                     SelectedDetailMeta = "Формат: " + fileType +
-                        (string.IsNullOrWhiteSpace(item.Subtitle) ? "" : " · " + item.Subtitle);
+                        (string.IsNullOrWhiteSpace(departmentLabel) ? "" : " · " + departmentLabel);
                     if (fileType is "ppt" or "pptx")
                     {
                         PendingPresentationEndpoint = $"api/Document/stream/{item.Id}";
@@ -1376,14 +1377,14 @@ else
                 }
                 if (requestedPage == "exhibits")
                 {
-                    SelectedDetailMeta = item.Subtitle;
+                    SelectedDetailMeta = departmentLabel;
                     SelectedDetailStorageType = ReadString(data, "storageType");
                     if (string.IsNullOrWhiteSpace(SelectedDetailStorageType))
                         SelectedDetailStorageType = permanent ? "Постоянная экспозиция" : "Временная экспозиция";
                 }
                 if (requestedPage is "images" or "videos")
                     SelectedDetailMeta = (mediaType == "video" ? "Видеоматериал" : "Изображение") +
-                        (string.IsNullOrWhiteSpace(item.Subtitle) ? "" : " · " + item.Subtitle);
+                        (string.IsNullOrWhiteSpace(departmentLabel) ? "" : " · " + departmentLabel);
                 if (requestedPage == "videos")
                 {
                     SelectedVideoProcessing = data.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
