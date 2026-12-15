@@ -283,11 +283,11 @@ body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
 .guide-viewer iframe{display:block;width:100%;height:min(72vh,850px);border:1px solid #dbe2ea;border-radius:8px;background:#fff}
 .museum-description-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .museum-description-editor{width:100%;min-height:120px;margin-top:12px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:14px "Segoe UI",sans-serif;resize:vertical}
-.settings-menu{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.settings-menu{grid-template-columns:1fr;gap:0}
 .settings-menu-card{min-height:100px;margin:0;border:1px solid #dbe2ea;border-radius:12px;box-shadow:0 2px 6px #00000008}
 .settings-panel{border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 2px 8px #00000008}
 .video-player-frame{display:block;width:100%;height:min(66vh,620px);border:0;border-radius:12px;background:#000;margin:14px 0}
-@media(max-width:900px){.detail-card-exhibits{grid-template-columns:minmax(0,1fr)}.detail-card-exhibits .detail-header,.detail-card-exhibits .detail-image-wrap,.detail-card-exhibits .detail-meta,.detail-card-exhibits .detail-description,.detail-card-exhibits .detail-materials,.detail-card-exhibits .markdown-preview,.detail-card-exhibits .form-actions{grid-column:1;grid-row:auto}.detail-card-exhibits .detail-image-wrap{position:relative}.settings-menu{grid-template-columns:1fr}}
+@media(max-width:900px){.detail-card-exhibits{grid-template-columns:minmax(0,1fr)}.detail-card-exhibits .detail-header,.detail-card-exhibits .detail-image-wrap,.detail-card-exhibits .detail-meta,.detail-card-exhibits .detail-description,.detail-card-exhibits .detail-materials,.detail-card-exhibits .markdown-preview,.detail-card-exhibits .form-actions{grid-column:1;grid-row:auto}.detail-card-exhibits .detail-image-wrap{position:relative}}
 @media(max-width:620px){.workspace{height:auto;min-height:100vh;overflow:visible}.sidebar{height:auto;min-height:auto;overflow:visible}.main-area{height:auto;min-height:calc(100vh - 100px);overflow:visible}.page-content{height:auto;min-height:calc(100vh - 116px);overflow:visible}.page-content-search .search-panel{width:calc(100% - 28px)}.suggestion-list{right:0}.catalog-header-controls{gap:7px}.catalog-search{flex:1 1 100%;min-width:100%}.catalog-search-button{flex:1 1 auto}.search-results-grid{margin:12px 8px}.detail-card-exhibits{display:block}.detail-card-exhibits .detail-header{display:flex}.guide-viewer{margin:10px}.guide-viewer iframe{height:65vh}.video-player-frame{height:52vh}}
 
 
@@ -309,3 +309,7 @@ body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
 .detail-card-exhibits .detail-header-actions .danger-button{height:36px;padding:0 12px;border-radius:8px}
 .detail-card-exhibits .detail-header-actions .secondary-button{height:36px;padding:0 12px;border-radius:8px}
 @media(max-width:900px){.detail-card-exhibits .detail-storage-type,.detail-card-exhibits .detail-materials,.detail-card-exhibits .detail-description{grid-column:1}}
+
+.settings-menu-card{min-height:74px;padding:16px 18px;margin:0 0 12px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;box-shadow:none}
+.settings-menu-card strong{font-size:16px;font-weight:600}
+.settings-menu-card span{font-size:13px}
