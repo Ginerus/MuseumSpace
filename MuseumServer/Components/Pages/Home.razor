@@ -2040,6 +2040,11 @@ else
         Busy = false;
         if (SelectedDetailId > 0) await CloseDetail(updateUrl: false);
         CurrentPage = page;
+        if (page != "settings")
+        {
+            SelectedSettingsSection = "";
+            ShowGuideViewer = false;
+        }
         if (updateUrl)
         {
             var target = page == "overview" ? "/" : "/" + page;
