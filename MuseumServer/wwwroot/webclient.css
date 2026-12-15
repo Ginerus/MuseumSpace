@@ -349,3 +349,7 @@ body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
 
 .settings-back-button{margin:0 0 15px;min-width:100px;border-radius:8px}
 .settings-menu-card{width:100%;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+
+#settings-password-panel .settings-grid{grid-template-columns:1fr;max-width:560px}
+#settings-backup-panel .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:620px){#settings-backup-panel .settings-grid{grid-template-columns:1fr}}
