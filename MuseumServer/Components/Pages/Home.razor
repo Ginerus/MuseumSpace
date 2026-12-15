@@ -1183,16 +1183,16 @@ else
 
     private async Task OpenRouteDetailIfNeeded()
     {
-        if (!Session.IsAuthenticated || !DetailId.HasValue || DetailId.Value <= 0 || SelectedDetailId == DetailId.Value)
+        if (!Session.IsAuthenticated || !IsCatalogPage || !DetailId.HasValue || DetailId.Value <= 0 || SelectedDetailId == DetailId.Value)
         {
             if (!DetailId.HasValue && SelectedDetailId > 0)
                 await CloseDetail(updateUrl: false);
             return;
         }
 
-        var item = CatalogItems.FirstOrDefault(x => x.Id == DetailId.Value);
-        if (item != null)
-            await OpenCatalogItem(item);
+        var item = CatalogItems.FirstOrDefault(x => x.Id == DetailId.Value)
+            ?? new CatalogItem(DetailId.Value, "", "", "", "", false);
+        await OpenCatalogItem(item);
     }
 
     private async Task OpenDepartmentSection(string page)
@@ -1254,6 +1254,7 @@ else
             if (requestedPage == "departments")
             {
                 var department = data.TryGetProperty("department", out var nestedDepartment) ? nestedDepartment : data;
+                SelectedDetailTitle = ReadString(department, "name") is { Length: > 0 } departmentTitle ? departmentTitle : item.Title;
                 SelectedDetailDescription = ReadString(department, "description");
                 DepartmentExhibitCount = ReadInt(data, "exhibitCount");
                 DepartmentDocumentCount = ReadInt(data, "documentCount");
