@@ -175,9 +175,13 @@ else
                                 {
                                     <article class="catalog-row">
                                         <button class="catalog-card-open" @onclick="() => OpenCatalogItem(item)">
-                                            @if (!string.IsNullOrWhiteSpace(item.Thumbnail))
+                                            @if (CurrentPage == "videos")
                                             {
-                                                <div class="catalog-card-image">@if (CurrentPage == "videos") { <video class="catalog-thumbnail catalog-video-preview" data-video-id="@item.Id" data-processing="@item.IsProcessing.ToString().ToLowerInvariant()" poster="@item.Thumbnail" muted playsinline preload="none"></video> } else { <img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /> }</div>
+                                                <div class="catalog-card-image"><video class="catalog-thumbnail catalog-video-preview" data-video-id="@item.Id" data-processing="@item.IsProcessing.ToString().ToLowerInvariant()" poster="@item.Thumbnail" muted playsinline preload="none"></video></div>
+                                            }
+                                            else if (!string.IsNullOrWhiteSpace(item.Thumbnail))
+                                            {
+                                                <div class="catalog-card-image"><img class="catalog-thumbnail" src="@item.Thumbnail" alt="" loading="lazy" /></div>
                                             }
                                             else if (CurrentPage == "articles")
                                             {
