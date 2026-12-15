@@ -328,3 +328,8 @@ body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
 .search-result-article .catalog-main{padding:0 4px}
 .search-result-article .catalog-main strong{max-height:60px;font-size:12px}
 .search-result-video-label{position:absolute;left:8px;bottom:8px;padding:3px 8px;border-radius:5px;background:#1f2937cc;color:#fff;font-size:11px}
+
+.suggestion-list{border-color:#cbd5e1;border-radius:5px;padding:3px;box-shadow:0 2px 10px #00000029}
+.suggestion-item{padding:7px 10px;border-radius:0;background:#fff;color:#334155;font-size:14px}
+.suggestion-item:hover,.suggestion-item:focus{background:#eaf2ff;color:#1d4ed8}
+.suggestion-item:active{background:#dceafe}
