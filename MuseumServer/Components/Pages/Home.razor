@@ -361,7 +361,7 @@ else
                     <div class="page-heading"><div><div class="eyebrow">КОНФИГУРАЦИЯ</div><h1>Настройки</h1><p class="muted">Параметры музея, пароль администратора и расписание резервного копирования.</p></div></div>
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                     <div class="settings-menu">
-                        <article class="settings-menu-card"><strong>🖥 Информация о системе</strong><span>Версия сервера: @Version</span></article>
+                        <button class="settings-menu-card" @onclick="FocusSystemSettings"><strong>🖥 Информация о системе</strong><span>Версии клиента и сервера</span></button>
                         <button class="settings-menu-card" @onclick="OpenGuide"><strong>📖 Руководство пользователя</strong><span>Открыть инструкцию для чтения</span></button>
                         @if (Session.IsAdmin)
                         {
@@ -372,7 +372,7 @@ else
                         }
                     </div>
                     @if (ShowGuideViewer && !string.IsNullOrWhiteSpace(GuidePdfUrl)) { <article class="panel guide-viewer"><div class="guide-viewer-header"><strong>Руководство пользователя</strong><button class="close-button" @onclick="CloseGuide">×</button></div><iframe src="@GuidePdfUrl" title="Руководство пользователя"></iframe></article> }
-                    <article class="panel settings-panel"><h2>🖥 Информация о системе</h2><p>Версия сервера: <strong>@Version</strong></p><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать руководство пользователя (PDF)</button></div></article>
+                    <article id="settings-system-panel" class="panel settings-panel"><h2>🖥 Информация о системе</h2><p>Версия сервера: <strong>@Version</strong></p><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать руководство пользователя (PDF)</button></div></article>
                     @if (Session.IsAdmin)
                     {
                     
@@ -1775,6 +1775,11 @@ else
         }
         catch (Exception ex) { Error = ex.Message; }
         finally { Busy = false; }
+    }
+
+    private async Task FocusSystemSettings()
+    {
+        await JS.InvokeVoidAsync("museumSpaceScrollTo", "settings-system-panel");
     }
 
     private async Task FocusPasswordSettings()
