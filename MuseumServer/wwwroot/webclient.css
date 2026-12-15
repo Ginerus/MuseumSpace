@@ -338,3 +338,6 @@ body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
 .settings-panel h2{margin:0 0 15px;font-size:18px;font-weight:600;color:#1f2937}
 .settings-panel .field label{margin-bottom:6px;font-size:14px;font-weight:600;color:#374151}
 .settings-panel .field input,.settings-panel .field select{height:36px;border:1px solid #cbd5e1;border-radius:6px;padding:7px 10px}
+
+.detail-meta-header{margin-top:5px;color:#64748b;font-size:13px}
+.detail-header-actions{flex-shrink:0}
