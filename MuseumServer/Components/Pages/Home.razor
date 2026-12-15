@@ -102,10 +102,10 @@ else
                     @if (!string.IsNullOrEmpty(Error)) { <div class="alert error">@Error</div> }
                     @if (SearchResults.Count > 0)
                     {
-                        <div class="results-list">
+                        <div class="results-list search-results-grid">
                             @foreach (var item in SearchResults)
                             {
-                                <button class="result-row result-button" @onclick="() => OpenSearchResult(item)"><div class="result-type">@TypeLabel(item.Type)</div><div class="result-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div><span class="result-id">#@item.Id</span></button>
+                                <article class="catalog-row search-result-card"><button class="catalog-card-open search-result-open" @onclick="() => OpenSearchResult(item)"><div class="catalog-card-file">@TypeLabel(item.Type)</div><div class="catalog-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div></button></article>
                             }
                         </div>
                     }
@@ -203,7 +203,7 @@ else
                     {
                         <div class="detail-backdrop">
                             <article class="detail-card detail-card-@SelectedDetailType">
-                                <div class="detail-header"><div><div class="eyebrow">ПРОСМОТР ЗАПИСИ</div><h2>@SelectedDetailTitle</h2></div><button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div>
+                                <div class="detail-header"><div><div class="eyebrow">@(SelectedDetailType == "exhibits" ? "ЭКСПОНАТ" : "ПРОСМОТР ЗАПИСИ")</div><h2>@SelectedDetailTitle</h2>@if (SelectedDetailType == "exhibits") { <div class="exhibit-department-label">@SelectedDetailMeta</div> }</div><div class="detail-header-actions">@if (SelectedDetailType == "exhibits") { <button class="primary-button" @onclick="() => DownloadExhibitReport(SelectedDetailId)">Скачать</button>@if (Session.IsAdmin) { <button class="secondary-button" @onclick="() => EditCatalogItem(SelectedDetailId)">Редактировать</button><button class="danger-button" @onclick="() => DeleteCatalogItem(SelectedDetailId)">Удалить</button> } }<button class="close-button" @onclick="CloseDetail" aria-label="Закрыть">×</button></div></div>
                                 @if (!string.IsNullOrWhiteSpace(Error)) { <div class="alert error">@Error</div> }
                                 @if (!string.IsNullOrEmpty(SelectedImageDataUrl) && SelectedDetailType != "videos") { <div class="detail-image-wrap"><img @ref="DetailImageFrame" class="detail-image" style="transform:scale(@DetailImageScale)" src="@SelectedImageDataUrl" alt="@SelectedDetailTitle" /><div class="image-zoom-controls"><button class="secondary-button" @onclick="() => ZoomDetailImage(-0.2)">−</button><span>@Math.Round(DetailImageScale * 100)%</span><button class="secondary-button" @onclick="() => ZoomDetailImage(0.2)">+</button><button class="secondary-button" @onclick="ToggleDetailFullscreen">⛶</button></div></div> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMeta)) { <div class="detail-meta">@SelectedDetailMeta</div> }
@@ -245,11 +245,11 @@ else
                                 else if (!string.IsNullOrWhiteSpace(SelectedDetailDescription)) { <p class="detail-description">@SelectedDetailDescription</p> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDetailMaterials)) { <div class="detail-materials"><strong>Материалы:</strong> @SelectedDetailMaterials</div> }
                                 <div class="form-actions">
-                                    @if (SelectedDetailType == "exhibits") { <button class="primary-button" @onclick="() => DownloadExhibitReport(SelectedDetailId)">Скачать PDF-карточку</button> }
+                                    
                                     @if (SelectedDetailType == "articles") { <button class="primary-button" @onclick="() => DownloadDocument(SelectedDetailId)">Скачать документ</button> }
                                     @if (SelectedDetailType == "videos") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать видео</button> }
                                     @if (SelectedDetailType == "images") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать изображение</button> }
-                                    @if ((SelectedDetailType is "images" or "exhibits") && !string.IsNullOrWhiteSpace(SelectedImageDataUrl)) { <button class="secondary-button" @onclick="ToggleDetailFullscreen">На весь экран</button> }
+                                    
                                     @if (SelectedDetailType == "videos" && !SelectedVideoProcessing) { <button class="secondary-button" @onclick="ToggleDetailFullscreen">На весь экран</button> }
                                     <button class="secondary-button" @onclick="CloseDetail">Закрыть</button>
                                 </div>
@@ -363,6 +363,7 @@ else
                             <button class="settings-menu-card" @onclick='() => SelectPage("reports")'><strong>📊 Отчёты</strong><span>Формирование PDF-отчётов</span></button>
                         }
                     </div>
+                    @if (ShowGuideViewer && !string.IsNullOrWhiteSpace(GuidePdfUrl)) { <article class="panel guide-viewer"><div class="guide-viewer-header"><strong>Руководство пользователя</strong><button class="close-button" @onclick="CloseGuide">×</button></div><iframe src="@GuidePdfUrl" title="Руководство пользователя"></iframe></article> }
                     <article class="panel settings-panel"><h2>Система</h2><p>Версия сервера: <strong>@Version</strong></p><div class="form-actions"><button class="secondary-button" @onclick="DownloadGuide">Скачать руководство пользователя (PDF)</button></div></article>
                     @if (Session.IsAdmin)
                     {
@@ -825,7 +826,9 @@ else
                     ? ReadString(x, "fileType", "mediaType")
                     : departmentName;
                 var description = ReadString(x, "description", "materials");
-                var kind = requestedPage switch { "articles" => "СТАТЬЯ", "exhibits" => "ЭКСПОНАТ", "departments" => "ОТДЕЛ", "images" => "ИЗОБРАЖЕНИЕ", "videos" => "ВИДЕО", _ => "" };
+                var kind = requestedPage == "articles"
+                    ? ReadString(x, "fileType").Trim().TrimStart('.').ToUpperInvariant()
+                    : requestedPage switch { "exhibits" => "ЭКСПОНАТ", "departments" => "ОТДЕЛ", "images" => "ИЗОБРАЖЕНИЕ", "videos" => "ВИДЕО", _ => "" };
                 var isProcessing = x.TryGetProperty("isProcessing", out var processing) && processing.GetBoolean();
                 return new CatalogItem(id, title, subtitle, description, kind, isProcessing, departmentName);
             }).ToList();
@@ -1213,8 +1216,9 @@ else
             using var json = await Api.GetJsonAsync(endpoint);
             if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
             var data = json.RootElement.GetProperty("data");
-            if (requestedPage == "departments" && data.TryGetProperty("department", out var department))
+            if (requestedPage == "departments")
             {
+                var department = data.TryGetProperty("department", out var nestedDepartment) ? nestedDepartment : data;
                 SelectedDetailDescription = ReadString(department, "description");
                 DepartmentExhibitCount = ReadInt(data, "exhibitCount");
                 DepartmentDocumentCount = ReadInt(data, "documentCount");
