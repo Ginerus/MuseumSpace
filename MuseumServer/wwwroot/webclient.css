@@ -226,3 +226,66 @@ body,button,input,select,textarea{font-family:'Segoe UI',Arial,sans-serif}
 .detail-card-images .detail-meta,.detail-card-images .detail-description,.detail-card-images .detail-materials,.detail-card-images .markdown-preview{grid-column:1}
 
 @media(max-width:620px){.workspace{display:block}.sidebar{display:flex;flex-direction:column;align-items:stretch;width:100%;min-height:auto;flex:0 0 auto;padding:8px}.sidebar-museum-card{display:flex;flex-direction:row;justify-content:center;gap:8px;margin:4px 4px 8px;padding:6px}.sidebar-museum-icon{font-size:24px;line-height:1;margin:0}.sidebar-museum-card strong{font-size:16px}.sidebar-museum-card span{font-size:11px;margin:0}.sidebar-role,.sidebar-status,.sidebar-bottom{display:none!important}.sidebar-navigation{display:flex;flex-direction:row;gap:4px;overflow-x:auto;overflow-y:hidden;white-space:nowrap}.sidebar .nav-caption{display:none!important}.sidebar .nav-item{display:inline-flex;flex:0 0 auto;width:auto;height:38px;margin:0;padding:0 10px;font-size:13px;white-space:nowrap}.main-area{padding:8px;min-height:calc(100vh - 100px)}.page-content{min-height:calc(100vh - 116px);border-radius:12px}.catalog-row{gap:0;padding:0}.catalog-description{display:none}}
+
+
+/* WPF parity fixes */
+.workspace{height:100vh;min-height:0;overflow:hidden}
+.sidebar{height:100vh;min-height:0;overflow:hidden;flex:0 0 240px}
+.sidebar-navigation{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.main-area{height:100vh;min-height:0;overflow:hidden}
+.page-content{height:calc(100vh - 40px);min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.page-content-search{display:flex;flex-direction:column}
+.page-content-search .search-panel{width:calc(100% - 40px);max-width:none;flex:0 0 auto}
+.page-content-search .results-list{flex:1 0 auto}
+.catalog-header{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.catalog-header-controls{width:100%;display:flex;flex-wrap:wrap;align-items:center;min-width:0}
+.catalog-search{flex:1 1 420px;width:100%;min-width:0}
+.catalog-search-button{flex:0 0 100px;border-radius:8px}
+.catalog-search-button:focus-visible,.catalog-add-button:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.catalog-row{position:relative}
+.catalog-list-articles .catalog-card-actions{position:absolute;top:4px;right:4px;z-index:3;padding:0}
+.catalog-list-articles .catalog-card-actions .danger-button{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;font-size:18px;line-height:1}
+.catalog-list-articles .catalog-card-open{padding-top:4px}
+.catalog-list-exhibits .catalog-card-actions,.catalog-list-departments .catalog-card-actions{position:absolute;top:6px;right:6px;z-index:3;display:flex;flex-direction:column;gap:5px;padding:0}
+.catalog-list-exhibits .catalog-card-actions button,.catalog-list-departments .catalog-card-actions button{width:28px;height:28px;min-width:28px;padding:0;border-radius:7px;font-size:15px;line-height:1;box-shadow:0 1px 4px #0002}
+.catalog-list-exhibits .catalog-card-open,.catalog-list-departments .catalog-card-open{padding-right:34px}
+.catalog-search-button{border-radius:8px}
+.search-results-grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:20px;padding:4px 10px 12px;border:0;background:transparent;overflow:visible}
+.search-result-card{width:180px;min-height:120px;height:auto;margin:6px;padding:0;overflow:hidden;border:1px solid #ddd;border-radius:10px;background:#fff;box-shadow:0 2px 6px #0000000d}
+.search-result-open{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:118px;padding:12px}
+.search-result-open .catalog-card-file{height:auto;min-height:30px;margin:4px 8px;color:#4A90E2;font-size:16px;font-weight:700}
+.search-result-open .catalog-main{padding:5px 8px}
+.search-result-open .catalog-main strong{font-size:12px}
+.search-result-open .catalog-main span{font-size:10px}
+.result-button{width:100%}
+.suggestion-host{position:relative}
+.suggestion-list{position:absolute;z-index:30;top:calc(100% + 4px);left:0;right:112px;max-height:260px;overflow:auto;background:#fff;border:1px solid #dbe2ea;border-radius:8px;box-shadow:0 8px 22px #0002;padding:5px}
+.suggestion-item{display:block;width:100%;padding:9px 12px;border:0;border-radius:6px;background:#fff;color:#374151;text-align:left;font:14px "Segoe UI",sans-serif;cursor:pointer}
+.suggestion-item:hover,.suggestion-item:focus{background:#eef4ff;color:#245da8;outline:none}
+.detail-card-exhibits{display:grid;grid-template-columns:minmax(280px,2fr) minmax(0,3fr);column-gap:24px;align-items:start}
+.detail-card-exhibits .detail-header{grid-column:2;grid-row:1;align-items:center;margin:0 0 14px}
+.detail-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.detail-header-actions .primary-button,.detail-header-actions .secondary-button,.detail-header-actions .danger-button{height:36px}
+.detail-card-exhibits .detail-image-wrap{grid-column:1;grid-row:1 / span 6;align-self:start;position:sticky;top:10px}
+.detail-card-exhibits .detail-image{width:100%;max-height:65vh;object-fit:contain;transform-origin:center center;transition:transform .12s ease}
+.detail-card-exhibits .detail-meta{grid-column:2;grid-row:2}
+.detail-card-exhibits .detail-description,.detail-card-exhibits .detail-materials,.detail-card-exhibits .markdown-preview{grid-column:2;margin-top:12px}
+.detail-card-exhibits .form-actions{grid-column:2;justify-content:flex-start}
+.exhibit-department-label{margin-top:5px;color:#64748b;font-size:13px}
+.detail-image-wrap{position:relative;max-width:100%;overflow:hidden;background:#f4f6f9;border-radius:10px}
+.detail-image-wrap .detail-image{margin:0 auto}
+.image-zoom-controls{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;background:#f8fafc;border-top:1px solid #e5e7eb}
+.image-zoom-controls .secondary-button{min-width:34px;height:30px;padding:0 9px}
+.presentation-viewer{position:relative;grid-column:1/-1}
+.presentation-fullscreen{position:absolute;right:12px;top:12px;z-index:2;opacity:.92}
+.guide-viewer{margin:12px 20px;padding:12px}
+.guide-viewer-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.guide-viewer iframe{display:block;width:100%;height:min(72vh,850px);border:1px solid #dbe2ea;border-radius:8px;background:#fff}
+.museum-description-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.museum-description-editor{width:100%;min-height:120px;margin-top:12px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:14px "Segoe UI",sans-serif;resize:vertical}
+.settings-menu{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.settings-menu-card{min-height:100px;margin:0;border:1px solid #dbe2ea;border-radius:12px;box-shadow:0 2px 6px #00000008}
+.settings-panel{border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 2px 8px #00000008}
+.video-player-frame{display:block;width:100%;height:min(66vh,620px);border:0;border-radius:12px;background:#000;margin:14px 0}
+@media(max-width:900px){.detail-card-exhibits{grid-template-columns:minmax(0,1fr)}.detail-card-exhibits .detail-header,.detail-card-exhibits .detail-image-wrap,.detail-card-exhibits .detail-meta,.detail-card-exhibits .detail-description,.detail-card-exhibits .detail-materials,.detail-card-exhibits .markdown-preview,.detail-card-exhibits .form-actions{grid-column:1;grid-row:auto}.detail-card-exhibits .detail-image-wrap{position:relative}.settings-menu{grid-template-columns:1fr}}
+@media(max-width:620px){.workspace{height:auto;min-height:100vh;overflow:visible}.sidebar{height:auto;min-height:auto;overflow:visible}.main-area{height:auto;min-height:calc(100vh - 100px);overflow:visible}.page-content{height:auto;min-height:calc(100vh - 116px);overflow:visible}.page-content-search .search-panel{width:calc(100% - 28px)}.suggestion-list{right:0}.catalog-header-controls{gap:7px}.catalog-search{flex:1 1 100%;min-width:100%}.catalog-search-button{flex:1 1 auto}.search-results-grid{margin:12px 8px}.detail-card-exhibits{display:block}.detail-card-exhibits .detail-header{display:flex}.guide-viewer{margin:10px}.guide-viewer iframe{height:65vh}.video-player-frame{height:52vh}}
