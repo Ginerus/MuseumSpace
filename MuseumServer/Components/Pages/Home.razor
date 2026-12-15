@@ -1,6 +1,7 @@
 @implements IDisposable
 @page "/"
 @page "/{PageName}"
+@page "/{PageName}/{DetailId:int}"
 @inject WebSession Session
 @inject WebApiClient Api
 @inject NavigationManager Navigation
@@ -380,6 +381,7 @@ else
 
 @code {
     [Parameter] public string? PageName { get; set; }
+    [Parameter] public int? DetailId { get; set; }
     private double DetailImageScale = 1;
     private string GuidePdfUrl = "";
     private bool ShowGuideViewer;
@@ -563,6 +565,7 @@ else
         };
         if (routePage != CurrentPage)
             await SelectPage(routePage!, updateUrl: false);
+        await OpenRouteDetailIfNeeded();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -586,6 +589,7 @@ else
                         using var validation = await Api.GetJsonAsync("Session/validate");
                         await LoadDashboard();
                         await SelectPage(CurrentPage, updateUrl: false);
+                        await OpenRouteDetailIfNeeded();
                         StateHasChanged();
                     }
                     catch
@@ -1175,11 +1179,25 @@ else
         return "";
     }
 
+    private async Task OpenRouteDetailIfNeeded()
+    {
+        if (!Session.IsAuthenticated || !DetailId.HasValue || DetailId.Value <= 0 || SelectedDetailId == DetailId.Value)
+        {
+            if (!DetailId.HasValue && SelectedDetailId > 0)
+                await CloseDetail(updateUrl: false);
+            return;
+        }
+
+        var item = CatalogItems.FirstOrDefault(x => x.Id == DetailId.Value);
+        if (item != null)
+            await OpenCatalogItem(item);
+    }
+
     private async Task OpenDepartmentSection(string page)
     {
         var departmentId = SelectedDetailId;
         var departmentName = SelectedDetailTitle;
-        await CloseDetail();
+        await CloseDetail(updateUrl: false);
         await SelectPage(page, departmentId, departmentName);
     }
 
@@ -1199,6 +1217,9 @@ else
         await RevokeDetailObjectUrlsAsync();
         if (requestId != Volatile.Read(ref _detailLoadVersion)) return;
         SelectedDetailId = item.Id;
+        var detailPath = $"/{requestedPage}/{item.Id}";
+        if (!string.Equals(new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/'), detailPath, StringComparison.OrdinalIgnoreCase))
+            Navigation.NavigateTo(detailPath);
         DetailImageScale = 1;
         SelectedDetailType = requestedPage;
         SelectedDetailTitle = item.Title;
@@ -1372,7 +1393,9 @@ else
         }
     }
 
-    private async Task CloseDetail()
+    private Task CloseDetail() => CloseDetail(updateUrl: true);
+
+    private async Task CloseDetail(bool updateUrl)
     {
         var requestId = Interlocked.Increment(ref _detailLoadVersion);
         CancelVideoPolling();
@@ -1403,6 +1426,12 @@ else
         SelectedVideoError = "";
         SelectedDetailDescription = "";
         SelectedDetailMaterials = "";
+        if (updateUrl)
+        {
+            var target = CurrentPage == "overview" ? "/" : "/" + CurrentPage;
+            if (!string.Equals(new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/'), target.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                Navigation.NavigateTo(target);
+        }
     }
 
     private static string GetImageMime(byte[] bytes)
@@ -1935,7 +1964,7 @@ else
         Interlocked.Increment(ref _catalogLoadVersion);
         Interlocked.Increment(ref _reportCountRequestVersion);
         Busy = false;
-        if (SelectedDetailId > 0) await CloseDetail();
+        if (SelectedDetailId > 0) await CloseDetail(updateUrl: false);
         CurrentPage = page;
         if (updateUrl)
         {
@@ -1961,7 +1990,7 @@ else
     }
     private async Task Logout()
     {
-        if (SelectedDetailId > 0) await CloseDetail();
+        if (SelectedDetailId > 0) await CloseDetail(updateUrl: false);
         await JS.InvokeVoidAsync("museumSpaceSession.clear");
         Session.SignOut();
         SearchResults.Clear();
@@ -2006,7 +2035,7 @@ else
         {
             if (!Session.IsAuthenticated)
             {
-                if (SelectedDetailId > 0) await CloseDetail();
+                if (SelectedDetailId > 0) await CloseDetail(updateUrl: false);
                 await CloseReportPreview();
                 try { await JS.InvokeVoidAsync("museumSpaceSession.clear"); }
                 catch { }
