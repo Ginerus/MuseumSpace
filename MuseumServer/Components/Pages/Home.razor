@@ -230,11 +230,11 @@ else
                                         </div>
                                     </div>
                                 }
-                                @if (SelectedDetailFileType is "ppt" or "pptx") { <div class="presentation-viewer"><iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации"></iframe><button class="secondary-button presentation-fullscreen" @onclick="ToggleDetailFullscreen">⛶ Во весь экран</button></div> }
+                                @if (SelectedDetailFileType is "ppt" or "pptx") { <div class="presentation-viewer"><iframe @ref="PresentationFrame" class="presentation-frame" src="presentation.html" title="Просмотр презентации" allowfullscreen></iframe><button class="secondary-button presentation-fullscreen" @onclick="ToggleDetailFullscreen">⛶ Во весь экран</button></div> }
                                 @if (!string.IsNullOrWhiteSpace(SelectedDocumentDataUrl)) { <iframe class="document-preview" src="@SelectedDocumentDataUrl" title="Просмотр PDF"></iframe> }
                                 @if (SelectedDetailType == "videos" && !SelectedVideoProcessing)
                                 {
-                                    <iframe @ref="VideoPlayerFrame" class="video-player-frame" src="player.html" title="Видеоплеер" allow="autoplay; fullscreen"></iframe>
+                                    <iframe @ref="VideoPlayerFrame" class="video-player-frame" src="player.html" title="Видеоплеер" allow="autoplay; fullscreen" allowfullscreen></iframe>
                                     <div id="video-playback-status" class="video-status" role="status">@SelectedVideoError</div>
                                 }
                                 @if (SelectedDetailType == "videos" && SelectedVideoProcessing)
