@@ -207,6 +207,46 @@ window.museumSpaceLoadPresentationFromApi = async (iframe, endpoint, token) => {
     iframe.contentWindow?.postMessage({ type: "load", base64 }, "*");
 };
 
+window.museumSpacePreviewPlayers = new WeakMap();
+window.museumSpaceInitVideoHoverPreviews = token => {
+    document.querySelectorAll(".catalog-video-preview[data-video-id]").forEach(video => {
+        if (video.dataset.previewBound === "true") return;
+        video.dataset.previewBound = "true";
+        let hls = null;
+        const stop = () => {
+            if (hls) {
+                hls.destroy();
+                hls = null;
+            }
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+        };
+        video.addEventListener("mouseenter", async () => {
+            if (video.dataset.processing === "true" || !video.dataset.videoId) return;
+            if (!await window.museumSpaceEnsureHls() || !window.Hls.isSupported()) return;
+            stop();
+            hls = new window.Hls({
+                enableWorker: true,
+                maxBufferLength: 8,
+                backBufferLength: 0,
+                xhrSetup: xhr => xhr.setRequestHeader("token", token)
+            });
+            hls.loadSource(new URL(`api/MediaFile/hls/${video.dataset.videoId}/master.m3u8`, document.baseURI).toString());
+            hls.attachMedia(video);
+            hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+                video.play().catch(() => {});
+            });
+            hls.on(window.Hls.Events.ERROR, (_event, data) => {
+                if (data.fatal) stop();
+            });
+            window.museumSpacePreviewPlayers.set(video, hls);
+        });
+        video.addEventListener("mouseleave", stop);
+        video.addEventListener("ended", () => { video.currentTime = 0; video.play().catch(() => {}); });
+    });
+};
+
 window.museumSpaceLoadVideoPlayer = async (iframe, id, token, title, poster) => {
     if (!iframe) return "missing";
     if (iframe.contentDocument?.readyState !== "complete") {
