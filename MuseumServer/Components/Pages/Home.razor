@@ -1,6 +1,6 @@
 @implements IDisposable
 @page "/"
-@page "/{PageName}"
+@page "/{PageName:nonfile}"
 @page "/{PageName}/{DetailId:int}"
 @inject WebSession Session
 @inject WebApiClient Api
