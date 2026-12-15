@@ -256,7 +256,6 @@ else
                                     @if (SelectedDetailType == "videos") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать видео</button> }
                                     @if (SelectedDetailType == "images") { <button class="primary-button" @onclick="() => DownloadMediaFile(SelectedDetailId)">Скачать изображение</button> }
                                     
-                                    @if (SelectedDetailType == "videos" && !SelectedVideoProcessing) { <button class="secondary-button" @onclick="ToggleDetailFullscreen">На весь экран</button> }
                                     <button class="secondary-button" @onclick="CloseDetail">Закрыть</button>
                                 </div>
                             </article>
