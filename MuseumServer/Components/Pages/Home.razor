@@ -106,7 +106,7 @@ else
                         <div class="results-list search-results-grid">
                             @foreach (var item in SearchResults)
                             {
-                                <article class="catalog-row search-result-card"><button class="catalog-card-open search-result-open" @onclick="() => OpenSearchResult(item)"><div class="catalog-card-file">@TypeLabel(item.Type)</div><div class="catalog-main"><strong>@item.Title</strong><span>@item.Subtitle</span></div></button></article>
+                                <article class="catalog-row search-result-card search-result-@item.Type"><button class="catalog-card-open search-result-open" @onclick="() => OpenSearchResult(item)">@if (item.Type == "article") { <div class="catalog-card-file">@item.FileType.ToUpperInvariant()</div><div class="catalog-main"><strong>@item.Title</strong></div> } else { <div class="search-result-media">@if (!string.IsNullOrWhiteSpace(item.Thumbnail)) { <img src="@item.Thumbnail" alt="" loading="lazy" /> } else { <span>@TypeLabel(item.Type)</span> }@if (item.Type == "video") { <span class="search-result-video-label">Видео</span> }</div><div class="catalog-main"><strong>@item.Title</strong></div> }</button></article>
                             }
                         </div>
                     }
@@ -757,6 +757,36 @@ else
         await Search();
     }
 
+    private async Task LoadSearchThumbnailsAsync(int requestId)
+    {
+        using var semaphore = new SemaphoreSlim(4);
+        var tasks = SearchResults.Select(async item =>
+        {
+            var endpoint = item.Type switch
+            {
+                "exhibit" => $"Exhibit/thumbnail/{item.Id}",
+                "department" => $"Department/image/{item.Id}",
+                "image" or "video" => $"MediaFile/stream/{item.Id}?size=thumb",
+                _ => null
+            };
+            if (endpoint == null || item.Id <= 0) return;
+            await semaphore.WaitAsync();
+            try
+            {
+                var bytes = await Api.GetFileAsync(endpoint);
+                var thumbnail = $"data:{GetImageMime(bytes)};base64,{Convert.ToBase64String(bytes)}";
+                if (requestId == Volatile.Read(ref _searchRequestVersion) && CurrentPage == "search")
+                {
+                    var index = SearchResults.FindIndex(x => x.Id == item.Id && x.Type == item.Type);
+                    if (index >= 0) SearchResults[index] = item with { Thumbnail = thumbnail };
+                }
+            }
+            catch { }
+            finally { semaphore.Release(); }
+        });
+        await Task.WhenAll(tasks);
+    }
+
     private async Task HandleCatalogSearchKey(KeyboardEventArgs e)
     {
         if (e.Key == "Enter") await SearchCatalog();
@@ -789,7 +819,9 @@ else
                 x.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "",
                 x.TryGetProperty("id", out var id) ? id.GetInt32() : 0,
                 x.TryGetProperty("title", out var title) ? title.GetString() ?? "" : "",
-                x.TryGetProperty("subtitle", out var sub) ? sub.GetString() ?? "" : "")).ToList();
+                x.TryGetProperty("subtitle", out var sub) ? sub.GetString() ?? "" : "",
+                x.TryGetProperty("fileType", out var fileType) ? fileType.GetString() ?? "" : "")).ToList();
+            await LoadSearchThumbnailsAsync(requestId);
         }
         catch (Exception ex)
         {
@@ -2066,5 +2098,5 @@ else
     private sealed record DepartmentOption(int Id, string Name);
     private sealed record BackupItem(string BaseName, DateTime CreatedAt, string BackupType, bool HasDatabaseBackup, bool HasMediaArchive, long DatabaseSizeBytes, long? MediaSizeBytes);
     private sealed record LogItem(DateTime Timestamp, string UserType, string Action, string EntityType, string EntityName);
-    private sealed record SearchItem(string Type, int Id, string Title, string Subtitle);
+    private sealed record SearchItem(string Type, int Id, string Title, string Subtitle, string FileType = "", string Thumbnail = "");
 }
