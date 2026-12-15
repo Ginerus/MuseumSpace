@@ -26,6 +26,13 @@
     <PackageReference Include="HtmlSanitizer" Version="11.0.88" />
   </ItemGroup>
 
+  <!-- Статические ресурсы должны находиться рядом с exe при запуске из bin (например, Ctrl+F5). -->
+  <ItemGroup>
+    <Content Update="wwwroot\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
   <ItemGroup>
     <Content Update="wwwroot\system\UserGuide.pdf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
