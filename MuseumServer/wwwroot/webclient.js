@@ -286,4 +286,7 @@ window.addEventListener("message", event => {
         window.open(url.href, "_blank", "noopener,noreferrer");
     } catch { }
 });
-\nwindow.museumSpaceScrollTo = id => {\n    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });\n};\n
+
+window.museumSpaceScrollTo = id => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
