@@ -207,6 +207,26 @@ window.museumSpaceLoadPresentationFromApi = async (iframe, endpoint, token) => {
     iframe.contentWindow?.postMessage({ type: "load", base64 }, "*");
 };
 
+window.museumSpaceLoadVideoPlayer = async (iframe, id, token, title, poster) => {
+    if (!iframe) return "missing";
+    if (iframe.contentDocument?.readyState !== "complete") {
+        await new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+    }
+    const hlsSrc = new URL(`api/MediaFile/hls/${id}/master.m3u8`, document.baseURI).toString();
+    iframe.contentWindow?.postMessage({
+        type: "museum-video-load",
+        src: "",
+        hlsSrc,
+        hlsToken: token,
+        title: title || "",
+        poster: poster || ""
+    }, window.location.origin);
+    return "started";
+};
+window.museumSpaceStopVideoPlayer = iframe => {
+    iframe?.contentWindow?.postMessage({ type: "museum-video-stop" }, window.location.origin);
+};
+
 window.museumSpaceFullscreen = async element => {
     if (!element) return false;
     const target = element.requestFullscreen || element.webkitRequestFullscreen;
